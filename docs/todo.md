@@ -88,3 +88,10 @@ Items are ordered by dependency — work top-to-bottom.
 
 - [ ] **mcp-skills** — Skill definitions for manual triage workflows (investigate failure,
   mark as known flaky, correlate with infra issues).
+
+### Web command center (`tiger serve`)
+
+The web command-center migration is tracked separately in
+[web-command-center.md](web-command-center.md) (worksheet IDs and checkpoints
+CP00–CP14). It supersedes nothing silently: the backlog items above are preserved
+as-is.

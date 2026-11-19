@@ -1,0 +1,589 @@
+# Tiger web command center: migration worksheet
+
+## Goal and confirmed boundaries
+
+Add `tiger serve`: a long-running, headless command center that runs the dashboard's
+ingestion and triage systems and exposes their control interface in a browser.
+Keep the structured CLI and existing console command center working. Retiring the
+console is a later change, not part of this migration.
+
+Confirmed with the user:
+- This worksheet inventories existing screens/actions and their web equivalents.
+  Foundation architecture (stack, hosting, ownership, lifetime, navigation,
+  updates, protections, tests) is recorded in
+  [Foundation design (CP01)](#foundation-design-cp01); feature-level design stays
+  with each owning checkpoint.
+- Initial access is localhost-only and single-user, using the server process's
+  existing credentials. Remote access and multi-user authentication are deferred.
+- Console and web remain alternative supported entry points. Simultaneous console
+  and web operation against one active engine is not required.
+- Reuse view components across navigation paths whenever practical. A view is
+  customizable by its display context, not reimplemented for each entry point.
+  Exceptions are allowed when justified by materially different behavior.
+
+This document is the approved migration worksheet, preserved from the approved
+plan. It is linked from [architecture.md](architecture.md) and [todo.md](todo.md).
+It does not silently replace the older backlog in `todo.md`.
+Implement one reviewed item at a time; stop for human review and do not commit
+without explicit approval.
+
+Implementation will proceed through the checkpoints below, using one fresh
+subagent for each checkpoint. The coordinator validates its result and presents
+the checkpoint for human review before the next checkpoint starts. Approval of
+this overall plan does not waive individual checkpoint reviews or authorize
+commits.
+
+## Evidence and current-state corrections
+
+The running implementation, not aspirational documentation, defines parity.
+`docs/architecture.md` and `docs/todo.md` contain historical descriptions that no
+longer match parts of the source.
+
+| Area | Source of truth |
+|---|---|
+| Current command routing and interactive startup checks | [src/Tiger/Program.cs](../src/Tiger/Program.cs) `:15`, `:22`, `:160`, `:190` |
+| Main menu, service composition and service log | [src/Tiger/Commands/DashboardCommand.cs](../src/Tiger/Commands/DashboardCommand.cs) `:21`, `:82`, `:172` |
+| Builds, filters and drill-down navigation | [src/Tiger/Commands/BuildBrowser.cs](../src/Tiger/Commands/BuildBrowser.cs) `:119`, `:332`, `:506`, `:740`, `:817`, `:933`, `:1013`, `:1211`, `:1272` |
+| Cross-build test failures and filters | [src/Tiger/Commands/TestBrowser.cs](../src/Tiger/Commands/TestBrowser.cs) `:27`, `:99`, `:169`, `:210`, `:250`, `:356` |
+| Shared failure data and task context | [src/Tiger/Commands/BrowserUI.cs](../src/Tiger/Commands/BrowserUI.cs) `:326`, `:531`, `:680` |
+| Analyses, full diagnosis, transcripts and actions | [src/Tiger/Commands/AnalysisBrowser.cs](../src/Tiger/Commands/AnalysisBrowser.cs) `:27`, `:89`, `:229`, `:260` |
+| Health state, publishing and historical runs | [src/Tiger/Commands/HealthCommand.cs](../src/Tiger/Commands/HealthCommand.cs) `:40`, `:82`, `:160`, `:216`, `:249` |
+| Agent list, detail, logs and task submission | [src/Tiger/Commands/AgentBrowser.cs](../src/Tiger/Commands/AgentBrowser.cs) `:22`, `:108`, `:231`; [src/Tiger/Commands/AgentTaskPage.cs](../src/Tiger/Commands/AgentTaskPage.cs) `:9` |
+| Configuration display and mutations | [src/Tiger/Commands/ConfigEditor.cs](../src/Tiger/Commands/ConfigEditor.cs) `:26`, `:76`, `:116` |
+
+Important distinctions:
+- No `serve` command or running web UI exists in the current routing.
+- The default dashboard starts seven background services. `poll start` is a
+  smaller composition and is not the parity baseline.
+- Health is a report/state/run browser, not the interactive chat described in the
+  old TODO. Do not add a chat feature under the guise of parity.
+- Jobs displays cached timeline issues grouped by job, not a complete live
+  pipeline timeline. Helix views show failure-associated items, not all Helix jobs.
+- Known issues appear within analysis results; there is no standalone known-issue
+  management screen.
+- Pipeline retry, general artifact/dump download and database deletion are CLI
+  capabilities, not console pages. They stay available through the CLI; adding
+  web interfaces for them is separate scope.
+
+## Common web interaction model
+
+Proposed equivalents, subject to feature-level design when implementing:
+- Persistent navigation: Builds, Tests, Health, Analysis, Agents, Configuration,
+  Status. The landing page replaces the main-menu launcher; summary cards are
+  optional, not a new reporting requirement.
+- Title pane becomes page title plus breadcrumbs. Content pane becomes the page
+  body. Command pane becomes visible links, buttons and contextual actions.
+  Do not reproduce the terminal's fixed grid or require keyboard shortcuts.
+- Give detail pages stable, bookmarkable identities and use normal browser
+  back/forward. Preserve list filters, position and build next/previous context
+  across drill-down navigation.
+- Use query parameters for shareable filters. Any remembered defaults should be
+  browser-local rather than overwriting the console's filter JSON on every edit.
+  Keep the existing filter syntax and matching semantics available.
+- Render actual data, not captured Spectre markup. Preserve branch simplification,
+  useful status labels, Markdown links and readable long text.
+- Distinguish loading, genuinely empty, filtered-empty, ingesting, missing/expired,
+  disconnected and failed states. Retention may remove data behind an open tab.
+- Updates must not reset scroll position, selection or an in-progress form.
+  Closing a tab must not stop background services or already accepted operations.
+  Only Status polls; other pages refresh manually. See
+  [Foundation design (CP01)](#foundation-design-cp01).
+- Replace host-local `file://` links with controlled report/log access, not an
+  arbitrary filesystem browser. External links open in the user's browser, not
+  by launching a browser on the server.
+- Keep server credentials server-side. Localhost is not permission to accept
+  cross-origin mutations: protect state-changing requests, safely render untrusted
+  logs/Markdown and constrain supported link/file targets.
+- Replace Quit with normal browser tab closure. Stop the server through its
+  process lifetime/Ctrl+C; do not introduce a browser shutdown action for parity.
+
+## Shared views and contextual composition
+
+Component reuse is a design and review requirement, not just an implementation
+optimization. The screen inventory below describes reachable experiences, not
+separate view implementations. Routes and page containers resolve identity/data
+and provide navigation context; shared components own the actual presentation
+and interactions for that experience.
+
+For example, navigating from a build's failed tests or from the global Tests
+list must render the same test-failure detail component. Context can supply the
+originating build/run, breadcrumbs, return/list position, selected occurrence
+versus latest-failure mode, and available actions. It must not produce separate
+copies of the error, stack trace, Helix metadata or task-creation UI.
+
+| Shared view / component family | Consumers | Context-dependent differences |
+|---|---|---|
+| Test-failure detail | Build failed-test drill-down and global Tests drill-down; any later failure entry points | Selected failure identity, explicitly labeled latest/occurrence scope, originating build/run, breadcrumbs, return target and action availability. |
+| Build summary/table and build detail | Builds list, test failure history, analysis-to-build navigation | Supplied rows/columns, filter/list context, next/previous navigation and capabilities. Every build-detail entry point uses the same detail view. |
+| Helix work-item summary/detail and file links | Build Helix section, failure detail and dedicated work-item view | Compact versus expanded presentation and originating build/test links; shared deadletter, exit-code and file-link presentation. |
+| Analysis detail and diagnosis | Analysis list drill-down and build Analysis section/link | Standalone versus embedded presentation, originating build and available queue/re-run actions; one diagnosis/known-issue presentation. |
+| Agent-task composer | Test failure and build analysis actions | Repository/title/context and required versus optional instructions; one exact-prompt preview, submission and result workflow. |
+| Markdown/source and transcript viewer | Health current state, health run detail, analysis logs and agent logs | Content source, supported source/rendered modes, size/loading behavior and surrounding actions. Share rendering/view controls, not unrelated data-fetching semantics. |
+| Filter editor and common list controls | Builds and Tests; related lists where appropriate | Field definitions, supported operators, help and defaults; share common mechanics without erasing domain-specific matching behavior. |
+| Status/error/empty-state and operation feedback | All pages with asynchronous data/actions | Domain labels and supported actions; consistent loading, accepted/running/result/error and reconnect presentation. |
+
+Implementation rules:
+- Before adding a view, identify its existing or planned shared owner and extend
+  that component when appropriate. Keep data selection and navigation context
+  distinct from display choices and permitted actions.
+- Use small, explicit context/options and composition points rather than
+  duplicating markup, branching on the caller's route name, or creating a large
+  universal component with unrelated flags. Client-side action visibility does
+  not replace server-side capability checks.
+- Share the underlying query/action behavior too where it represents the same
+  operation; do not wrap duplicated domain logic in superficially shared markup.
+- Reuse applies within the web interface. Share domain behavior with the console
+  where practical, but do not force browser and Spectre rendering through a
+  common presentation abstraction.
+- A separate implementation is acceptable for genuinely different semantics or
+  interaction needs. Document the reason in the owning item's review and reuse
+  its common subcomponents; a different navigation path alone is not a reason.
+- Define components as their first consumer is implemented, then reuse them in
+  later consumers. Do not build an unused generic component framework up front.
+
+### Shared component ownership
+
+Derived from the checkpoint tables below. The introducing checkpoint owns the
+component family; later checkpoints extend and reuse it rather than duplicating it.
+
+| Shared view / component family | Introduced by | Must be reused by |
+|---|---|---|
+| Status/error/empty-state and operation feedback | CP04 (web shell common states) | All later checkpoints (CP05-CP14) |
+| Build summary/table and build detail | CP06 (BLD-1..3) | CP07 (test failure history), CP09 (analysis-to-build navigation) |
+| Filter editor and common list controls | CP06 (BLD-2) | CP07 (TST-2) |
+| Test-failure detail | CP07 (BLD-4, TST-3) | CP12 (task-creation action on test failures) |
+| Helix work-item summary/detail and file links | CP08 (BLD-6, HLX-1) | Build Helix section and failure-detail entry points (both in CP08) |
+| Analysis detail and diagnosis | CP09 (BLD-7, ANL-2) | Build Analysis section and Analysis list (both in CP09); CP12 (analysis task action) |
+| Markdown/source and transcript viewer | CP09 (first consumer: ANL-4 transcript) | CP10 (HLT-2, HLT-4), CP11 (AGT-3) |
+| Agent-task composer | CP12 (AGT-4) | Test-failure and analysis entry points (both in CP12) |
+
+## Screen and action worksheet
+
+All rows are pending. IDs are stable work-item references, not a requirement to
+build one route or component per row. Shared workflows should be implemented once.
+
+| ID | Console surface and current behavior | Proposed web equivalent / parity acceptance |
+|---|---|---|
+| NAV-1 | Main menu launches seven areas; Quit ends the process. | Landing page and persistent navigation to all seven areas; breadcrumbs and browser history work. Closing the page leaves ingestion/triage running. |
+| BLD-1 | Latest 50 cached builds; result, pipeline, branch/PR, finish time and ingestion indicators. Selecting opens detail; displaying incomplete builds prioritizes ingestion. | Build table with the same information and scoped links; preserve prioritization without repeatedly enqueueing work on every refresh. Show ingestion progress distinctly from build outcome. |
+| BLD-2 | Quick expression, field-by-field filter menu, clear and help. Fields: repository, definition, build ID, result, kind, branch, PR. Contains/wildcards by default; trailing `!` means exact; fields combine with AND. Filter saved on disk. | Expression input and equivalent filter controls/help; URL round-trip preserves semantics. Clear and empty-state recovery work. Browser preferences do not unexpectedly mutate console preferences. |
+| BLD-3 | Build detail: number/ID, pipeline, result, repository, branch, PR title/author/link, finish time, AzDO link, failed jobs/tests and Helix summary. Next/previous follows the selected build list. | Build overview with linked Tests, Jobs, Helix and Analysis sections/tabs. Keep full identities and list-context navigation; distinguish missing detail from successful/no-failure results during ingestion. |
+| BLD-4 | Build's failed tests grouped by run; select a test. | Failed-tests section grouped by run, counts and links into shared test detail; retain originating build/run context. No claim to show passing tests. |
+| BLD-5 | Jobs groups cached errors/warnings by job; errors-only toggle, truncate toggle, scrolling. At most ten visible issues per job. | Grouped job-issue viewer with severity filter, wrap/expand and access to remaining cached messages rather than an unexplained cut-off. Not a new live timeline browser. |
+| BLD-6 | Build's failed Helix work items: job/work-item identity, exit code/deadletter, console links; current view limited to 30. | Failure-associated Helix section with clear deadletter state and console links. Make limits explicit and provide navigation/expansion if more results exist. |
+| BLD-7 | Analysis opens existing result, or asks to queue analysis when none exists and the service is available. | Link to analysis detail or explicit Queue analysis action; show accepted/running/completed/failed state and explain unavailable actions. |
+| TST-1 | Top 50 distinct failing test names across builds, ranked by failing-build count; select detail. | Failure table with counts and links, explicit result-window/limit semantics and unambiguous source identity. Preserve failure-focused scope. |
+| TST-2 | Filters: test name, repository, definition, kind, PR and show/hide Helix work-item pseudo-tests (off by default); quick expression, menu, clear/help. Test-name patterns allow inclusion/exclusion, including `Foo,!Bar,!Baz`. | Filter controls/expression and help with matching parity, URL persistence and default Helix exclusion. Preserve both inclusion and exclusion behavior. |
+| TST-3 | Shared failure detail: latest failing build/run, failing-build count, branches, error, stack, Helix metadata/links and deadletter banner. Used from both Builds and Tests. | One reusable detail experience, full error/stack access and wrap control; links to latest failure, related builds, Helix and task creation. Clearly label latest failure versus the originating occurrence. |
+| TST-4 | Builds with this failure (latest 30); selecting enters full build detail. | Linked failure-history table with source identity, result, pipeline, PR and finish time; return retains previous filters/context. |
+| HLX-1 | Shared work-item detail: deadletter warning, job/work-item, console URL and cached file links; available from both failure browsers. | Shared Helix work-item page/section with the same diagnostics and file links. Missing metadata/files is explicit; general live Helix browsing is not implied. |
+| ANL-1 | Latest 50 analyses with status, pipeline/build, category and diagnosis preview. | Analyses table with equivalent statuses and detail links, refresh/progress behavior and a meaningful no-analyses state. |
+| ANL-2 | Analysis detail: org/project, build/branch, status, category/confidence, timestamps, full Markdown diagnosis or linked known issues. Legacy truncated diagnoses can be recovered from transcripts. | Readable Markdown detail with linked known issues/build and complete available diagnosis, including existing recovery behavior. Distinguish absent data from incomplete/running work. |
+| ANL-3 | Re-run; Force full; open build; create agent task. | Explicit actions preserving normal versus force-full semantics; do not couple costly jobs to page loads. Accepted job state remains observable after navigation. Share the task composer with test failures. |
+| ANL-4 | Full analysis log viewer reads a local transcript; display cuts off at 10,000 characters and suggests opening the local file. | Controlled transcript viewer plus full-content access/download; missing log and large-log behavior are explicit. Do not retain an inaccessible server-local file link. |
+| HLT-1 | Repository/pipeline combinations discovered from saved health runs. | Health index of available repository/pipeline reports, including the no-reports-yet state. No new chat workflow. |
+| HLT-2 | Current state-of-the-build Markdown; raw/rendered toggle; Re-run, Gist and View runs. | Current report page with rendered/source toggle, run-history link and asynchronous re-evaluation feedback. Retain the report while evaluation runs. |
+| HLT-3 | Gist uploads current health state using `gh gist create --public`. | Explicitly labeled Publish public gist action, preview/confirmation before publication, returned clickable URL, and clear permission/error feedback. Do not silently change publication visibility. |
+| HLT-4 | Historical runs newest first; each run opens its stored log with rendered/raw Markdown toggle. | History list and stable run-detail links with rendered/source views; missing/retained-away files get an explicit message. Report discovery still respects the existing filesystem-backed store. |
+| AGT-1 | Live `gh agent-task list` (limit 30), task state/repo/PR and Tiger-submitted marker; manual refresh. | Agent-task list with refresh and loading/error states; distinguish live GitHub state from Tiger's local tracking. Explain external-tool/authentication failures rather than showing an empty list. |
+| AGT-2 | Task detail: name, state, repo, session, timestamps, PR/state and Tiger origin; refresh, open PR, view logs. | Task detail, direct PR hyperlink in the client browser, refreshed state and a linked log view. No task cancellation/editing features are implied. |
+| AGT-3 | Logs fetched live with `gh agent-task view --log` and rendered as Markdown. | Readable log page with explicit unavailable/error states and safe rendering; it need not stream if the backing command returns a snapshot. |
+| AGT-4 | Shared task creation from test failure or analysis: resolve repo; show context; collect instructions; save prompt; user reviews file; confirm/cancel; submit with `gh`; track returned session ID. Test instructions required; analysis instructions optional. | Shared composer showing repository and exact final prompt for review, required/optional instruction rules, explicit submit/cancel and duplicate-submit protection. Save the reviewed prompt server-side, show result/link and retain Tiger tracking. Never require the browser user to open a server-local file. |
+| CFG-1 | Read config path, poll interval, ingestion window and sources with repo type/repositories; empty repo list means all repositories. | Configuration page showing the same settings and semantics. Poll interval/window are read-only for parity: the current console does not edit them. No credential editor. |
+| CFG-2 | Add/delete source; add/remove repository; set source type GitHub/TfsGit; source selection, duplicate checks and type-specific repo prompts. Each change saves config; leaving the editor requests backfill if changed. | Validated forms with clear save/cancel and removal consequences, duplicate handling, supported repo types and explicit all-repositories semantics. Successful changes reach running services and request backfill without relying on navigating away. Protect against stale concurrent tab edits. |
+| OPS-1 | Status is a live in-memory service-log tail (500 retained entries); all vs warning/error filter, scroll and jump-to-latest, paused auto-scroll while scrolled back. | Live log viewer with the same severity grouping, timestamps/service/message, follow/pause/latest controls and reconnect feedback. Label bounded, process-local history; durable logging is not a parity requirement. |
+
+## Background/runtime worksheet
+
+| ID | Required behavior for `tiger serve` | Evidence / completion criterion |
+|---|---|---|
+| RUN-1 | Share the complete service composition between dashboard and server rather than cloning it. | `DashboardCommand.cs:21-79`: skills registration, shared config/DB/credential context, client factory and service log; ingestion, known issues, analysis, polling, health, retention and backfill all run. |
+| RUN-2 | Preserve discovery -> ingestion -> analysis wiring and scheduling. | Poller feeds `InsertBuildsAsync`; ingestion emits `OnBuildIngested` to analysis. Keep current auto-triage eligibility and manual-request behavior. Server runs without any connected page. |
+| RUN-3 | Preserve continuous maintenance and configuration effects. | Startup backfill/config-change requests, periodic polling/known-issue/health work and retention remain active. Preserve the ingestion window, retry/priority semantics and cached data. |
+| RUN-4 | Use one service owner per data directory across alternative console/server modes. | Do not accidentally run duplicate pollers/agents against the same DB. Decide and document the process-ownership guard during foundation implementation; simultaneous interfaces are not required. |
+| RUN-5 | Headless startup and reliable process shutdown. | No console reads/confirmation prompts on `serve`, including shared configuration/schema checks in `Program.cs`. Invalid configuration/outdated schema produces actionable errors, not implicit data deletion. Ctrl+C/startup failure stops and disposes every started service, including health and known-issue workers. |
+| RUN-6 | Host web-triggered long-running work independently of browser requests. | Analysis, health re-evaluation, GitHub task submission and gist publication expose truthful acceptance/result/errors; refresh/disconnect must not repeat submissions or kill accepted work. Choose minimum necessary operation tracking during implementation. |
+
+## Semantic traps to resolve in the owning work item
+
+These are not a request for a broad data-model rewrite:
+- Test drill-down currently loads the latest failure by org/project/test name,
+  even from an older build. Label this explicitly and preserve the originating
+  occurrence as context; decide whether an occurrence-specific view is needed
+  before implementing TST-3.
+- The global test list groups by name and selects representative org/project
+  values. A web identity cannot safely be just the display name. Resolve scoped
+  versus aggregate identity in TST-1/TST-3 without silently changing counts.
+- Health reports are keyed/discovered through repository/pipeline directories.
+  Define safe stable web identifiers and collision handling without pretending
+  they already have org/project-backed database IDs.
+- Console limits (50 builds/tests/analyses, 30 related builds/tasks, limited Helix
+  summaries, ten timeline messages, truncated errors/stacks/logs) are presentation
+  limits, not totals. Decide paging/expansion per page, show any remaining cap,
+  and do not advertise unseen data as exhaustive.
+- Extract data queries/actions and full-diagnosis recovery where needed; reuse
+  behavior without depending on `Console.ReadKey`, Spectre renderers or
+  `HealthCommand` creating a separate evaluator instance per web request.
+- Browser-controlled requests introduce concurrency absent from the blocking
+  menu loops. Coordinate configuration mutation, health reruns and submissions
+  with scheduled workers; do not launch duplicate evaluators per page.
+
+## Worksheet ID ownership
+
+Derived from the checkpoint tables below. CP14 audits every ID against delivered
+behavior.
+
+| ID | Owning checkpoint(s) | Notes |
+|---|---|---|
+| NAV-1 | CP04 | |
+| BLD-1 | CP06 | |
+| BLD-2 | CP06 | |
+| BLD-3 | CP06 | |
+| BLD-4 | CP07 | |
+| BLD-5 | CP08 | |
+| BLD-6 | CP08 | |
+| BLD-7 | CP09 | |
+| TST-1 | CP07 | |
+| TST-2 | CP07 | |
+| TST-3 | CP07, CP12 | Failure detail in CP07; task-creation link completed in CP12. |
+| TST-4 | CP07 | |
+| HLX-1 | CP08 | |
+| ANL-1 | CP09 | |
+| ANL-2 | CP09 | |
+| ANL-3 | CP09, CP12 | Re-run/force-full/open build in CP09; create-agent-task action in CP12. |
+| ANL-4 | CP09 | |
+| HLT-1 | CP10 | |
+| HLT-2 | CP10 | |
+| HLT-3 | CP10 | |
+| HLT-4 | CP10 | |
+| AGT-1 | CP11 | |
+| AGT-2 | CP11 | |
+| AGT-3 | CP11 | |
+| AGT-4 | CP12 | |
+| CFG-1 | CP13 | |
+| CFG-2 | CP13 | |
+| OPS-1 | CP05 | |
+| RUN-1 | CP02 | |
+| RUN-2 | CP02 | |
+| RUN-3 | CP02, CP03 | Shared lifetime in CP02; hosting portions in CP03. |
+| RUN-4 | CP01, CP03 | Process-ownership guard designed in CP01; implemented in CP03. |
+| RUN-5 | CP02, CP03 | Shutdown/disposal in CP02; headless startup and startup errors in CP03. |
+| RUN-6 | CP09, CP10, CP12 | Analysis (CP09), health/gist (CP10) and task submission (CP12). Minimum operation tracking is chosen in each implementing checkpoint. |
+
+## Foundation design (CP01)
+
+Decided with the user during CP01. These choices bind CP02 onward; feature-level
+details (exact routes, paging, Markdown library, per-operation tracking) remain
+with the owning checkpoint. Nothing here adds user-visible features beyond the
+worksheet.
+
+### Stack and hosting
+
+- ASP.NET Core hosted **in-process inside `tiger.exe`** (single `Tiger` project;
+  the csproj moves to `Microsoft.NET.Sdk.Web`, or adds the Razor SDK, when CP03/CP04
+  need it). No separate web project, process or frontend build.
+- UI: **Razor Components with static server-side rendering** (no interactive
+  Blazor circuits, no WebAssembly) for pages and shared views; **minimal API
+  endpoints** for mutating actions, fragments and readiness. The only script is
+  a small hand-written JS file for Status polling. There are no third-party
+  browser assets and no npm.
+- Razor components take explicit parameters, which is how shared views receive
+  display context (see navigation contract below).
+
+### Binding and port
+
+- Listen only on **`127.0.0.1`**; never wildcard, `0.0.0.0`, `[::1]` or a
+  `localhost` resolution-dependent binding.
+- Default port **5199**; `tiger serve --port <n>` overrides it. No `config.json`
+  setting.
+- If the port is in use, **fail fast** with an actionable error and non-zero exit;
+  never fall back to another port (keeps bookmarks and deep links stable).
+- Print the actual URL on startup.
+
+### Process-ownership guard (RUN-4)
+
+- One service owner per data directory (`TigerUtils.GetConfigDirectory()`,
+  normally `~/.tiger`). Before starting any service, the owner opens
+  `<data dir>/tiger.lock` exclusively (`FileShare.None`) and holds it for the
+  runtime's lifetime. The OS releases it on exit or crash, so there is no
+  stale-lock recovery.
+- After acquiring, the owner writes best-effort metadata (PID, mode
+  `dashboard`/`serve`/`poll`, URL when serving, start time) to a sidecar
+  `<data dir>/tiger.owner.json`. The lock, not the sidecar, is authoritative; the
+  sidecar only improves the error message.
+- Takes the lock: the interactive dashboard (`tiger`), `tiger serve` and
+  `tiger poll start` (it runs a poller against the same DB). A conflicting
+  process exits non-zero with e.g. "Tiger serve (PID 1234,
+  http://127.0.0.1:5199) already owns ~/.tiger". Commands that do not start
+  services (`azdo`, `helix`, `status`, `config`, `db`, `health`) do not take it.
+- Designed here; implemented in CP03.
+
+### Service lifetime (RUN-1, RUN-2, RUN-3, RUN-5)
+
+- CP02 extracts one **`TigerRuntime`** composition root from
+  `DashboardCommand.ExecuteAsync`. It owns the shared context (config, DB,
+  credential), skills registration, `AzdoClientFactory`, `ServiceLog` and all
+  seven services, plus the existing wiring:
+  1. `KnownIssueService`
+  2. `BuildIngestionService` (`OnBuildIngested` → analysis)
+  3. `BuildAnalysisService`
+  4. `BuildPoller` (`OnNewBuilds` → `ingestion.InsertBuildsAsync`)
+  5. `HealthAgentService`
+  6. `BuildRetentionService`
+  7. `BuildBackfillService`
+- Services keep their existing `Start()` / `StopAsync()` / `Dispose()`; no
+  rewrite to `BackgroundService` and no per-service hosted services.
+- `TigerRuntime.StopAsync` stops **all seven** in reverse start order, then
+  disposes them. This closes today's gap where the dashboard `finally` does not
+  stop `KnownIssueService` or `HealthAgentService`. If startup fails partway, the
+  runtime stops whatever already started.
+- The console dashboard uses `TigerRuntime` directly. `tiger serve` registers it
+  as a DI singleton behind **one `IHostedService` adapter**. The adapter starts the
+  runtime only after Kestrel is listening, so a busy port never starts workers.
+  Ctrl+C or host shutdown stops the runtime before the process exits.
+- No new restart or supervisor behavior. Per-service error handling stays as
+  today and reports through `ServiceLog`. Workers run with or without connected
+  pages.
+
+### Headless startup (RUN-5)
+
+- `tiger serve` never reads stdin. The shared `Program.cs` checks become
+  mode-aware (CP03):
+  - Invalid `config.json`: print the path and JSON error, exit 1. Do not fall
+    back to defaults.
+  - Outdated DB schema: print existing/current versions and "run `tiger`
+    interactively to rebuild", exit 1. **Never delete** `tiger.db` or the
+    health/analysis artifacts.
+  - Missing `sqlite3`/`gh`: stays a warning, as today.
+- The interactive dashboard and other commands keep their current prompts.
+- Startup order for `serve`: checks, then ownership lock, then bind port, then
+  start runtime. A failure at any step releases what was acquired.
+
+### Navigation and view-context contract
+
+- Each experience has **one canonical, bookmarkable identity route** (for example
+  `/builds/{org}/{project}/{buildId}`). Origin and list context travel as
+  **query parameters** (for example `?from=build:{org}/{project}/{id}&filter=...`),
+  so normal back/forward, reload and deep links work.
+- The route's page component resolves identity and data, parses context into a
+  small typed context record, derives breadcrumbs and return links from it, and
+  passes data plus context as explicit parameters to the **shared component**
+  that owns the experience (see [Shared component ownership](#shared-component-ownership)).
+  Shared components never branch on route names or the caller's identity.
+- Missing or invalid context falls back to default breadcrumbs; it is not an
+  error. A missing identity is an explicit not-found/expired state.
+- Action visibility comes from context, but every mutating endpoint re-checks
+  capability server-side.
+- Exact route shapes and identities, including the test-identity semantic trap,
+  are decided by the owning checkpoint (CP06, CP07, and so on) within this
+  contract.
+
+### Live updates and request-independent operations
+
+- **Only the Status page (OPS-1, CP05) updates automatically.** It is the only
+  console screen that refreshes itself today (`ServiceLog.EntryAdded`,
+  `DashboardCommand.cs:214`).
+  - It polls every 5 seconds with a small script:
+    `GET /status/entries?after={seq}` returns only new entries, each with a
+    sequence number, from the bounded 500-entry in-memory history.
+  - Only the log region updates, so follow/pause, scroll position and the
+    severity filter are preserved.
+  - A failed poll shows a "disconnected / retrying" state. The next successful
+    poll resumes from the last sequence number.
+- **Every other page refreshes manually** (browser reload or an explicit Refresh
+  link). This matches the console, where those screens change only on a
+  keypress or manual refresh. There is no full-page timed reload anywhere,
+  because a reload would reset scroll position, selection and forms.
+- RUN-6 design (implemented minimally by CP09, CP10 and CP12): long work is
+  tracked in a process-owned, in-memory operation registry (kind, target, state
+  accepted/running/succeeded/failed, message, timestamps). Long work includes
+  analysis, health re-evaluation, gist publication and task submission.
+  - A mutating POST registers the operation and redirects to a GET page that
+    shows its state (POST-redirect-GET). Refreshing that page re-reads the
+    state and never resubmits the request.
+  - Work runs on the runtime, not the request, so refresh, disconnect or tab
+    close never cancels or repeats it.
+  - A request for the same kind and target while one is active returns the
+    existing operation instead of starting a duplicate.
+  - Progress becomes visible when the user refreshes.
+  - The registry is not persisted across restarts.
+- Each implementing checkpoint uses only the registry features it needs; CP01
+  does not mandate building the full registry up front.
+- **Deferred refinement:** server push (SignalR) may be considered later for
+  Status or operation progress. It is not part of this migration.
+
+### Browser request protections
+
+Baseline implemented in CP04 and reused by every later checkpoint:
+- Loopback-only binding (above). It is a network boundary, not authorization.
+- **Host header allowlist** (`127.0.0.1:{port}`, `localhost:{port}`); anything
+  else gets 400. This blocks DNS rebinding.
+- All mutations are **HTTP POSTs** protected by ASP.NET Core **antiforgery
+  tokens** plus an **Origin / `Sec-Fetch-Site` same-origin check**. GET never
+  mutates.
+- **No CORS.**
+- Response headers: CSP `default-src 'self'`, `frame-ancestors 'none'`,
+  `X-Content-Type-Options: nosniff`.
+- Safe rendering: Razor auto-encoding. Markdown is rendered with raw HTML
+  disabled (library chosen by its first consumer). Reports, logs and transcripts
+  are served only through controlled ID-based endpoints, never by raw filesystem
+  paths. Credentials stay server-side.
+
+### Minimal web test approach
+
+- Tests stay in `Tiger.Tests` (xUnit). Add only
+  `Microsoft.AspNetCore.TestHost` when CP03 first needs it.
+- The `serve` pipeline is built by one shared method, so tests host the same
+  pipeline in memory with `UseTestServer` and a controlled runtime or fixture DB.
+- Endpoint tests assert the **complete** status, relevant headers and body with
+  `Assert.Equal` raw strings. Cover readiness, Host/Origin rejection, antiforgery
+  failure, the Status polling endpoint and explicit unavailable/not-found states.
+- Shared components are rendered with ASP.NET Core's built-in `HtmlRenderer` and
+  compared as complete HTML, including the same component under two entry
+  contexts to prove reuse.
+- Browser smoke checks (CP04) and acceptance journeys (CP14) are exercised
+  manually by the coordinator. No Playwright or browser-automation dependency
+  for now.
+
+## Checkpoint status
+
+| Checkpoint | Status |
+|---|---|
+| CP00 - Preserve worksheet | Accepted |
+| CP01 - Settle foundation design | Accepted |
+| CP02 - Extract shared runtime | Pending |
+| CP03 - Add headless serve | Pending |
+| CP04 - Build web shell | Pending |
+| CP05 - Expose live status | Pending |
+| CP06 - Browse builds | Pending |
+| CP07 - Share test-failure views | Pending |
+| CP08 - Add job/Helix diagnostics | Pending |
+| CP09 - Add build analysis | Pending |
+| CP10 - Add health workflows | Pending |
+| CP11 - Browse agent tasks | Pending |
+| CP12 - Submit reviewed tasks | Pending |
+| CP13 - Manage configuration | Pending |
+| CP14 - Verify complete parity | Pending |
+
+## Stages and executable checkpoints
+
+See [Checkpoint status](#checkpoint-status) for progress. Execute strictly in checkpoint order: each
+checkpoint depends on acceptance of the previous one, even where individual
+features could technically be developed independently. This is intentionally
+not a parallel fleet; it keeps one coherent, verified implementation moving
+forward.
+
+### Checkpoint execution protocol
+
+For each checkpoint:
+1. The coordinator reads the current worksheet and accepted implementation,
+   resolves decisions needed for this checkpoint with the user, and gives one
+   fresh implementation subagent the checkpoint's bounded assignment. Include
+   applicable worksheet IDs, shared-component owners, explicit exclusions and
+   the verification gate. Use the existing worktree; do not create a new branch,
+   session or PR per checkpoint.
+2. The subagent implements only that checkpoint, adds relevant tests and runs
+   the required checks. It reports changed files, behavior, verification evidence
+   and blockers. It must not commit, start another checkpoint or spawn additional
+   implementation agents.
+3. The coordinator inspects the diff, checks shared-component reuse, and verifies
+   the checkpoint's acceptance behavior and test evidence. Run the required test
+   command and exercise the reachable web surface where applicable; an agent's
+   success summary alone is not acceptance.
+4. If a gate fails, keep the checkpoint open and send a bounded correction to
+   the same agent. Do not skip the gate or move the problem into a later stage.
+   Surface decisions or external validation blockers rather than claiming success.
+5. Present a concise checkpoint handoff: deliverable, verification results,
+   remaining limitations and the next checkpoint. Update the worksheet and SQL
+   tracking, then stop for human review. Only explicit approval permits advancing;
+   commit only when explicitly authorized.
+
+One subagent per checkpoint means one owner for its implementation and same-task
+fixes, not a second review subagent or a long-lived agent reused across unrelated
+checkpoints. If a checkpoint proves too large, propose a bounded split with its
+own acceptance gate before expanding the assignment.
+
+### Stage 1: Foundation and first observable server
+
+| Checkpoint | Subagent deliverable / scope | Verification gate before review |
+|---|---|---|
+| CP00 - Preserve worksheet | Add `docs/web-command-center.md`, link architecture/TODO, and preserve the existing backlog. Record checkpoint IDs and the screen/component maps. Documentation only. | Every screen/runtime worksheet ID has an owning checkpoint; shared views and review protocol remain explicit; links resolve. No application behavior changes. |
+| CP01 - Settle foundation design | Present a focused stack/hosting proposal, localhost binding/port behavior, process-ownership guard, service lifetime, navigation/view-context contract, update mechanism and minimal web test approach. Record approved choices in architecture docs. Do not implement the server yet. | User explicitly resolves architecture choices before dependent code; design covers all seven services, headless startup, browser request protections and shared component ownership. No unexplained new feature scope. |
+| CP02 - Extract shared runtime | Move dashboard service composition into one owned runtime/lifecycle used by the console. Preserve service wiring and existing behavior; include complete shutdown/disposal. RUN-1/RUN-2 and shared lifetime portions of RUN-3/RUN-5. No web pages. | Tests verify all seven services are composed once, discovery/ingestion/analysis wiring is preserved, startup failure cleans up and shutdown stops all workers. Existing console and background-service tests pass; console smoke check remains functional. |
+| CP03 - Add headless serve | Register `tiger serve`, start the shared runtime and approved loopback-only host, expose a minimal readiness response, and implement process ownership, actionable startup errors and Ctrl+C shutdown. Remaining hosting portions of RUN-3 through RUN-5. No feature UI. | Start without stdin or a connected browser; readiness responds and runtime is active. Reject conflicting ownership; verify invalid config/outdated schema never prompt or delete data; verify non-loopback access is not exposed and shutdown releases resources. Use controlled fixtures for destructive/error-path cases. |
+| CP04 - Build web shell | NAV-1, common navigation/history/error states, view-context/capability conventions, safe rendering and state-changing request protections. Add the page shell without prematurely implementing domain pages. | Browser smoke test verifies navigation and deep-link infrastructure; unfinished destinations are clearly unavailable rather than success-shaped placeholders. Tests exercise baseline rendering/request protections and explicit error states. No unused universal component framework. |
+| CP05 - Expose live status | OPS-1 using the actual shared runtime service log: bounded history, severity filter, follow/pause/latest and reconnect feedback. | Observe real worker messages in the browser; scrolling back pauses follow; severity filtering and reconnect behave correctly. Closing/reopening the tab does not restart workers or stop ingestion. This is the first operational end-to-end server checkpoint. |
+
+### Stage 2: Read and investigate failures
+
+| Checkpoint | Subagent deliverable / scope | Verification gate before review |
+|---|---|---|
+| CP06 - Browse builds | BLD-1 through BLD-3: shared build summary/table/detail, filtering/help, list context and ingestion visibility/prioritization. Links to unimplemented diagnostics/actions remain clearly unavailable. | Filter URL round-trip, deep-link reload, back/forward and next/previous preserve context. Incomplete builds are not reported as clean successes; prioritization does not repeatedly enqueue on refresh. Empty, filtered-empty and expired-build cases are exercised. |
+| CP07 - Share test-failure views | BLD-4 and TST-1 through TST-4, excluding task submission. Resolve source identity and latest-versus-occurrence semantics before implementation. Use one contextual failure-detail component and existing shared build views. | Navigate from both global Tests and a build to the same shared failure experience; verify origin/context differences and correct labels/data. Exercise inclusion/exclusion filters, default Helix exclusion and related-build navigation across source identities. No copied failure markup/query logic. |
+| CP08 - Add job/Helix diagnostics | BLD-5, BLD-6 and HLX-1: grouped issues, severity/wrap/expansion and one contextual Helix detail/file-link implementation used by build and failure views. | Both entry paths render consistent Helix diagnostics; deadletters, exit codes, missing files and console/file links behave correctly. Timeline severity filtering works and caps/remaining messages are explicit. |
+| CP09 - Add build analysis | BLD-7 and ANL-1 through ANL-4, excluding task submission. One analysis-detail/diagnosis view from build/list contexts, transcript access and normal/force-full queue actions. Apply RUN-6 to accepted analysis work. | Enter through both Builds and Analysis; verify full available diagnosis, known-issue links and legacy recovery. Queue/re-run/force-full are distinct, progress/errors are observable, duplicate clicks are controlled and accepted work survives navigation/disconnect. Missing/large transcripts are handled explicitly. |
+
+### Stage 3: Complete control workflows
+
+| Checkpoint | Subagent deliverable / scope | Verification gate before review |
+|---|---|---|
+| CP10 - Add health workflows | HLT-1 through HLT-4: report index/current state, history, shared rendered/source viewer, asynchronous rerun and explicitly confirmed public-gist publication. Apply RUN-6 and coordinate manual/scheduled evaluations. | Browse current/historical reports, toggle source/rendered and exercise missing files. Rerun survives navigation without duplicate evaluators. Gist cancellation performs no publication; confirmed publication returns its URL, with failure behavior covered using controlled external-service responses. |
+| CP11 - Browse agent tasks | AGT-1 through AGT-3: live task list/detail/logs, refresh, Tiger-origin indicator and browser-side PR links. Reuse shared viewing/status components. | Controlled `gh` responses cover task states, refresh, logs, missing tools/authentication errors and Tiger tracking. Open PR navigates the client browser rather than launching a browser on the server. |
+| CP12 - Submit reviewed tasks | AGT-4 and task actions on test/analysis pages. One contextual composer; exact final-prompt review, required/optional instruction rules, submit/cancel, duplicate protection and tracking. Apply RUN-6. | Both entry points reuse the composer with correct context; tests compare the complete prompt. Cancel submits nothing; one confirmation creates one task and tracks the returned session. Failures are explicit and a refresh cannot resubmit. Verify safely without creating real external tasks unless explicitly approved. |
+| CP13 - Manage configuration | CFG-1/CFG-2: shared display/forms for sources/repos/types, validation, coordinated persistence, running-service effects and backfill request. Poll interval/window remain display-only for parity. | Add/remove/update sources and repos/types in a test data directory; verify persisted config and actual backfill signaling. Exercise duplicate/stale edits, cancellation, invalid input and all-repositories semantics without mutating the user's normal config. |
+
+### Stage 4: End-to-end parity checkpoint
+
+| Checkpoint | Subagent deliverable / scope | Verification gate before review |
+|---|---|---|
+| CP14 - Verify complete parity | Audit every worksheet row against delivered behavior, run the acceptance journeys below, close tightly coupled migration defects and finalize run/support docs. Retain console and structured CLI. Do not add deferred features. | All previous checkpoints accepted; every worksheet ID mapped to evidence or an explicitly approved exception. Full required test command passes, browser journeys and headless runtime lifecycle pass, console/CLI regressions are checked, and shared-view reuse is verified across entry points. External evidence gaps remain blockers, not implied passes. |
+
+Completion of a stage is a useful milestone, but does not collapse the reviews
+between its checkpoints. CP03 proves headless hosting, CP05 proves an observable
+running system, CP09 proves investigation, CP13 completes control workflows, and
+CP14 proves migration parity.
+
+## Validation and review gates
+
+Each checkpoint includes its own focused tests; validation is not
+postponed until CP14. Use existing test coverage as behavioral evidence:
+`BrowserUITests`, `PanelRendererTests`, `AnalysisBrowserTests`,
+`AgentTaskPageTests`, config/database tests and background-service tests.
+Console rendering tests remain in place; web tests must exercise the actual web
+surface and underlying actions rather than comparing terminal output.
+
+Every feature review checks the shared-view map: new entry points reuse the
+owning component, contextual differences are explicit, and exceptions include
+their justification. Add focused behavioral coverage across consumers: for
+example, enter test detail through both Builds and Tests, verify the same failure
+content/actions while preserving each origin, and verify latest/occurrence
+labeling and instruction requirements. Exercise meaningful context variations,
+not just whether two routes reference a component with the same name.
+
+Before presenting a code item, run `dotnet test --nologo` as required by the
+repository. Add focused coverage for new hosting/web behaviors using the chosen
+stack's normal testing facilities.
+
+Acceptance journeys:
+1. Start `tiger serve` without stdin or a browser; confirm ingestion, automatic
+   triage, health/known-issue work and retention run. Open/close/reconnect pages;
+   work continues. Stop cleanly, then exercise the console alternative.
+2. Filter Builds -> build -> failed test -> related builds/Helix -> analysis ->
+   transcript; use back/forward and reload deep links without losing context.
+3. Queue/re-run/force-full analysis and health evaluation; distinguish accepted,
+   running, failed and complete work. Exercise repeated clicks and disconnects.
+4. Create tasks from both test and analysis contexts; inspect exact prompts,
+   required/optional instructions, cancel, submit once and see Tiger tracking.
+5. Browse current/historical health reports and publish only after an explicit
+   public-gist confirmation.
+6. Edit sources/repos/types, verify persisted config and backfill response; check
+   duplicate/stale edits, all-repositories semantics and invalid input.
+7. Exercise no data, no matches, incomplete ingestion, expired builds, missing
+   files, unavailable external tools/credentials and dropped server connection.
+
+Framework, hosting, update transport and the operation-tracking design are fixed
+by [Foundation design (CP01)](#foundation-design-cp01). Exact API route shapes,
+detailed visual design, paging mechanism and per-operation tracking scope remain
+decisions for the relevant implementation items. No commitment to a SPA, frontend
+package ecosystem, MCP server delivery, remote hosting or schema redesign is made
+by this worksheet.

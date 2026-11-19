@@ -2,6 +2,32 @@
 
 This file captures architecture decisions so work can resume across sessions/machines.
 
+> **Planned: `tiger serve` web command center.** A migration to a headless,
+> localhost web command center is planned. Its approved worksheet, screen/runtime
+> inventory and executable checkpoints live in
+> [web-command-center.md](web-command-center.md). Parts of this file are historical;
+> for that migration the running source is the parity source of truth.
+>
+> Foundation decisions (CP01), detailed in
+> [web-command-center.md § Foundation design](web-command-center.md#foundation-design-cp01):
+> - **Hosting:** in-process ASP.NET Core hosts Razor Components (static SSR) and
+>   minimal APIs. It binds `127.0.0.1` only, default port 5199, `--port` to
+>   override, and fails fast if the port is busy.
+> - **Ownership:** one service owner per data dir via an exclusive
+>   `~/.tiger/tiger.lock`, taken by the dashboard, `serve` and `poll start`.
+> - **Runtime:** a shared `TigerRuntime` owns all seven services; it is wrapped
+>   by one `IHostedService` for `serve`.
+> - **Headless startup:** `serve` never prompts and never deletes data.
+> - **Navigation:** canonical routes plus typed query-string context feed shared
+>   components.
+> - **Live updates:** only Status polls (every 5s, as a log fragment); every
+>   other page refreshes manually. An in-memory operation registry with
+>   POST-redirect-GET handles request-independent work. SignalR is a possible
+>   later refinement.
+> - **Request protections:** Host allowlist, Origin check plus antiforgery on
+>   POSTs, no CORS, CSP.
+> - **Tests:** TestServer and `HtmlRenderer` with full-value assertions.
+
 ## What Tiger Is
 
 A unified CLI tool (`tiger.exe`) for managing CI/CD infrastructure. It:
@@ -118,6 +144,8 @@ consumers use `AzdoClient` directly. Cached data is queried directly from SQLite
 - `ModelContextProtocol` for MCP server
 - Kestrel (ASP.NET) for HTTP transport
 - `Azure.Identity` for AzDO auth
+- Planned for `tiger serve` (CP01): ASP.NET Core shared framework (Razor Components
+  static SSR, minimal APIs); tests use `Microsoft.AspNetCore.TestHost`
 
 ## Interactive Browser UI
 
