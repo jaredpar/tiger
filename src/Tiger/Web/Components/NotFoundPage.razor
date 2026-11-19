@@ -1,0 +1,13 @@
+<ShellLayout Title="Not found" Breadcrumbs="@Crumbs">
+    <StateNotice Kind="StateKind.NotFound" Heading="Page not found">
+        <p>There is no page at <code>@Path</code>.</p>
+        <p><a href="/">Go to the command center</a></p>
+    </StateNotice>
+</ShellLayout>
+
+@code {
+    private static readonly IReadOnlyList<Breadcrumb> Crumbs = [new("Tiger", "/"), new("Not found")];
+
+    [Parameter, EditorRequired]
+    public required string Path { get; set; }
+}

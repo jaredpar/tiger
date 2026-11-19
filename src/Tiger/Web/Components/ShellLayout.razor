@@ -1,0 +1,57 @@
+@* The page shell: persistent area navigation, page title and breadcrumbs. Every page renders
+   inside it. *@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@Title - Tiger</title>
+    <link rel="stylesheet" href="@WebShell.StylesheetPath">
+</head>
+<body>
+    <header class="shell-header">
+        <a class="brand" href="/">TIGER</a>
+        <nav class="areas" aria-label="Areas">
+            <ul>
+                @foreach (var area in WebAreas.All)
+                {
+                    <li><a href="@area.Path" aria-current="@(area == CurrentArea ? "page" : null)">@area.Label</a></li>
+                }
+            </ul>
+        </nav>
+    </header>
+    <main>
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+            <ol>
+                @foreach (var crumb in Breadcrumbs)
+                {
+                    @if (crumb.Href is null)
+                    {
+                        <li aria-current="page">@crumb.Label</li>
+                    }
+                    else
+                    {
+                        <li><a href="@crumb.Href">@crumb.Label</a></li>
+                    }
+                }
+            </ol>
+        </nav>
+        <h1>@Title</h1>
+        @ChildContent
+    </main>
+</body>
+</html>
+
+@code {
+    [Parameter, EditorRequired]
+    public required string Title { get; set; }
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<Breadcrumb> Breadcrumbs { get; set; }
+
+    [Parameter]
+    public WebArea? CurrentArea { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

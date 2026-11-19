@@ -1,4 +1,6 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<!-- The Razor SDK (not Microsoft.NET.Sdk.Web) compiles the web shell's .razor components without
+     web SDK conventions such as appsettings.json or launchSettings-driven URLs. -->
+<Project Sdk="Microsoft.NET.Sdk.Razor">
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -7,6 +9,11 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>tiger</ToolCommandName>
     <PackageId>tiger</PackageId>
+    <!-- Browser assets are embedded resources served by known endpoints, so they work identically
+         under `dotnet run` and the packed global tool. Static web assets and scoped CSS bundles are
+         not used. -->
+    <ScopedCssEnabled>false</ScopedCssEnabled>
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
   </PropertyGroup>
 
   <ItemGroup>
@@ -21,7 +28,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Web\tiger.css" LogicalName="Tiger.Web.tiger.css" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Include="skills\**\*.md" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The Razor SDK treats project .json files as content; keep the developer-only launch profile
+         out of build output and the tool package. -->
+    <Content Remove="Properties\launchSettings.json" />
   </ItemGroup>
 
   <ItemGroup>

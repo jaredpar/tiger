@@ -398,6 +398,91 @@ worksheet.
 - **`TIGER_HOME`:** overrides the data directory for every command (full path,
   created if missing). Used for isolated real-process verification.
 
+### CP04 implementation notes
+
+- **SDK:** `Tiger.csproj` uses `Microsoft.NET.Sdk.Razor` (not the Web SDK) plus
+  the existing `Microsoft.AspNetCore.App` framework reference. This compiles
+  `.razor` components without appsettings/launchSettings-driven binding.
+  `StaticWebAssetsEnabled` and `ScopedCssEnabled` are off. The only stylesheet,
+  `src/Tiger/Web/tiger.css`, is an embedded resource served from `GET /tiger.css`.
+  This makes `dotnet run` and the packed tool identical (verified by packing,
+  installing to a tool path and requesting `/tiger.css`). The Razor SDK treats
+  project `.json` files as content, so `Properties/launchSettings.json` is
+  removed from `Content` to keep it out of the package. No JavaScript.
+- **Rendering:** pages are static SSR Razor components (`src/Tiger/Web/Components`).
+  They are returned from minimal API endpoints as `RazorComponentResult` with an
+  explicit status code, rather than through `MapRazorComponents`/Router. This
+  keeps status codes and methods explicit per route. It also avoids the Blazor
+  form-POST endpoint and any `blazor.web.js` dependency. Each page wraps
+  `ShellLayout` explicitly; there is no `@layout`/Router. Later checkpoints add
+  pages the same way.
+- **Routes (CP04):**
+
+  | Route | Methods | Result |
+  |---|---|---|
+  | `/` | GET, HEAD | 200 landing page: branding, services-running note, links to the seven areas |
+  | `/builds`, `/tests`, `/health`, `/analysis`, `/agents`, `/config`, `/status` and any `/{area}/...` deep link | GET, HEAD | 200 "not available yet in the web command center" state naming the console dashboard (`tiger`, after stopping `tiger serve`) |
+  | `/tiger.css` | GET, HEAD | 200 `text/css` |
+  | `/ready` | GET | Unchanged from CP03 |
+  | Anything else | GET, HEAD | 404 not-found state in the layout |
+  | Unhandled exception | any | 500 generic error state; the exception is written only to the service log (`Web`) |
+
+  Unbuilt areas and their deep links return 200 with the explicit
+  unavailable page (user decision). These are browser views, so the page
+  itself, rather than the status code, makes clear that the page is unfinished.
+  It is never success-shaped. Codes such as 501 are reserved for a possible
+  future web API. Each area checkpoint replaces these routes with real ones;
+  unknown identities then become explicit not-found states.
+- **User-confirmed CP04 decisions:** (1) pages are minimal-API
+  `RazorComponentResult` endpoints, not `MapRazorComponents`/Router; (2) unbuilt
+  pages return 200 with the unavailable state; (3) antiforgery keys are
+  in-memory only; (4) protection rejections are plain text; (5)
+  `Referrer-Policy: same-origin`.
+- **Shared state family:** `StateNotice` (`StateKind.Unavailable`, `NotFound` and
+  `Error`) is the CP04 member of "Status/error/empty-state and operation
+  feedback". Loading, empty, disconnected and operation-progress variants are
+  added by their first consumer. Request-protection rejections are plain text.
+- **Request protections (exact rules, in pipeline order):**
+  1. Every response (including `/ready`, rejections and errors) carries
+     `Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`,
+     `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`.
+     `same-origin` is used instead of `no-referrer` because browsers send
+     `Origin: null` on form POSTs when the policy is `no-referrer`, which would
+     break the Origin check. External links still receive no referrer.
+  2. `Host` must be exactly `127.0.0.1:{port}` or `localhost:{port}`
+     (case-insensitive; on port 80 the bare names too, since browsers omit the
+     default port). Otherwise the result is `400 "invalid host\n"`.
+  3. The method must be GET, HEAD or POST. Otherwise the result is
+     `405 "method not allowed\n"` with `Allow: GET, HEAD, POST`; this includes
+     OPTIONS preflights. A POST to a GET-only route gets 405 from routing.
+  4. Each POST must pass a same-origin check. At least one of `Sec-Fetch-Site`
+     or `Origin` must be present. When present, `Sec-Fetch-Site` must be exactly
+     `same-origin`, and `Origin` must equal `http://{Host}`. Otherwise the result
+     is `403 "cross-origin request rejected\n"`. The POST must then carry a valid
+     ASP.NET Core antiforgery token; otherwise the result is
+     `400 "antiforgery token missing or invalid\n"`. These checks run globally,
+     so every later mutation endpoint is covered without opting in. Mutation
+     endpoints must still re-check capability server-side.
+  5. No CORS services or headers. Data-protection keys are ephemeral (in memory),
+     so nothing is written to disk and tokens expire when the process restarts.
+- **Safe rendering:** all text goes through Razor encoding; `MarkupString` is not
+  used. Pages and the layout use ASCII text only.
+- **View context (conventions in use):** `NavigationContext.Parse(from)` accepts
+  only safe local paths. A safe path starts with a single `/` (not `//` or
+  `/\`), contains no `\`, whitespace or control characters, is at most 2048
+  characters, and parses as a relative URI. Anything else falls back to the
+  default breadcrumbs `Tiger > Area [> item]`. A same-area `from` becomes the
+  area crumb's link; a `from` in another area inserts that area as an origin
+  crumb. Return paths are only rendered as `href`s and never used as redirect
+  targets, so there are no open redirects. Nav links mark the current area with
+  `aria-current="page"`.
+- **Test hook:** `ServeHost.Build(..., configureEndpoints)` takes an optional
+  `Action<WebApplication>` that runs after the shell routes are mapped.
+  `WebShellTests` uses it to add test-only token, POST and throwing endpoints; no
+  fake mutation ships. TestServer clients set `BaseAddress` to
+  `http://127.0.0.1:{port}/`, because the Host allowlist rejects TestServer's
+  default `localhost` host.
+
 ### Navigation and view-context contract
 
 - Each experience has **one canonical, bookmarkable identity route** (for example
@@ -492,7 +577,7 @@ Baseline implemented in CP04 and reused by every later checkpoint:
 | CP01 - Settle foundation design | Accepted |
 | CP02 - Extract shared runtime | Accepted |
 | CP03 - Add headless serve | Accepted |
-| CP04 - Build web shell | Pending |
+| CP04 - Build web shell | Accepted |
 | CP05 - Expose live status | Pending |
 | CP06 - Browse builds | Pending |
 | CP07 - Share test-failure views | Pending |

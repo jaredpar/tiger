@@ -73,6 +73,17 @@ public class ServeHostTests : IDisposable
     private static async Task<string> DescribeAsync(HttpResponseMessage response) =>
         $"{(int)response.StatusCode} {response.Content.Headers.ContentType}\n{await response.Content.ReadAsStringAsync()}";
 
+    /// <summary>
+    /// The serve pipeline only accepts loopback Host headers for its port, so in-memory
+    /// clients address it as 127.0.0.1:{port}.
+    /// </summary>
+    private static HttpClient CreateClient(WebApplication app)
+    {
+        var client = app.GetTestClient();
+        client.BaseAddress = new Uri(ServeHost.GetUrl(ServeHost.DefaultPort));
+        return client;
+    }
+
     private static int GetFreePort()
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);
@@ -109,7 +120,7 @@ public class ServeHostTests : IDisposable
         await using var app = ServeHost.Build(ServeHost.DefaultPort, RecordingRuntime(), web => web.UseTestServer());
         await app.StartAsync();
 
-        var response = await app.GetTestClient().GetAsync(ServeHost.ReadinessPath);
+        var response = await CreateClient(app).GetAsync(ServeHost.ReadinessPath);
 
         Assert.Equal("""
             200 text/plain; charset=utf-8
@@ -135,7 +146,7 @@ public class ServeHostTests : IDisposable
 
         var start = Task.Run(() => app.StartAsync());
         Assert.True(blocked.Wait(TimeSpan.FromSeconds(30)));
-        var client = app.GetTestClient();
+        var client = CreateClient(app);
 
         var starting = await client.GetAsync(ServeHost.ReadinessPath);
         release.Set();

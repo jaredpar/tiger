@@ -1,0 +1,25 @@
+@* Shared status/error/empty-state presentation (CP04 owns this family). Add a kind only when a
+   page consumes it. *@
+<section class="state state-@CssKind">
+    <h2>@Heading</h2>
+    @ChildContent
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public required StateKind Kind { get; set; }
+
+    [Parameter, EditorRequired]
+    public required string Heading { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private string CssKind => Kind switch
+    {
+        StateKind.Unavailable => "unavailable",
+        StateKind.NotFound => "not-found",
+        StateKind.Error => "error",
+        _ => throw new InvalidOperationException($"Unknown state kind {Kind}."),
+    };
+}

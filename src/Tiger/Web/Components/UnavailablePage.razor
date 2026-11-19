@@ -1,0 +1,24 @@
+<ShellLayout Title="@Area.Label" CurrentArea="Area" Breadcrumbs="@Context.BreadcrumbsFor(Area, Detail)">
+    <StateNotice Kind="StateKind.Unavailable" Heading="Not available yet">
+        <p>@Area.Label is not available in the web command center yet.</p>
+        @if (RequestedPath is not null)
+        {
+            <p>The requested page <code>@RequestedPath</code> cannot be shown until it is.</p>
+        }
+        <p>The console dashboard still provides it: stop <code>tiger serve</code>, then run <code>tiger</code>.</p>
+    </StateNotice>
+</ShellLayout>
+
+@code {
+    [Parameter, EditorRequired]
+    public required WebArea Area { get; set; }
+
+    [Parameter]
+    public string? RequestedPath { get; set; }
+
+    [Parameter]
+    public string? Detail { get; set; }
+
+    [Parameter, EditorRequired]
+    public required NavigationContext Context { get; set; }
+}

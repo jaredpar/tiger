@@ -60,6 +60,13 @@ exits with an error instead of picking another one. `GET /ready` returns
 `200 ready` once the background services are running (`503 not ready`
 otherwise). Press Ctrl+C to stop.
 
+Opening `http://127.0.0.1:5199/` in a browser shows the web command center shell.
+It has navigation to the seven areas (Builds, Tests, Health, Analysis, Agents,
+Configuration, Status). Those areas are not available on the web yet; stop
+`tiger serve` and run `tiger` to use the console dashboard. Closing the browser
+tab does not stop the background services. Requests are only accepted with a
+`Host` of `127.0.0.1:<port>` or `localhost:<port>`.
+
 ```
 tiger serve
 tiger serve --port 5200

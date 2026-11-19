@@ -1,0 +1,10 @@
+<ShellLayout Title="Server error" Breadcrumbs="@Crumbs">
+    <StateNotice Kind="StateKind.Error" Heading="Something went wrong">
+        <p>Tiger could not complete this request. The error was recorded in the service log.</p>
+        <p><a href="/">Go to the command center</a></p>
+    </StateNotice>
+</ShellLayout>
+
+@code {
+    private static readonly IReadOnlyList<Breadcrumb> Crumbs = [new("Tiger", "/"), new("Server error")];
+}

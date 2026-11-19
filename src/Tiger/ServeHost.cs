@@ -6,7 +6,9 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Spectre.Console;
+using Microsoft.AspNetCore.DataProtection;
 using System.Net;
+using Tiger.Web;
 
 namespace Tiger;
 
@@ -26,11 +28,14 @@ internal static class ServeHost
     /// Composes the serve pipeline. Kestrel listens only on 127.0.0.1:<paramref name="port"/>.
     /// The host is built with no configuration sources and without Kestrel configuration
     /// binding, so ASPNETCORE_URLS, appsettings or launch settings cannot widen the binding.
+    /// <paramref name="configureEndpoints"/> is a test hook for mapping extra endpoints behind
+    /// the same middleware and request protections.
     /// </summary>
     public static WebApplication Build(
         int port,
         Func<IServiceProvider, TigerRuntime> runtimeFactory,
-        Action<IWebHostBuilder>? configureWebHost = null)
+        Action<IWebHostBuilder>? configureWebHost = null,
+        Action<WebApplication>? configureEndpoints = null)
     {
         var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions
         {
@@ -42,6 +47,10 @@ internal static class ServeHost
         builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, port));
         builder.WebHost.UseSetting(WebHostDefaults.PreferHostingUrlsKey, "false");
         builder.Services.AddRoutingCore();
+        builder.Services.AddRazorComponents();
+        builder.Services.AddAntiforgery();
+        // Keys live only in memory: tokens are per process, and nothing is written to the user profile.
+        builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
         builder.Services.Configure<ConsoleLifetimeOptions>(options => options.SuppressStatusMessages = true);
 
         builder.Services.AddSingleton(runtimeFactory);
@@ -52,10 +61,21 @@ internal static class ServeHost
 
         var app = builder.Build();
 
+        app.UseSecurityHeaders();
+        app.UseServerErrorPage();
+        app.UseHostAndMethodFiltering(port);
+        app.UseMutationProtection();
+        app.UseRouting();
+        // Global mutation protection already validated every POST; this also lets later
+        // form-binding endpoints, which require the antiforgery middleware, run.
+        app.UseAntiforgery();
+
         app.MapGet(ReadinessPath, (TigerRuntimeHostedService runtimeHost) =>
             runtimeHost.IsReady
                 ? Results.Text("ready\n")
                 : Results.Text("not ready\n", statusCode: StatusCodes.Status503ServiceUnavailable));
+        app.MapWebShell();
+        configureEndpoints?.Invoke(app);
 
         return app;
     }
@@ -141,6 +161,8 @@ internal sealed class TigerRuntimeHostedService(IServiceProvider services) : IHo
     private TigerRuntime? _runtime;
 
     public bool IsReady => _runtime?.IsRunning == true;
+
+    public TigerRuntime? Runtime => _runtime;
 
     public Task StartingAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 

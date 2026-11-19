@@ -1,0 +1,80 @@
+:root {
+    color-scheme: light dark;
+    --accent: #e8710a;
+    --muted: #6b7280;
+    --border: #d1d5db;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.5;
+}
+
+body {
+    margin: 0;
+}
+
+.shell-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 0.75rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.brand {
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: var(--accent);
+    text-decoration: none;
+}
+
+.areas ul,
+.breadcrumbs ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.areas a[aria-current="page"] {
+    font-weight: 700;
+}
+
+main {
+    padding: 1rem 1.5rem;
+    max-width: 72rem;
+}
+
+.breadcrumbs ol {
+    gap: 0.5rem;
+    color: var(--muted);
+}
+
+.breadcrumbs li + li::before {
+    content: ">";
+    margin-right: 0.5rem;
+}
+
+.area-list span {
+    color: var(--muted);
+}
+
+.state {
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--muted);
+    padding: 0.5rem 1rem;
+}
+
+.state h2 {
+    margin-top: 0.25rem;
+    font-size: 1.1rem;
+}
+
+.state-unavailable {
+    border-left-color: var(--accent);
+}
+
+.state-error {
+    border-left-color: #dc2626;
+}
