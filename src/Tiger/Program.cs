@@ -1,7 +1,6 @@
 using Spectre.Console;
 using Spectre.Console.Cli;
 using System.Text;
-using System.Text.Json;
 using Tiger;
 using Tiger.Commands;
 
@@ -11,13 +10,21 @@ Console.OutputEncoding = Encoding.UTF8;
 // Warn about missing external tools
 CheckRequiredTools();
 
+// `tiger serve` is headless: the shared checks must never prompt or delete data.
+var headless = StartupChecks.IsHeadless(args);
+var configDirectory = TigerUtils.GetConfigDirectory();
+
 // Check for invalid configuration
-if (!CheckConfiguration())
-    return 1;
+if (StartupChecks.CheckConfiguration(AnsiConsole.Console, configDirectory, headless) is int configExitCode)
+{
+    return configExitCode;
+}
 
 // Check for outdated database schema
-if (!CheckDatabaseSchema())
-    return 0;
+if (StartupChecks.CheckDatabaseSchema(AnsiConsole.Console, configDirectory, headless) is int schemaExitCode)
+{
+    return schemaExitCode;
+}
 
 // Running `tiger` with no arguments starts the interactive dashboard
 var app = new CommandApp<DashboardCommand>();
@@ -92,6 +99,9 @@ app.Configure(config =>
     config.AddCommand<StatusCommand>("status")
         .WithDescription("Show poller status, build counts, and recent activity");
 
+    config.AddCommand<ServeCommand>(StartupChecks.ServeCommandName)
+        .WithDescription("Run Tiger headless with a local web server on 127.0.0.1 (Ctrl+C to stop)");
+
     config.AddCommand<HealthCommand>("health")
         .WithDescription("Interactive agent session for CI health reporting");
 });
@@ -151,71 +161,4 @@ static bool IsOnPath(string tool)
     }
 
     return false;
-}
-
-static bool CheckConfiguration()
-{
-    var configDir = TigerUtils.GetConfigDirectory();
-
-    try
-    {
-        TigerUtils.SetConfig(TigerConfig.Load(configDir));
-        return true;
-    }
-    catch (JsonException ex)
-    {
-        var path = TigerConfig.GetConfigPath(configDir);
-        AnsiConsole.MarkupLine($"[red]Error:[/] Invalid JSON in config file [bold]{Markup.Escape(path)}[/].");
-        AnsiConsole.WriteLine(ex.Message);
-
-        if (!AnsiConsole.Confirm("Continue launching Tiger with the default configuration?", defaultValue: false))
-        {
-            return false;
-        }
-
-        TigerUtils.SetConfig(TigerConfig.CreateDefault());
-        return true;
-    }
-}
-
-/// <summary>
-/// Checks if the database schema is outdated and prompts to delete if so.
-/// Returns true to continue startup, false to abort.
-/// </summary>
-static bool CheckDatabaseSchema()
-{
-    var configDir = TigerUtils.GetConfigDirectory();
-    var dbPath = Path.Combine(configDir, "tiger.db");
-
-    if (!TigerDatabase.IsOutdated(dbPath))
-        return true;
-
-    var existingVersion = TigerDatabase.GetExistingSchemaVersion(dbPath);
-    AnsiConsole.MarkupLine($"[yellow]Warning:[/] Database schema is outdated (v{existingVersion} → v{TigerDatabase.CurrentSchemaVersion}).");
-    AnsiConsole.MarkupLine("[yellow]The database must be deleted and rebuilt from scratch.[/]");
-
-    if (!AnsiConsole.Confirm("Delete database and repopulate?", defaultValue: true))
-    {
-        AnsiConsole.MarkupLine("[dim]Aborted. Exiting.[/]");
-        return false;
-    }
-
-    // Delete the DB file (and WAL/SHM files if present)
-    foreach (var suffix in new[] { "", "-wal", "-shm" })
-    {
-        var file = dbPath + suffix;
-        if (File.Exists(file))
-            File.Delete(file);
-    }
-
-    // Delete health and analysis artifacts — they reference DB data that no longer exists
-    foreach (var subDir in new[] { TigerUtils.HealthDirectoryName, TigerUtils.AnalysisLogsDirectoryName })
-    {
-        var dir = Path.Combine(configDir, subDir);
-        if (Directory.Exists(dir))
-            Directory.Delete(dir, recursive: true);
-    }
-
-    AnsiConsole.MarkupLine("[green]Database and artifacts deleted. They will be recreated on next use.[/]");
-    return true;
 }

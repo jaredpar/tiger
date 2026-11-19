@@ -11,6 +11,16 @@ public sealed class PollStartCommand : AsyncCommand
 {
     public override async Task<int> ExecuteAsync(CommandContext context, CancellationToken ct)
     {
+        // The poller writes to the same DB as the dashboard/serve, so it takes the ownership lock (RUN-4).
+        using var ownershipLock = TigerOwnershipLock.AcquireOrReport(
+            AnsiConsole.Console,
+            TigerUtils.GetConfigDirectory(),
+            TigerOwnerInfo.ForCurrentProcess(TigerOwnerInfo.PollMode));
+        if (ownershipLock is null)
+        {
+            return 1;
+        }
+
         var tigerContext = TigerUtils.CreateContext();
         var db = tigerContext.GetDatabase();
         var config = tigerContext.Config;

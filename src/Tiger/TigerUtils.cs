@@ -84,16 +84,31 @@ public static class TigerUtils
         s_config = config;
 
     /// <summary>
-    /// Gets the configuration directory, creating it if it doesn't exist.
-    /// Located at ~/.tiger.
+    /// Environment variable that overrides the data directory for all commands.
+    /// </summary>
+    public const string TigerHomeVariable = "TIGER_HOME";
+
+    /// <summary>
+    /// Gets the configuration (data) directory, creating it if it doesn't exist.
+    /// Located at ~/.tiger unless the TIGER_HOME environment variable is set.
     /// </summary>
     public static string GetConfigDirectory()
     {
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        var configDir = Path.Combine(home, ConfigDirectoryName);
+        var configDir = ResolveConfigDirectory(
+            Environment.GetEnvironmentVariable(TigerHomeVariable),
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
         Directory.CreateDirectory(configDir);
         return configDir;
     }
+
+    /// <summary>
+    /// Returns the full path of TIGER_HOME when it is set and non-empty, otherwise
+    /// ~/.tiger under <paramref name="userProfile"/>.
+    /// </summary>
+    internal static string ResolveConfigDirectory(string? tigerHome, string userProfile) =>
+        string.IsNullOrWhiteSpace(tigerHome)
+            ? Path.Combine(userProfile, ConfigDirectoryName)
+            : Path.GetFullPath(tigerHome.Trim());
 
     private static string? ReadHelixToken(string configDir)
     {

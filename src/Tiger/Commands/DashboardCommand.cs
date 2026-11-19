@@ -22,6 +22,16 @@ public sealed class DashboardCommand : AsyncCommand
 
     public override async Task<int> ExecuteAsync(CommandContext context, CancellationToken ct)
     {
+        // One service owner per data directory (RUN-4); taken before any service starts.
+        using var ownershipLock = TigerOwnershipLock.AcquireOrReport(
+            AnsiConsole.Console,
+            TigerUtils.GetConfigDirectory(),
+            TigerOwnerInfo.ForCurrentProcess(TigerOwnerInfo.DashboardMode));
+        if (ownershipLock is null)
+        {
+            return 1;
+        }
+
         // Start all background services unconditionally — they no-op if no sources configured
         var runtime = TigerRuntime.Create();
         await runtime.StartAsync();

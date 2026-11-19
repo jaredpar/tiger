@@ -13,6 +13,13 @@
     <InternalsVisibleTo Include="Tiger.Tests" />
   </ItemGroup>
 
+  <!-- ASP.NET Core shared framework for the in-process `tiger serve` host. A FrameworkReference
+       (rather than Microsoft.NET.Sdk.Web) avoids web SDK conventions such as appsettings.json and
+       launchSettings-driven URLs that could widen the loopback-only binding. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
   <ItemGroup>
     <Content Include="skills\**\*.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
@@ -22,7 +29,6 @@
     <PackageReference Include="GitHub.Copilot.SDK" Version="1.0.22" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.13" />
     <PackageReference Include="ModelContextProtocol" Version="*-*" />
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="*" />
     <PackageReference Include="Spectre.Console.Cli" Version="0.57.2" />
   </ItemGroup>
 

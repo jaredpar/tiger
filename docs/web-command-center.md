@@ -369,6 +369,35 @@ worksheet.
 - Startup order for `serve`: checks, then ownership lock, then bind port, then
   start runtime. A failure at any step releases what was acquired.
 
+### CP03 implementation notes
+
+- **SDK:** `Tiger.csproj` stays `Microsoft.NET.Sdk` and adds
+  `<FrameworkReference Include="Microsoft.AspNetCore.App" />`. This is the
+  minimal option: it avoids the Web SDK's appsettings/launchSettings conventions
+  (which could otherwise widen binding) and the now-redundant
+  `Microsoft.Extensions.Hosting` package reference was removed. CP04 may switch to
+  `Microsoft.NET.Sdk.Web`/Razor SDK when components arrive.
+- **Pipeline:** `ServeHost.Build(port, runtimeFactory, configureWebHost)` is the
+  single pipeline builder used by `tiger serve` and by TestServer tests. It uses
+  `WebApplication.CreateEmptyBuilder` (no configuration sources), Kestrel core
+  with an explicit `Listen(IPAddress.Loopback, port)` and
+  `PreferHostingUrls = false`, so `ASPNETCORE_URLS`, `urls` and `Kestrel:Endpoints`
+  cannot widen the binding.
+- **Readiness:** `GET /ready` returns `200 text/plain "ready\n"` while
+  `TigerRuntime.IsRunning`, otherwise `503 "not ready\n"`. No other routes.
+- **Hosted adapter:** `TigerRuntimeHostedService` (`IHostedLifecycleService`)
+  creates and starts the runtime in `StartedAsync`, after Kestrel is listening,
+  so a bind failure never creates or starts the runtime; `StopAsync` stops it.
+- **Ownership:** `TigerOwnershipLock` implements RUN-4. The conflict message is
+  `Tiger {mode} (PID {pid}[, {url}]) already owns {dir}. Stop it before starting
+  the dashboard, serve or poll.`; a missing or unreadable sidecar yields
+  `Another Tiger process already owns {dir} (owner details unavailable). ...`.
+  Disposing deletes the sidecar and releases the lock (`tiger.lock` itself stays).
+- **Startup checks:** moved from `Program.cs` to `StartupChecks`; serve mode is
+  detected when the first non-option argument is `serve`.
+- **`TIGER_HOME`:** overrides the data directory for every command (full path,
+  created if missing). Used for isolated real-process verification.
+
 ### Navigation and view-context contract
 
 - Each experience has **one canonical, bookmarkable identity route** (for example
@@ -462,7 +491,7 @@ Baseline implemented in CP04 and reused by every later checkpoint:
 | CP00 - Preserve worksheet | Accepted |
 | CP01 - Settle foundation design | Accepted |
 | CP02 - Extract shared runtime | Accepted |
-| CP03 - Add headless serve | Pending |
+| CP03 - Add headless serve | Accepted |
 | CP04 - Build web shell | Pending |
 | CP05 - Expose live status | Pending |
 | CP06 - Browse builds | Pending |

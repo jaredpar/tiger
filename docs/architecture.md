@@ -91,6 +91,16 @@ src/
   Tiger.Tests/        — xUnit test project
 ```
 
+## Data Directory
+
+All Tiger data lives in one directory returned by `TigerUtils.GetConfigDirectory()`:
+`~/.tiger` by default, or the full path in the `TIGER_HOME` environment variable
+when it is set (applies to every command). It holds `config.json`, `tiger.db`,
+`health/`, `analysis-logs/` and the ownership files `tiger.lock` (held exclusively
+by the dashboard, `tiger serve` or `tiger poll start`) and `tiger.owner.json`
+(best-effort owner PID/mode/URL/start time). Paths below written as `~/.tiger`
+refer to this directory.
+
 ## Configuration (`~/.tiger/config.json`)
 
 ```json

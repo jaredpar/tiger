@@ -51,6 +51,36 @@ To run directly without automatically updating from GitHub:
 dotnet run --project src/Tiger
 ```
 
+### Headless serve
+
+`tiger serve` runs the background services without the interactive dashboard and
+never reads stdin. It listens on `http://127.0.0.1:5199` only (never on other
+interfaces); use `--port <n>` to choose another port. If the port is busy it
+exits with an error instead of picking another one. `GET /ready` returns
+`200 ready` once the background services are running (`503 not ready`
+otherwise). Press Ctrl+C to stop.
+
+```
+tiger serve
+tiger serve --port 5200
+```
+
+Unlike the dashboard, `serve` does not prompt: an invalid `config.json` or an
+outdated database schema makes it exit with code 1 and leaves all data in place.
+Run `tiger` interactively to rebuild an outdated database.
+
+### Data directory and ownership
+
+Tiger keeps its configuration, database and artifacts in `~/.tiger`. Set the
+`TIGER_HOME` environment variable to use a different directory for every command
+(it is created if missing).
+
+Only one process may run the background services for a data directory. The
+dashboard, `tiger serve` and `tiger poll start` hold an exclusive lock on
+`tiger.lock` in the data directory and describe themselves in `tiger.owner.json`.
+A second owner exits with an error naming the running process. Query commands
+(`azdo`, `helix`, `status`, `config`, `db`, `health`) do not take the lock.
+
 ## Retrying Azure DevOps pipelines
 
 ```

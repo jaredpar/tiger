@@ -20,6 +20,7 @@ public sealed class TigerRuntime : IAsyncDisposable
         Created,
         Starting,
         Running,
+        Stopping,
         Stopped,
     }
 
@@ -27,7 +28,7 @@ public sealed class TigerRuntime : IAsyncDisposable
     private readonly List<ServiceLifecycle> _started = [];
     private readonly SemaphoreSlim _stateLock = new(1, 1);
     private readonly Action _disposeDatabase;
-    private RuntimeState _state = RuntimeState.Created;
+    private volatile RuntimeState _state = RuntimeState.Created;
 
     public TigerContext Context { get; }
     public TigerConfig Config => Context.Config;
@@ -44,6 +45,11 @@ public sealed class TigerRuntime : IAsyncDisposable
     public BuildBackfillService Backfill { get; }
 
     internal IReadOnlyList<ServiceLifecycle> Lifecycles => _lifecycles;
+
+    /// <summary>
+    /// True once every service has started and until shutdown begins.
+    /// </summary>
+    public bool IsRunning => _state == RuntimeState.Running;
 
     /// <summary>
     /// Creates the runtime for the current user's Tiger data directory and ensures
@@ -168,6 +174,8 @@ public sealed class TigerRuntime : IAsyncDisposable
 
     private async Task ShutdownCoreAsync()
     {
+        _state = RuntimeState.Stopping;
+
         // Best effort: a failure in one service must not prevent the others from stopping.
         for (var i = _started.Count - 1; i >= 0; i--)
         {
