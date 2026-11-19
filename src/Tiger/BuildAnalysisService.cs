@@ -31,13 +31,14 @@ public sealed class BuildAnalysisService : IDisposable
         TigerDatabase db,
         AzdoClientFactory clientFactory,
         KnownIssueService knownIssues,
-        ServiceLog? log = null)
+        ServiceLog? log = null,
+        string? configDirectory = null)
     {
         _db = db;
         _clientFactory = clientFactory;
         _knownIssues = knownIssues;
         _log = log;
-        _logDir = Path.Combine(TigerUtils.GetConfigDirectory(), TigerUtils.AnalysisLogsDirectoryName);
+        _logDir = Path.Combine(configDirectory ?? TigerUtils.GetConfigDirectory(), TigerUtils.AnalysisLogsDirectoryName);
     }
 
     public void Start()

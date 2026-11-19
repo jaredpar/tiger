@@ -82,6 +82,7 @@ src/
     AzdoClient.cs     — HTTP client for AzDO REST API
     HelixClient.cs    — HTTP client for Helix API
     TigerUtils.cs     — Context/credential helpers
+    TigerRuntime.cs   — Composition root/lifetime owner for the background services
     Mcp/              — MCP tool definitions
     Commands/         — CLI command handlers (future)
     Poller/           — BackgroundService for AzDO polling (future)

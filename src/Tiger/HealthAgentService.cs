@@ -26,12 +26,12 @@ public sealed class HealthAgentService : IDisposable
 
     public bool IsRunning => _pollingTask is not null && !_pollingTask.IsCompleted;
 
-    public HealthAgentService(TigerConfig config, TigerDatabase db, ServiceLog? log = null)
+    public HealthAgentService(TigerConfig config, TigerDatabase db, ServiceLog? log = null, string? configDirectory = null)
     {
         _config = config;
         _db = db;
         _log = log;
-        _healthDir = Path.Combine(TigerUtils.GetConfigDirectory(), TigerUtils.HealthDirectoryName);
+        _healthDir = Path.Combine(configDirectory ?? TigerUtils.GetConfigDirectory(), TigerUtils.HealthDirectoryName);
     }
 
     public void Start()

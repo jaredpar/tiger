@@ -337,6 +337,16 @@ worksheet.
   disposes them. This closes today's gap where the dashboard `finally` does not
   stop `KnownIssueService` or `HealthAgentService`. If startup fails partway, the
   runtime stops whatever already started.
+- CP02 implementation notes: `TigerRuntime.Create()` builds the context and
+  registers skills; `StartAsync()` starts the services and is single-use. An
+  internal constructor takes a `TigerContext` plus an optional per-service
+  lifecycle hook so tests can observe start/stop/dispose and inject start
+  failures without touching the user profile. `HealthAgentService` and
+  `BuildAnalysisService` accept an optional data directory, which the runtime
+  passes from the context. After stopping and disposing all services, the
+  runtime disposes its owned `TigerDatabase` (clearing pooled SQLite connections
+  and their file locks), on both normal shutdown and failed startup. Stop/dispose
+  failures are logged to `ServiceLog` and do not prevent the remaining cleanup.
 - The console dashboard uses `TigerRuntime` directly. `tiger serve` registers it
   as a DI singleton behind **one `IHostedService` adapter**. The adapter starts the
   runtime only after Kestrel is listening, so a busy port never starts workers.
@@ -451,7 +461,7 @@ Baseline implemented in CP04 and reused by every later checkpoint:
 |---|---|
 | CP00 - Preserve worksheet | Accepted |
 | CP01 - Settle foundation design | Accepted |
-| CP02 - Extract shared runtime | Pending |
+| CP02 - Extract shared runtime | Accepted |
 | CP03 - Add headless serve | Pending |
 | CP04 - Build web shell | Pending |
 | CP05 - Expose live status | Pending |

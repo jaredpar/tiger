@@ -1004,7 +1004,7 @@ public sealed class BuildIngestionService : IDisposable
         }
     }
 
-    private void RaiseBuildIngested(string organization, int buildId)
+    internal void RaiseBuildIngested(string organization, int buildId)
     {
         var buildEvent = _db.WithCommand(cmd =>
         {
