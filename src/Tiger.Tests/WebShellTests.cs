@@ -226,7 +226,7 @@ public class WebShellTests : IDisposable
     {
         await using var app = await StartAsync();
 
-        var response = await CreateClient(app).GetAsync("/health/x/y?from=/tests?q=%22%3E%3Cscript%3E");
+        var response = await CreateClient(app).GetAsync("/config/x/y?from=/tests?q=%22%3E%3Cscript%3E");
 
         Assert.Equal(Expected("""
             200 text/html; charset=utf-8
@@ -237,14 +237,14 @@ public class WebShellTests : IDisposable
             <!DOCTYPE html>
             <html lang="en"><head><meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1">
-                <title>Health - Tiger</title>
+                <title>Configuration - Tiger</title>
                 <link rel="stylesheet" href="/tiger.css" /></head>
             <body><header class="shell-header"><a class="brand" href="/">TIGER</a>
-                    <nav class="areas" aria-label="Areas"><ul><li><a href="/builds">Builds</a></li><li><a href="/tests">Tests</a></li><li><a href="/health" aria-current="page">Health</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/agents">Agents</a></li><li><a href="/config">Configuration</a></li><li><a href="/status">Status</a></li></ul></nav></header>
-                <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/tests?q=&quot;&gt;&lt;script&gt;">Tests</a></li><li><a href="/health">Health</a></li><li aria-current="page">x/y</li></ol></nav>
-                    <h1>Health</h1>
+                    <nav class="areas" aria-label="Areas"><ul><li><a href="/builds">Builds</a></li><li><a href="/tests">Tests</a></li><li><a href="/health">Health</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/agents">Agents</a></li><li><a href="/config" aria-current="page">Configuration</a></li><li><a href="/status">Status</a></li></ul></nav></header>
+                <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/tests?q=&quot;&gt;&lt;script&gt;">Tests</a></li><li><a href="/config">Configuration</a></li><li aria-current="page">x/y</li></ol></nav>
+                    <h1>Configuration</h1>
                     <section class="state state-unavailable"><h2>Not available yet</h2>
-                <p>Health is not available in the web command center yet.</p><p>The requested page <code>/health/x/y</code> cannot be shown until it is.</p><p>The console dashboard still provides it: stop <code>tiger serve</code>, then run <code>tiger</code>.</p></section></main></body></html>
+                <p>Configuration is not available in the web command center yet.</p><p>The requested page <code>/config/x/y</code> cannot be shown until it is.</p><p>The console dashboard still provides it: stop <code>tiger serve</code>, then run <code>tiger</code>.</p></section></main></body></html>
             """), await DescribeAsync(response));
     }
 

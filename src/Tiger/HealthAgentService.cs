@@ -18,6 +18,11 @@ public sealed class HealthAgentService : IDisposable
     private readonly string _healthDir;
     private CancellationTokenSource? _cts;
     private Task? _pollingTask;
+    private CancellationTokenSource _evaluationCts = new();
+    private readonly object _evaluationLock = new();
+    private readonly Dictionary<string, Task<HealthEvaluationResult>> _evaluations = new(StringComparer.OrdinalIgnoreCase);
+
+    internal Func<string, CancellationToken, Task<(string Transcript, string Response)>>? EvaluatorOverride { get; set; }
 
     private const int PollIntervalMinutes = 15;
     private const int MaxLogsPerCombo = 10;
@@ -38,12 +43,18 @@ public sealed class HealthAgentService : IDisposable
     {
         if (IsRunning)
             return;
+        if (_evaluationCts.IsCancellationRequested)
+        {
+            _evaluationCts.Dispose();
+            _evaluationCts = new CancellationTokenSource();
+        }
         _cts = new CancellationTokenSource();
         _pollingTask = PollLoopAsync(_cts.Token);
     }
 
     public async Task StopAsync()
     {
+        await _evaluationCts.CancelAsync();
         if (_cts is not null)
         {
             await _cts.CancelAsync();
@@ -58,6 +69,12 @@ public sealed class HealthAgentService : IDisposable
             _cts.Dispose();
             _cts = null;
         }
+        Task<HealthEvaluationResult>[] evaluations;
+        lock (_evaluationLock)
+        {
+            evaluations = _evaluations.Values.ToArray();
+        }
+        await Task.WhenAll(evaluations);
     }
 
     private async Task PollLoopAsync(CancellationToken ct)
@@ -94,21 +111,7 @@ public sealed class HealthAgentService : IDisposable
             if (ct.IsCancellationRequested)
                 break;
 
-            var lookbackDays = SelectLookbackWindow(repo, definition);
-            if (lookbackDays is null)
-            {
-                _log?.Info("HealthAgent", $"Skipping {repo} / {definition} — ingestion not ready yet.");
-                continue;
-            }
-
-            try
-            {
-                await EvaluateHealthAsync(repo, definition, lookbackDays.Value, ct);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                _log?.Warning("HealthAgent", $"Failed to evaluate {repo}/{definition}: {ex.Message}");
-            }
+            await AcceptEvaluation(repo, definition, scheduled: true).Work.WaitAsync(ct);
         }
     }
 
@@ -173,34 +176,68 @@ public sealed class HealthAgentService : IDisposable
         });
     }
 
-    private async Task EvaluateHealthAsync(string repository, string definition, double lookbackDays, CancellationToken ct)
-    {
-        await EvaluateHealthCoreAsync(repository, definition, lookbackDays, skipNewBuildCheck: false, ct);
-    }
-
     /// <summary>
     /// Manually request a health evaluation for a specific repo/definition.
     /// Bypasses the "no new builds" check since the user explicitly requested it.
     /// </summary>
     public async Task RequestEvaluationAsync(string repository, string definition, CancellationToken ct = default)
     {
-        var lookbackDays = SelectLookbackWindow(repository, definition);
-        if (lookbackDays is null)
+        var result = await AcceptEvaluation(repository, definition).Work.WaitAsync(ct);
+        if (!result.Succeeded)
         {
-            _log?.Info("HealthAgent", $"Cannot evaluate {repository} / {definition} — ingestion not ready yet.");
-            return;
+            throw new InvalidOperationException(result.Message);
         }
-
-        await EvaluateHealthCoreAsync(repository, definition, lookbackDays.Value, skipNewBuildCheck: true, ct);
     }
 
-    private async Task EvaluateHealthCoreAsync(string repository, string definition, double lookbackDays, bool skipNewBuildCheck, CancellationToken ct)
+    internal (Task<HealthEvaluationResult> Work, bool IsNew) AcceptEvaluation(string repository, string definition, bool scheduled = false)
+    {
+        lock (_evaluationLock)
+        {
+            var key = GetComboDir(repository, definition);
+            if (_evaluations.TryGetValue(key, out var existing) && !existing.IsCompleted)
+            {
+                return (existing, false);
+            }
+
+            var work = Task.Run(async () =>
+            {
+                try
+                {
+                    var ct = _evaluationCts.Token;
+                    ct.ThrowIfCancellationRequested();
+                    var window = SelectLookbackWindow(repository, definition);
+                    if (window is null)
+                    {
+                        throw new InvalidOperationException("Ingestion is not ready: no lookback window has at least 90% fully ingested builds.");
+                    }
+                    var evaluated = await EvaluateHealthCoreAsync(repository, definition, window.Value, skipNewBuildCheck: !scheduled, ct);
+                    return new HealthEvaluationResult(true, evaluated ? "Health evaluation completed."
+                        : "No new builds since the last run; no evaluation was needed.");
+                }
+                catch (Exception ex)
+                {
+                    var message = ex switch
+                    {
+                        OperationCanceledException when _evaluationCts.IsCancellationRequested => "Health evaluation was interrupted by shutdown.",
+                        OperationCanceledException => "Health evaluation timed out or was canceled by the evaluator.",
+                        _ => ex.Message,
+                    };
+                    _log?.Warning("HealthAgent", $"Failed to evaluate {repository}/{definition}: {message}");
+                    return new HealthEvaluationResult(false, message);
+                }
+            });
+            _evaluations[key] = work;
+            return (work, true);
+        }
+    }
+
+    private async Task<bool> EvaluateHealthCoreAsync(string repository, string definition, double lookbackDays, bool skipNewBuildCheck, CancellationToken ct)
     {
         // Skip if no new builds since last health run (unless explicitly requested)
         if (!skipNewBuildCheck && !HasNewBuildsSinceLastRun(repository, definition))
         {
             _log?.Info("HealthAgent", $"Skipping {repository} / {definition} — no new builds since last run.");
-            return;
+            return false;
         }
 
         _log?.Info("HealthAgent", $"Evaluating {repository} / {definition}...");
@@ -210,9 +247,11 @@ public sealed class HealthAgentService : IDisposable
         var prompt = BuildPrompt(repository, definition, buildData, previousState, lookbackDays);
 
         // Invoke the LLM
-        var result = await InvokeLlmAsync(prompt, ct);
+        var result = EvaluatorOverride is { } evaluate ? await evaluate(prompt, ct) : await InvokeLlmAsync(prompt, ct);
         if (result is null)
-            return;
+        {
+            throw new InvalidOperationException("The health evaluator returned no result. See the HealthAgent service log.");
+        }
 
         var (transcript, response) = result.Value;
 
@@ -231,6 +270,7 @@ public sealed class HealthAgentService : IDisposable
         PruneOldLogs(repository, definition);
 
         _log?.Info("HealthAgent", $"  {repository} / {definition} — complete, log: {Path.GetFileName(logPath)}");
+        return true;
     }
 
     private string BuildPrompt(string repository, string definition, BuildHealthData data, string? previousState, double lookbackDays)
@@ -772,8 +812,12 @@ public sealed class HealthAgentService : IDisposable
 
     private string GetComboDir(string repository, string definition)
     {
-        var safeRepo = repository.Replace("/", "_").Replace("\\", "_");
-        var safeDef = definition.Replace("/", "_").Replace("\\", "_").Replace(" ", "_");
+        var safeRepo = HealthReports.RepositoryFolder(repository);
+        var safeDef = HealthReports.DefinitionFolder(definition);
+        if (safeRepo is "." or ".." || safeDef is "." or "..")
+        {
+            throw new InvalidOperationException("The repository or pipeline name cannot be a relative directory.");
+        }
         return Path.Combine(_healthDir, safeRepo, safeDef);
     }
 
@@ -820,6 +864,11 @@ public sealed class HealthAgentService : IDisposable
         var dir = GetComboDir(repository, definition);
         Directory.CreateDirectory(dir);
         var timestamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss");
+        while (File.Exists(Path.Combine(dir, $"{timestamp}.md")))
+        {
+            timestamp = DateTime.ParseExact(timestamp, "yyyy-MM-dd_HH-mm-ss", System.Globalization.CultureInfo.InvariantCulture)
+                .AddSeconds(1).ToString("yyyy-MM-dd_HH-mm-ss");
+        }
         var path = Path.Combine(dir, $"{timestamp}.md");
         var content = $"""
             # Health Report — {repository} / {definition}
@@ -924,8 +973,12 @@ public sealed class HealthAgentService : IDisposable
     {
         _cts?.Cancel();
         _cts?.Dispose();
+        _evaluationCts.Cancel();
+        _evaluationCts.Dispose();
     }
 }
+
+internal sealed record HealthEvaluationResult(bool Succeeded, string Message);
 
 // ── Supporting types ────────────────────────────────────────────────
 

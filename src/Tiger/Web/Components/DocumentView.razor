@@ -1,0 +1,25 @@
+@* Shared rendered/source document viewer. The caller owns identity, file access and download. *@
+<nav class="list-nav" aria-label="Document view">
+    <a href="@(Path + "?view=" + (Source ? "rendered" : "source") + QuerySuffix)">@(Source ? "Rendered" : "Source")</a>
+</nav>
+@if (Content.Length > AnalysisQueries.LogDisplayLimit || Truncated)
+{
+    <p class="notice" role="status">Only the first 10,000 characters are shown. Use the full report link to read the rest.</p>
+}
+@if (Source)
+{
+    <pre class="source">@DisplayContent</pre>
+}
+else
+{
+    <MarkdownView Source="@DisplayContent" />
+}
+
+@code {
+    [Parameter, EditorRequired] public required string Content { get; set; }
+    [Parameter, EditorRequired] public required string Path { get; set; }
+    [Parameter] public string QuerySuffix { get; set; } = "";
+    [Parameter] public bool Source { get; set; }
+    [Parameter] public bool Truncated { get; set; }
+    private string DisplayContent => Content[..Math.Min(Content.Length, AnalysisQueries.LogDisplayLimit)];
+}

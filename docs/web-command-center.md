@@ -154,7 +154,7 @@ component family; later checkpoints extend and reuse it rather than duplicating 
 | Test-failure detail | CP07 (BLD-4, TST-3) | CP12 (task-creation action on test failures) |
 | Helix work-item summary/detail and file links | CP08 (BLD-6, HLX-1) | Build Helix section and failure-detail entry points (both in CP08) |
 | Analysis detail and diagnosis | CP09 (BLD-7, ANL-2) | Build Analysis section and Analysis list (both in CP09); CP12 (analysis task action) |
-| Markdown/source and transcript viewer | CP09 (first consumer: ANL-4 transcript) | CP10 (HLT-2, HLT-4), CP11 (AGT-3) |
+| Markdown/source and transcript viewer | CP09 (`MarkdownView`, first consumer: ANL-4 transcript); CP10 adds `DocumentView` for rendered/source controls | CP10 (HLT-2, HLT-4), CP11 (AGT-3) |
 | Agent-task composer | CP12 (AGT-4) | Test-failure and analysis entry points (both in CP12) |
 
 ## Screen and action worksheet
@@ -842,6 +842,96 @@ worksheet.
   was not exercised. Create agent task remains for CP12. No schema or CLI
   subcommand changes.
 
+### CP10 implementation notes
+
+- **User-confirmed decisions:** manual re-runs join any active evaluation for the
+  same report, including scheduled work; they do not queue an extra evaluation.
+  Public gist confirmation publishes the exact previewed snapshot, even if a
+  newer current report arrives before submission. A confirmation is single-use:
+  retries/replays show its existing operation, including failures, rather than
+  publishing again.
+- **Routes:** all are behind the existing Host/Origin/antiforgery protections.
+  Reads support GET and HEAD; only protected POSTs start external work.
+
+  | Route | Meaning |
+  |---|---|
+  | `/health` | Filesystem-backed report index, including the no-reports-yet state |
+  | `/health/{repositoryFolder}/{pipelineFolder}` | Current state, re-run form, publication link and operation feedback |
+  | `/health/{repositoryFolder}/{pipelineFolder}/runs` | Saved historical logs, newest first |
+  | `/health/{repositoryFolder}/{pipelineFolder}/runs/{timestamp}` | Stable historical report identity; retained-away files return an explicit 404 |
+  | `/health/{repositoryFolder}/{pipelineFolder}/gist` | Explicit public-publication warning, exact snapshot preview, Confirm and Cancel |
+  | `POST .../rerun` | Accept/join runtime-owned evaluation, then redirect to current report with `operation=` |
+  | `POST .../gist` | Consume a valid preview, accept publication, then redirect to its operation result |
+
+  `view=source` / `view=rendered` selects presentation; `download=1` reads the
+  complete Markdown as plain text with `text/markdown`. Gist viewer links retain
+  `operation=` so toggling and reading the complete snapshot never reload the
+  current state or silently substitute newer content. Expired/invalid publication
+  previews return 409 and require a new review. Unknown reports and missing
+  current/historical files return 404; pre-startup pages return 503.
+- **Shared owners:** health's `DocumentView` wraps CP09's safe `MarkdownView`
+  renderer with source/rendered controls and a 10,000-character display cap.
+  Current state, historical runs and publication previews use that same viewer.
+  The source pane wraps long lines. Full report links read all content.
+  `HealthReports` owns discovery and controlled file access; only enumerated
+  repository/pipeline folders and strict timestamp filenames are served. Linked
+  directories/files are not followed. Original cached repository/pipeline names
+  are recovered by matching their existing filesystem encoding. If that mapping
+  is absent or ambiguous, the saved report remains readable but re-evaluation is
+  explicitly unavailable rather than targeting a guessed name.
+- **RUN-6 and evaluation coordination:** `HealthOperations` is process-owned.
+  Accepted work runs independently of the request. `HealthAgentService` now
+  atomically shares one active task per encoded report folder across scheduled,
+  console-service manual and web requests on that service instance. Web requests
+  use the runtime's existing health service. Scheduled checks still honor the
+  no-new-build rule; manual checks bypass it. Ingestion-not-ready, evaluator
+  failure, missing evaluator output and shutdown are reported as failures, not
+  successful evaluations. The previous report stays on disk while evaluation
+  runs. Shutdown cancels and awaits accepted evaluations before database disposal.
+  Same-second saved logs receive distinct timestamp filenames instead of
+  overwriting a previous run.
+- **Public publication:** production invokes `gh gist create --public
+  --filename health.md -`, writing the confirmed Markdown to stdin (no report
+  temp file or shell-interpolated arguments). The preview includes the report
+  heading and exact content to be sent. A second confirmation for the same
+  preview never retries, even after failure. If a separate preview is confirmed
+  while publication for that report is active, it is marked Reused/not published
+  with a link to the existing publication; its different snapshot is never
+  silently substituted. Successful results show a clickable full HTTPS gist URL.
+  Permission/process failures and invalid returned URLs are explicit and logged.
+  Shutdown cancels/awaits publication; ambiguous outcomes advise checking GitHub
+  before retrying. Cancel is navigation only and performs no publication.
+- **Limits/lifetime:** operation results and previews are in memory, capped at
+  500 entries and 5,000,000 snapshot characters. Old inactive entries are evicted,
+  never active work. Publication previews refuse reports exceeding 1,000,000
+  characters rather than publishing a truncated report. Tracking is lost on
+  restart; the UI explains that a missing operation is not evidence that
+  publication did not happen. Evaluations use the existing readiness windows,
+  15-minute schedule and ten-log retention policy. Reports refresh manually;
+  navigating back to a current report also shows its latest tracked evaluation.
+- **Verification:** `dotnet test --nologo` passed all 499 tests. New full-value
+  health tests cover index/current/history/source/rendered views, full reads,
+  sanitized Markdown, display caps, empty/missing/retained-away states,
+  ingestion/evaluator failures with state retention, both manual/scheduled
+  joining directions, navigation-independent work, duplicate requests, shutdown,
+  stopped-service rechecks, exact publication snapshots, cancellation, replay
+  protection, concurrent previews, expired tokens, publication caps, controlled
+  permission failures and invalid URLs. The generic unfinished-area shell test
+  now uses Configuration because Health is implemented.
+  Browser-checked a controlled in-process host on port 5280 with an isolated
+  `TIGER_HOME`: current and historical navigation, rendered/source toggles, an
+  actually removed historical file, safe Markdown, no horizontal overflow,
+  re-run then navigation away/back, gist Cancel and confirmed publication
+  returning a synthetic URL after navigation. Evaluator and publisher were
+  replaced with controlled responses; no real public gist or external health
+  evaluation was run, and the real database was not accessed. Preview processes
+  were stopped. Screenshot capture timed out; browser DOM/text and interaction
+  checks completed.
+- **Exclusions:** no schema changes, CLI subcommand changes, real external
+  publication or CP11 implementation. The existing standalone console health
+  command's separate service instance is unchanged; coordination here covers
+  the runtime-owned service used by `serve`.
+
 ### Navigation and view-context contract
 
 - Each experience has **one canonical, bookmarkable identity route** (for example
@@ -942,7 +1032,7 @@ Baseline implemented in CP04 and reused by every later checkpoint:
 | CP07 - Share test-failure views | Accepted |
 | CP08 - Add job/Helix diagnostics | Accepted |
 | CP09 - Add build analysis | Accepted |
-| CP10 - Add health workflows | Pending |
+| CP10 - Add health workflows | Accepted |
 | CP11 - Browse agent tasks | Pending |
 | CP12 - Submit reviewed tasks | Pending |
 | CP13 - Manage configuration | Pending |

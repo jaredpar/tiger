@@ -323,6 +323,13 @@ main {
     overflow-wrap: anywhere;
 }
 
+.source {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    overflow: auto;
+    max-height: 40rem;
+}
+
 .markdown pre {
     overflow: auto;
     padding: 0.5rem;

@@ -158,7 +158,8 @@ consumers use `AzdoClient` directly. Cached data is queried directly from SQLite
 - `Azure.Identity` for AzDO auth
 - Planned for `tiger serve` (CP01): ASP.NET Core shared framework (Razor Components
   static SSR, minimal APIs); tests use `Microsoft.AspNetCore.TestHost`
-- `Markdig` renders analysis diagnoses and transcripts in `tiger serve` (raw HTML disabled)
+- `Markdig` renders analysis diagnoses, transcripts and health reports in `tiger serve`
+  (raw HTML disabled). Health's shared `DocumentView` adds source/rendered toggles.
 
 ## Interactive Browser UI
 

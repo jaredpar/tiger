@@ -62,7 +62,7 @@ otherwise). Press Ctrl+C to stop.
 
 Opening `http://127.0.0.1:5199/` in a browser shows the web command center shell.
 It has navigation to the seven areas (Builds, Tests, Health, Analysis, Agents,
-Configuration, Status). Builds, test failures and live Status are available;
+Configuration, Status). Builds, test failures, analysis, health reports and live Status are available;
 unfinished areas and actions are explicitly labeled. Stop `tiger serve` and
 run `tiger` to use the remaining console dashboard features. Closing the browser
 tab does not stop the background services. Requests are only accepted with a
@@ -74,6 +74,14 @@ Helix work-item pseudo-tests. Its URL filter supports, for example,
 Opening a test from this list shows the latest cached failure across all sources.
 Opening one from a build shows that exact run/result occurrence, with a separate
 latest-failure link. Both use the same failure detail and linked build history.
+
+Health lists filesystem-backed repository/pipeline reports, their current state
+and saved runs. Rendered/source views show the first 10,000 characters with a full
+report link. Re-runs join an evaluation already active for that report, including
+scheduled evaluations, and retain the current state until a new result is saved.
+Public gist publication requires reviewing and confirming an exact snapshot;
+Cancel publishes nothing. Accepted evaluations and publications continue across
+navigation. Reload to see their results; operation tracking is lost on restart.
 
 ```
 tiger serve
