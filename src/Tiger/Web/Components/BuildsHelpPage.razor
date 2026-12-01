@@ -1,0 +1,40 @@
+@* BLD-2: filter syntax help, equivalent to the console's filter help. *@
+<ShellLayout Title="Build filter help" CurrentArea="WebAreas.Builds" Breadcrumbs="@Context.BreadcrumbsFor(WebAreas.Builds, "Filter help")">
+    <section class="help">
+        <h2>Filter expression</h2>
+        <p>Type terms such as <code>repo:roslyn def:ci</code> into the Filter box. Terms are separated by spaces and combine with AND.</p>
+
+        <h2>Matching</h2>
+        <p>By default a value matches anywhere in the field (contains). Use <code>*</code> as a wildcard:</p>
+        <ul>
+            <li><code>ros</code> matches <code>dotnet/roslyn</code>, <code>roslyn-CI</code> and so on.</li>
+            <li><code>dotnet/*</code> matches <code>dotnet/roslyn</code> and <code>dotnet/runtime</code>.</li>
+            <li><code>*-CI</code> matches pipeline names ending in <code>-CI</code>.</li>
+        </ul>
+        <p>Append <code>!</code> for an exact match: <code>dotnet/roslyn!</code> matches exactly <code>dotnet/roslyn</code>.</p>
+
+        <h2>Fields</h2>
+        <table class="data-table">
+            <thead>
+                <tr><th scope="col">Prefix</th><th scope="col">Matches</th></tr>
+            </thead>
+            <tbody>
+                <tr><td><code>repo:</code></td><td>Repository name</td></tr>
+                <tr><td><code>def:</code></td><td>Definition (pipeline) name</td></tr>
+                <tr><td><code>id:</code></td><td>Build ID</td></tr>
+                <tr><td><code>result:</code></td><td>Outcome: <code>failed</code>, <code>succeeded</code>, <code>partiallySucceeded</code></td></tr>
+                <tr><td><code>kind:</code></td><td>Build kind: <code>pr</code> or <code>ci</code></td></tr>
+                <tr><td><code>branch:</code></td><td>Source branch</td></tr>
+                <tr><td><code>pr:</code></td><td>Pull request number</td></tr>
+            </tbody>
+        </table>
+        <p>Terms with an unknown prefix, and non-numeric <code>pr:</code> values, are ignored and listed above the results.</p>
+        <p>The filter is part of the page address, so a filtered list can be bookmarked or shared. It does not change the console dashboard's saved filter.</p>
+    </section>
+    <p><a href="@(Context.ReturnPath ?? BuildsWeb.ListPath)">Back to builds</a></p>
+</ShellLayout>
+
+@code {
+    [Parameter, EditorRequired]
+    public required NavigationContext Context { get; set; }
+}

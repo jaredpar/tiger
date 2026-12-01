@@ -1,0 +1,56 @@
+@* BLD-1: the shared build table. Callers supply the rows and the context their links carry back
+   (the list URL); the table does not know which page it is on. Ingestion progress is a column of
+   its own so an incomplete build is never shown as a clean result. *@
+<table class="data-table builds">
+    <thead>
+        <tr>
+            <th scope="col">Build</th>
+            <th scope="col">Result</th>
+            <th scope="col">Pipeline</th>
+            <th scope="col">Branch / PR</th>
+            <th scope="col">Finished</th>
+            <th scope="col">Ingestion</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var build in Builds)
+        {
+            <tr>
+                <td><a href="@BuildsWeb.WithContext(BuildsWeb.DetailPath(build), Context)">#@build.BuildId</a> <span class="secondary">@build.BuildNumber</span></td>
+                <td><span class="@BuildDisplay.ResultClass(build.Result)">@BuildDisplay.ResultText(build.Result)</span></td>
+                <td>@build.DefinitionName</td>
+                <td>@if (build.PrNumber is { } pr)
+                    {
+                        @($"PR #{pr}")
+                    }
+                    else
+                    {
+                        @BuildDisplay.Branch(build)
+                    }</td>
+                <td>@if (BuildDisplay.IsoTime(build.FinishTime) is { } iso)
+                    {
+                        <time datetime="@iso">@BuildDisplay.FormatTime(build.FinishTime, TimeZone)</time>
+                    }
+                    else
+                    {
+                        @BuildDisplay.FormatTime(build.FinishTime, TimeZone)
+                    }</td>
+                <td><span class="@BuildDisplay.IngestionClass(build.IngestionStatus)">@BuildDisplay.IngestionText(build.IngestionStatus)</span></td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<BuildSummary> Builds { get; set; }
+
+    /// <summary>
+    /// Context carried by each row's link (the page listing these builds).
+    /// </summary>
+    [Parameter, EditorRequired]
+    public required NavigationContext Context { get; set; }
+
+    [Parameter, EditorRequired]
+    public required TimeZoneInfo TimeZone { get; set; }
+}

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Spectre.Console;
 using Microsoft.AspNetCore.DataProtection;
@@ -55,6 +56,8 @@ internal static class ServeHost
 
         builder.Services.AddSingleton(runtimeFactory);
         builder.Services.AddSingleton<TigerRuntimeHostedService>();
+        builder.Services.TryAddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<BuildPrioritizer>();
         builder.Services.AddHostedService(sp => sp.GetRequiredService<TigerRuntimeHostedService>());
 
         configureWebHost?.Invoke(builder.WebHost);

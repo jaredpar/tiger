@@ -28,6 +28,7 @@
         StateKind.Error => "error",
         StateKind.NotReady => "not-ready",
         StateKind.Disconnected => "disconnected",
+        StateKind.Empty => "empty",
         _ => throw new InvalidOperationException($"Unknown state kind {Kind}."),
     };
 }

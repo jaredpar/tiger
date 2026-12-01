@@ -10,4 +10,5 @@ public enum StateKind
     Error,
     NotReady,
     Disconnected,
+    Empty,
 }

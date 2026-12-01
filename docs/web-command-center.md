@@ -421,7 +421,7 @@ worksheet.
   | Route | Methods | Result |
   |---|---|---|
   | `/` | GET, HEAD | 200 landing page: branding, services-running note, links to the seven areas |
-  | `/builds`, `/tests`, `/health`, `/analysis`, `/agents`, `/config` and any `/{area}/...` deep link (`/status` was also listed here until CP05 replaced it; see [CP05 implementation notes](#cp05-implementation-notes)) | GET, HEAD | 200 "not available yet in the web command center" state naming the console dashboard (`tiger`, after stopping `tiger serve`) |
+  | `/builds`, `/tests`, `/health`, `/analysis`, `/agents`, `/config` and any `/{area}/...` deep link (`/status` and `/builds` were also listed here until CP05 and CP06 replaced them; see [CP05 implementation notes](#cp05-implementation-notes) and [CP06 implementation notes](#cp06-implementation-notes)) | GET, HEAD | 200 "not available yet in the web command center" state naming the console dashboard (`tiger`, after stopping `tiger serve`) |
   | `/tiger.css` | GET, HEAD | 200 `text/css` |
   | `/ready` | GET | Unchanged from CP03 |
   | Anything else | GET, HEAD | 404 not-found state in the layout |
@@ -557,6 +557,70 @@ worksheet.
   constructor, and the internal `TigerRuntime` constructor takes an optional
   `ServiceLog`, so tests get deterministic timestamps and log ids.
 
+### CP06 implementation notes
+
+- **Routes (CP06):** behind the CP04 request protections. Every page renders the
+  `StateNotice` "Builds not available yet" state with 503 until the runtime exists.
+
+  | Route | Methods | Result |
+  |---|---|---|
+  | `/builds?filter={expression}` | GET, HEAD | 200 build list (latest 50 by finish time, as in the console) filtered by the expression; ignored terms are listed. Empty cache and filtered-empty are distinct states |
+  | `/builds?repo=&def=&id=&result=&kind=&branch=&pr=` (field form, no `filter`) | GET, HEAD | 302 to the canonical `/builds?filter=...` (empty fields and `all` are dropped). A value containing spaces, or a non-numeric `pr`, gives 400 "Filter not applied" |
+  | `/builds/help` | GET, HEAD | 200 filter help (same rules as the console help) with a link back to `from` |
+  | `/builds/{org}/{project}/{buildId}` | GET, HEAD | 200 build detail; 404 "Build not found" (may have been removed by retention) when the build is not cached in that org/project |
+  | `/builds/{**rest}` | GET, HEAD | 404 not-found state |
+
+- **Shared code:** `BuildFilter` (parsing, canonical `ToExpression`, SQL
+  conditions, `filter.json` load/save) and `BuildQueries` (list, detail, PR,
+  failed jobs/tests/Helix items, AzDO/PR URLs) moved out of `BuildBrowser`, which
+  now uses them; console behavior is unchanged except that build detail now
+  matches on project as well as org and build ID. The web components are
+  `BuildTable` (shared list), `BuildDetail` (shared detail body for CP07/CP09),
+  and the `BuildsPage`, `BuildsHelpPage` and `BuildDetailPage` route pages.
+  Razor components are public, so the model records and `BuildFilter` are public.
+- **Filter state:** the URL is the only web filter state. The web never reads or
+  writes `filter.json`, so browser filtering does not change the console's saved
+  filter. The filter box keeps the text as typed; links, `from` context and help
+  use the canonical expression (ignored terms dropped).
+- **List context:** detail links carry `?from=` (CP04 `NavigationContext`) with
+  the list URL. The detail page recomputes that list from its `filter` to show
+  "i of N" with Previous/Next links that keep the same `from`, so reload,
+  deep links and back/forward all keep context. If the build is no longer in
+  that list (for example newer builds pushed it past 50, or it no longer
+  matches), the page says so instead of guessing neighbours. Without `from`
+  there is no next/previous.
+- **Ingestion vs. result:** result and ingestion status are separate columns and
+  fields (Ingested, Queued, Ingesting, Retrying, Abandoned), with attempts, next
+  retry and last error on the detail page. Failure details are only shown when
+  ingestion is complete; otherwise a "Failure details not available" state
+  explains why, so an incomplete build is never shown as having no failures.
+  Canceled builds are complete without failure details and say so.
+- **Prioritization:** GET (not HEAD) of the list or a detail page asks
+  `BuildIngestionService.PrioritizeBuild` for each shown build whose ingestion
+  is pending or failed (the only states a worker can claim). A singleton
+  `BuildPrioritizer` remembers each build for 5 minutes (`TimeProvider`-based),
+  so refreshes do not enqueue it again. The console keeps its existing behavior.
+- **Presentation caps:** the list says when it shows the 50 most recent builds
+  ("older builds are not shown"). Failed tests show the total count and say
+  when only the first 50 are listed; Helix items say when only the first 15 are
+  shown. Messages are truncated to their first line as in the console.
+- **Unavailable sections:** Tests, Jobs, Helix and Analysis (BLD-4..7) are
+  listed under "Diagnostics" as plain text marked "Not available yet", pointing
+  to the console dashboard. They are not links.
+- **Times** are shown as `yyyy-MM-dd HH:mm` in the server's local time zone
+  inside `<time datetime="{utc}">`.
+- **Tests:** `BuildPagesTests` (full rendered `<main>` for list, filtered,
+  filtered-empty, empty cache, ignored terms, field-form redirect/400, help,
+  detail with and without list context, next/previous, build outside the list,
+  incomplete/retrying/canceled builds, expired build 404, not-ready 503 and
+  prioritization cooldown) and `BuildFilterTests` (expression round-trip and
+  `filter.json` compatibility). Browser-checked against a copy of a real
+  database: filter round-trip, field-form redirect, detail Next/Previous,
+  reload, history back and "Back to builds", a retrying build and a 404.
+- **Limitations:** pages do not refresh live (reload to see new builds or
+  ingestion progress); a rejected field form does not echo the submitted values;
+  PR links assume GitHub, as in the console.
+
 ### Navigation and view-context contract
 
 - Each experience has **one canonical, bookmarkable identity route** (for example
@@ -652,8 +716,8 @@ Baseline implemented in CP04 and reused by every later checkpoint:
 | CP02 - Extract shared runtime | Accepted |
 | CP03 - Add headless serve | Accepted |
 | CP04 - Build web shell | Accepted |
-| CP05 - Expose live status | Ready for review |
-| CP06 - Browse builds | Pending |
+| CP05 - Expose live status | Accepted |
+| CP06 - Browse builds | Accepted |
 | CP07 - Share test-failure views | Pending |
 | CP08 - Add job/Helix diagnostics | Pending |
 | CP09 - Add build analysis | Pending |

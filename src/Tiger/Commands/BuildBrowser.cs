@@ -241,83 +241,11 @@ public sealed class BuildBrowser
 
     private List<BuildRow> QueryBuilds()
     {
-        return _db.WithCommand(cmd =>
-        {
-            var builds = new List<BuildRow>();
-
-            var where = new List<string>();
-            if (_filter.RepoPattern is not null)
-            {
-                var (pattern, isExact) = BrowserUI.ToSqlPattern(_filter.RepoPattern);
-                where.Add(isExact ? "b.repository_name = @repo" : "b.repository_name LIKE @repo");
-                cmd.Parameters.AddWithValue("@repo", pattern);
-            }
-            if (_filter.DefinitionPattern is not null)
-            {
-                var (pattern, isExact) = BrowserUI.ToSqlPattern(_filter.DefinitionPattern);
-                where.Add(isExact ? "b.definition_name = @def" : "b.definition_name LIKE @def");
-                cmd.Parameters.AddWithValue("@def", pattern);
-            }
-            if (_filter.ResultPattern is not null)
-            {
-                var (pattern, isExact) = BrowserUI.ToSqlPattern(_filter.ResultPattern);
-                where.Add(isExact ? "b.result = @result" : "b.result LIKE @result");
-                cmd.Parameters.AddWithValue("@result", pattern);
-            }
-            if (_filter.IdPattern is not null)
-            {
-                var (pattern, isExact) = BrowserUI.ToSqlPattern(_filter.IdPattern);
-                where.Add(isExact ? "CAST(b.build_id AS TEXT) = @bid" : "CAST(b.build_id AS TEXT) LIKE @bid");
-                cmd.Parameters.AddWithValue("@bid", pattern);
-            }
-            if (_filter.KindPattern is not null)
-            {
-                BrowserUI.ApplyKindFilter(_filter.KindPattern, where);
-            }
-            if (_filter.BranchPattern is not null)
-            {
-                var (pattern, isExact) = BrowserUI.ToSqlPattern(_filter.BranchPattern);
-                where.Add(isExact ? "b.source_branch = @branch" : "b.source_branch LIKE @branch");
-                cmd.Parameters.AddWithValue("@branch", pattern);
-            }
-            if (_filter.PrNumber is not null)
-            {
-                where.Add("b.pr_number = @pr");
-                cmd.Parameters.AddWithValue("@pr", _filter.PrNumber.Value);
-            }
-
-            var whereClause = where.Count > 0 ? "WHERE " + string.Join(" AND ", where) : "";
-
-            cmd.CommandText = $"""
-                SELECT b.organization, b.project, b.build_id, b.build_number, b.definition_name,
-                       b.result, b.source_branch, b.pr_number, b.finish_time,
-                       b.ingestion_status,
-                       b.definition_id, b.repository_name
-                FROM builds b
-                {whereClause}
-                ORDER BY b.finish_time DESC, b.ingested_at DESC
-                LIMIT 50
-                """;
-
-            using var reader = cmd.ExecuteReader();
-            while (reader.Read())
-            {
-                builds.Add(new BuildRow(
-                    reader.GetString(0),
-                    reader.GetString(1),
-                    reader.GetInt32(2),
-                    reader.GetString(3),
-                    reader.GetString(4),
-                    reader.IsDBNull(5) ? null : reader.GetString(5),
-                    reader.GetString(6),
-                    reader.IsDBNull(7) ? null : reader.GetInt32(7),
-                    reader.IsDBNull(8) ? null : reader.GetString(8),
-                    reader.GetString(9),
-                    reader.GetInt32(10),
-                    reader.IsDBNull(11) ? null : reader.GetString(11)));
-            }
-            return builds;
-        });
+        return BuildQueries.ListBuilds(_db, _filter)
+            .Select(b => new BuildRow(
+                b.Organization, b.Project, b.BuildId, b.BuildNumber, b.DefinitionName, b.Result,
+                b.SourceBranch, b.PrNumber, b.FinishTime, b.IngestionStatus, b.DefinitionId, b.RepositoryName))
+            .ToList();
     }
 
     private void EditFilter()
@@ -510,39 +438,8 @@ public sealed class BuildBrowser
     /// </summary>
     internal bool RenderBuildDetailContent(string org, string project, int buildId)
     {
-        // Header info from DB
-        var buildInfo = _db.WithCommand(cmd =>
-        {
-            cmd.CommandText = """
-                SELECT build_number, definition_name, result, source_branch, pr_number, finish_time, repository_name, ingestion_status
-                FROM builds
-                WHERE organization = @org AND build_id = @buildId
-                """;
-            cmd.Parameters.AddWithValue("@org", org);
-            cmd.Parameters.AddWithValue("@proj", project);
-            cmd.Parameters.AddWithValue("@buildId", buildId);
-
-            using var reader = cmd.ExecuteReader();
-            if (!reader.Read())
-            {
-                return (Found: false, BuildNumber: string.Empty, DefName: string.Empty, Result: (string?)null,
-                    Branch: string.Empty, PrNumber: (int?)null, FinishTime: (string?)null, RepoName: (string?)null,
-                    IngestionStatus: string.Empty);
-            }
-
-            return (
-                Found: true,
-                BuildNumber: reader.GetString(0),
-                DefName: reader.GetString(1),
-                Result: reader.IsDBNull(2) ? null : reader.GetString(2),
-                Branch: reader.GetString(3),
-                PrNumber: reader.IsDBNull(4) ? (int?)null : reader.GetInt32(4),
-                FinishTime: reader.IsDBNull(5) ? null : reader.GetString(5),
-                RepoName: reader.IsDBNull(6) ? null : reader.GetString(6),
-                IngestionStatus: reader.GetString(7));
-        });
-
-        if (!buildInfo.Found)
+        var record = BuildQueries.GetBuild(_db, org, project, buildId);
+        if (record is null)
         {
             _ui.RenderDetailPanel(
                 ["Builds", $"#{buildId}"],
@@ -552,20 +449,20 @@ public sealed class BuildBrowser
             return false;
         }
 
+        var buildInfo = record.Summary;
         var buildNumber = buildInfo.BuildNumber;
-        var defName = buildInfo.DefName;
+        var defName = buildInfo.DefinitionName;
         var result = buildInfo.Result;
-        var branch = buildInfo.Branch;
+        var branch = buildInfo.SourceBranch;
         var prNumber = buildInfo.PrNumber;
         var finishTime = buildInfo.FinishTime;
-        var repoName = buildInfo.RepoName;
+        var repoName = buildInfo.RepositoryName;
 
-        var url = $"https://dev.azure.com/{Uri.EscapeDataString(org)}/{Uri.EscapeDataString(project)}/_build/results?buildId={buildId}";
+        var url = BuildQueries.AzdoBuildUrl(org, project, buildId);
 
         // Ingestion status — tests, timeline, and helix are ingested together in a
         // single pass, so one status covers all of them.
         var ingestionStatus = buildInfo.IngestionStatus;
-
         var canForward = _position < _history.Count - 1;
         var buildIndex = _lastBuilds.FindIndex(b => b.BuildId == buildId && b.Org == org && b.Project == project);
         var canNext = buildIndex >= 0 && buildIndex < _lastBuilds.Count - 1;
@@ -595,116 +492,27 @@ public sealed class BuildBrowser
         string? prTitle = null;
         if (prNumber is not null && repoName is not null)
         {
-            var prInfo = _db.WithCommand(cmd =>
+            var prInfo = BuildQueries.GetPullRequest(_db, repoName, prNumber.Value);
+            if (prInfo is { } pr)
             {
-                cmd.CommandText = "SELECT title, author FROM pull_requests WHERE repository = @repo AND pr_number = @pr";
-                cmd.Parameters.AddWithValue("@repo", repoName);
-                cmd.Parameters.AddWithValue("@pr", prNumber);
-                using var reader = cmd.ExecuteReader();
-                if (reader.Read() && !reader.IsDBNull(0))
-                {
-                    return (Found: true, Title: reader.GetString(0), Author: reader.IsDBNull(1) ? string.Empty : reader.GetString(1));
-                }
-                return (Found: false, Title: string.Empty, Author: string.Empty);
-            });
-
-            if (prInfo.Found)
-            {
-                prAuthor = prInfo.Author;
-                var prefix = $"#{prNumber} {prInfo.Author} ";
+                prAuthor = pr.Author;
+                var prefix = $"#{prNumber} {pr.Author} ";
                 var maxTitleLen = Math.Max(10, _ui.ContentWidth - prefix.Length - 20);
-                prTitle = prInfo.Title.Length > maxTitleLen ? prInfo.Title[..maxTitleLen] + "..." : prInfo.Title;
+                prTitle = pr.Title.Length > maxTitleLen ? pr.Title[..maxTitleLen] + "..." : pr.Title;
             }
         }
 
         List<string>? failedJobNames = null;
-        if (ingestionStatus == "complete")
-        {
-            failedJobNames = _db.WithCommand(cmd =>
-            {
-                cmd.CommandText = """
-                    SELECT DISTINCT parent_name
-                    FROM build_timeline_issues
-                    WHERE organization = @org AND build_id = @buildId
-                      AND parent_name IS NOT NULL AND issue_type = 'error'
-                    ORDER BY parent_name
-                    """;
-                cmd.Parameters.AddWithValue("@org", org);
-                cmd.Parameters.AddWithValue("@proj", project);
-                cmd.Parameters.AddWithValue("@buildId", buildId);
-
-                var names = new List<string>();
-                using var reader = cmd.ExecuteReader();
-                while (reader.Read())
-                {
-                    names.Add(reader.GetString(0));
-                }
-                return names;
-            });
-        }
-
         List<(string RunName, string Title, string Error)>? failedTests = null;
-        if (ingestionStatus == "complete")
+        if (ingestionStatus == BuildQueries.IngestionComplete)
         {
-            failedTests = _db.WithCommand(cmd =>
-            {
-                cmd.CommandText = """
-                    SELECT r.run_name, tr.test_case_title, tr.error_message
-                    FROM test_results tr
-                    JOIN test_runs r ON tr.organization = r.organization AND tr.run_id = r.run_id
-                    WHERE r.organization = @org AND r.project = @proj AND r.build_id = @buildId
-                          AND tr.outcome = 'Failed'
-                    ORDER BY r.run_name, tr.test_case_title
-                    LIMIT 50
-                    """;
-                cmd.Parameters.AddWithValue("@org", org);
-                cmd.Parameters.AddWithValue("@proj", project);
-                cmd.Parameters.AddWithValue("@buildId", buildId);
-
-                var tests = new List<(string RunName, string Title, string Error)>();
-                using var reader = cmd.ExecuteReader();
-                while (reader.Read())
-                {
-                    tests.Add((reader.GetString(0), reader.GetString(1),
-                        reader.IsDBNull(2) ? string.Empty : reader.GetString(2)));
-                }
-                return tests;
-            });
+            failedJobNames = BuildQueries.GetFailedJobs(_db, org, buildId);
+            failedTests = BuildQueries.GetFailedTests(_db, org, project, buildId)
+                .Select(t => (t.RunName, t.Title, t.Error))
+                .ToList();
         }
 
-        var helixItems = _db.WithCommand(cmd =>
-        {
-            cmd.CommandText = """
-                SELECT DISTINCT tr.helix_job_name, tr.helix_work_item_name, hw.state, hw.exit_code, hw.is_deadletter
-                FROM test_results tr
-                JOIN test_runs trn ON tr.organization = trn.organization
-                    AND tr.project = trn.project AND tr.run_id = trn.run_id
-                LEFT JOIN helix_work_items hw ON tr.helix_job_name = hw.job_name
-                    AND tr.helix_work_item_name = hw.work_item_name
-                WHERE trn.organization = @org AND trn.project = @proj AND trn.build_id = @buildId
-                  AND tr.outcome = 'Failed'
-                  AND tr.helix_job_name IS NOT NULL
-                ORDER BY tr.helix_job_name, tr.helix_work_item_name
-                LIMIT 15
-                """;
-            cmd.Parameters.AddWithValue("@org", org);
-            cmd.Parameters.AddWithValue("@proj", project);
-            cmd.Parameters.AddWithValue("@buildId", buildId);
-
-            var items = new List<(string Job, string Wi, string? State, int? ExitCode, bool IsDeadletter)>();
-            using var reader = cmd.ExecuteReader();
-            while (reader.Read())
-            {
-                items.Add((
-                    reader.GetString(0),
-                    reader.GetString(1),
-                    reader.IsDBNull(2) ? null : reader.GetString(2),
-                    reader.IsDBNull(3) ? (int?)null : reader.GetInt32(3),
-                    !reader.IsDBNull(4) && reader.GetInt32(4) != 0));
-            }
-            return items;
-        });
-
+        var helixItems = BuildQueries.GetFailedHelixItems(_db, org, project, buildId);
         var detailLines = BuildDetailHeaderLines(
             buildId, defName, buildNumber, result,
             branch, prNumber, repoName,
@@ -1456,112 +1264,6 @@ public sealed class BuildBrowser
     private record TestDetailPage(string Org, string Project, string TestName) : Page;
     private record TestBuildsPage(string Org, string Project, string TestName) : Page;
     private record JobListPage(string Org, string Project, int BuildId) : Page;
-
-    /// <summary>
-    /// Persistent build filter. Survives across app runs via ~/.tiger/filter.json.
-    /// </summary>
-    private sealed class BuildFilter
-    {
-        private const string FileName = "filter.json";
-
-        private static readonly System.Text.Json.JsonSerializerOptions s_jsonOptions = new()
-        {
-            WriteIndented = true,
-            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
-        };
-
-        public string? RepoPattern { get; set; }
-        public string? DefinitionPattern { get; set; }
-        public string? ResultPattern { get; set; }
-        public string? IdPattern { get; set; }
-        public string? KindPattern { get; set; }
-        public string? BranchPattern { get; set; }
-        public int? PrNumber { get; set; }
-
-        public bool IsActive => RepoPattern is not null || DefinitionPattern is not null
-            || ResultPattern is not null || IdPattern is not null || KindPattern is not null
-            || BranchPattern is not null || PrNumber is not null;
-
-        public void Clear()
-        {
-            RepoPattern = null;
-            DefinitionPattern = null;
-            ResultPattern = null;
-            IdPattern = null;
-            KindPattern = null;
-            BranchPattern = null;
-            PrNumber = null;
-        }
-
-        public static BuildFilter Load(string configDirectory)
-        {
-            var path = Path.Combine(configDirectory, FileName);
-            if (!File.Exists(path))
-                return new BuildFilter();
-            try
-            {
-                var json = File.ReadAllText(path);
-                return System.Text.Json.JsonSerializer.Deserialize<BuildFilter>(json, s_jsonOptions) ?? new BuildFilter();
-            }
-            catch
-            {
-                return new BuildFilter();
-            }
-        }
-
-        public void Save(string configDirectory)
-        {
-            var path = Path.Combine(configDirectory, FileName);
-            var json = System.Text.Json.JsonSerializer.Serialize(this, s_jsonOptions);
-            File.WriteAllText(path, json);
-        }
-
-        /// <summary>
-        /// Parses an inline filter expression like "repo:roslyn def:ci num:14*".
-        /// Unrecognized tokens are ignored.
-        /// </summary>
-        public void ParseExpression(string expression)
-        {
-            // Reset before applying
-            Clear();
-            var parts = expression.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            foreach (var part in parts)
-            {
-                if (part.StartsWith("repo:", StringComparison.OrdinalIgnoreCase))
-                    RepoPattern = part[5..];
-                else if (part.StartsWith("def:", StringComparison.OrdinalIgnoreCase))
-                    DefinitionPattern = part[4..];
-                else if (part.StartsWith("result:", StringComparison.OrdinalIgnoreCase))
-                    ResultPattern = part[7..];
-                else if (part.StartsWith("id:", StringComparison.OrdinalIgnoreCase))
-                    IdPattern = part[3..];
-                else if (part.StartsWith("kind:", StringComparison.OrdinalIgnoreCase))
-                    KindPattern = part[5..];
-                else if (part.StartsWith("branch:", StringComparison.OrdinalIgnoreCase))
-                    BranchPattern = part[7..];
-                else if (part.StartsWith("pr:", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (int.TryParse(part[3..], out var pr))
-                    {
-                        PrNumber = pr;
-                    }
-                }
-            }
-        }
-
-        public override string ToString()
-        {
-            var parts = new List<string>();
-            if (RepoPattern is not null) parts.Add($"repo:{RepoPattern}");
-            if (DefinitionPattern is not null) parts.Add($"def:{DefinitionPattern}");
-            if (ResultPattern is not null) parts.Add($"result:{ResultPattern}");
-            if (KindPattern is not null) parts.Add($"kind:{KindPattern}");
-            if (BranchPattern is not null) parts.Add($"branch:{BranchPattern}");
-            if (PrNumber is not null) parts.Add($"pr:{PrNumber}");
-            if (IdPattern is not null) parts.Add($"id:{IdPattern}");
-            return parts.Count > 0 ? string.Join(" ", parts) : "(none)";
-        }
-    }
 
     private abstract record NavAction
     {

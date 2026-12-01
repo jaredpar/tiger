@@ -160,3 +160,124 @@ main {
 .level-error .log-service {
     color: #dc2626;
 }
+
+.secondary {
+    color: var(--muted);
+}
+
+.state-empty {
+    border-left-color: var(--muted);
+}
+
+.filter-form,
+.list-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 0.5rem 0;
+}
+
+.filter-form input {
+    flex: 1 1 20rem;
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+
+.filter-fields form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.75rem;
+    margin: 0.5rem 0;
+}
+
+.filter-fields label {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.875rem;
+}
+
+.list-summary,
+.filter-ignored {
+    color: var(--muted);
+}
+
+.list-nav .disabled {
+    color: var(--muted);
+}
+
+.data-table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 0.9rem;
+}
+
+.data-table th,
+.data-table td {
+    text-align: left;
+    vertical-align: top;
+    padding: 0.3rem 0.6rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.data-table td.wrap {
+    overflow-wrap: anywhere;
+}
+
+.mono {
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: 0.85rem;
+}
+
+.result-succeeded {
+    color: #16a34a;
+}
+
+.result-failed,
+.error-text {
+    color: #dc2626;
+}
+
+.result-partial {
+    color: #ca8a04;
+}
+
+.ingestion {
+    white-space: nowrap;
+}
+
+.ingestion-pending,
+.ingestion-running,
+.ingestion-failed {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.ingestion-abandoned {
+    color: #dc2626;
+    font-weight: 600;
+}
+
+.ingestion-complete {
+    color: var(--muted);
+}
+
+.fields {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.25rem 1rem;
+}
+
+.fields dt {
+    font-weight: 600;
+}
+
+.fields dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.unavailable-list .state-tag {
+    color: var(--accent);
+    font-size: 0.85rem;
+}

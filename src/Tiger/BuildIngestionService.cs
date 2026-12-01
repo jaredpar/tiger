@@ -331,6 +331,20 @@ public sealed class BuildIngestionService : IDisposable
         _prioritySignal.Release();
     }
 
+    /// <summary>
+    /// Number of <see cref="PrioritizeBuild"/> requests not yet taken by a worker.
+    /// </summary>
+    internal int PriorityQueueLength
+    {
+        get
+        {
+            lock (_priorityBuilds)
+            {
+                return _priorityBuilds.Count;
+            }
+        }
+    }
+
     private sealed record InFlightBuild(string Organization, int BuildId, Task<bool> Task);
 
     internal void ReportQueueStatus(DateTime utcNow, ref DateTime lastQueueReportTime)

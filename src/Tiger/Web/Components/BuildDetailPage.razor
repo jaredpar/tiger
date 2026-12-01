@@ -1,0 +1,76 @@
+@* BLD-3: build detail page. Resolves state (not ready / missing or expired) and list navigation;
+   the shared BuildDetail component owns the build presentation. *@
+<ShellLayout Title="@Title" CurrentArea="WebAreas.Builds" Breadcrumbs="@Context.BreadcrumbsFor(WebAreas.Builds, Identity.Label)">
+    @if (!Ready)
+    {
+        <StateNotice Kind="StateKind.NotReady" Heading="Builds not available yet">
+            <p>Tiger is still starting its background services. Reload this page in a moment.</p>
+        </StateNotice>
+    }
+    else if (Model is null)
+    {
+        <StateNotice Kind="StateKind.NotFound" Heading="Build not found">
+            <p>Build <code>@Identity.BuildId</code> in <code>@Identity.Organization/@Identity.Project</code> is not in Tiger's cache. It may have been removed by retention, or it was never ingested.</p>
+            <p><a href="@BackHref">Back to builds</a></p>
+        </StateNotice>
+    }
+    else
+    {
+        <nav class="list-nav" aria-label="Build list navigation">
+            <a href="@BackHref">Back to builds</a>
+            @if (Model.Position is { Index: >= 0 } position)
+            {
+                @if (position.PreviousHref is not null)
+                {
+                    <a href="@position.PreviousHref" rel="prev">Previous build</a>
+                }
+                else
+                {
+                    <span class="disabled">Previous build</span>
+                }
+                <span>@(position.Index + 1) of @position.Count</span>
+                @if (position.NextHref is not null)
+                {
+                    <a href="@position.NextHref" rel="next">Next build</a>
+                }
+                else
+                {
+                    <span class="disabled">Next build</span>
+                }
+            }
+            else if (Model.Position is not null)
+            {
+                <span class="secondary">This build is no longer in the list it was opened from, so next and previous are not available.</span>
+            }
+            else
+            {
+                <span class="secondary">Open a build from the Builds list to step through that list.</span>
+            }
+        </nav>
+        <BuildDetail Model="Model" />
+    }
+</ShellLayout>
+
+@code {
+    [Parameter, EditorRequired]
+    public required BuildIdentity Identity { get; set; }
+
+    [Parameter, EditorRequired]
+    public required NavigationContext Context { get; set; }
+
+    /// <summary>
+    /// False while the runtime does not exist yet.
+    /// </summary>
+    [Parameter]
+    public bool Ready { get; set; }
+
+    /// <summary>
+    /// Null when the build is not (or no longer) cached.
+    /// </summary>
+    [Parameter]
+    public BuildDetailModel? Model { get; set; }
+
+    private string Title => $"Build {Identity.Label}";
+
+    private string BackHref => Context.ReturnPath ?? BuildsWeb.ListPath;
+}

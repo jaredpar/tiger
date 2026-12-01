@@ -1,0 +1,116 @@
+@* BLD-1/BLD-2: the filtered build list. The filter lives in the URL (?filter=) so it can be
+   bookmarked, shared and restored by back/forward; it is not written to the console's filter.json. *@
+<ShellLayout Title="Builds" CurrentArea="WebAreas.Builds" Breadcrumbs="@Crumbs">
+    @if (Model is null)
+    {
+        <StateNotice Kind="StateKind.NotReady" Heading="Builds not available yet">
+            <p>Tiger is still starting its background services. Reload this page in a moment.</p>
+        </StateNotice>
+    }
+    else
+    {
+        <form class="filter-form" method="get" action="@BuildsWeb.ListPath" role="search">
+            <label for="filter">Filter</label>
+            <input id="filter" name="@BuildsWeb.FilterParameter" type="search" value="@Model.Expression" placeholder="repo:roslyn def:ci result:failed" spellcheck="false" autocomplete="off">
+            <button type="submit">Apply</button>
+            @if (Model.Filter.IsActive || Model.FieldError is not null)
+            {
+                <a href="@BuildsWeb.ListPath">Clear</a>
+            }
+            <a href="@BuildsWeb.WithContext(BuildsWeb.HelpPath, ListContext)">Filter help</a>
+        </form>
+        <details class="filter-fields" open="@(Model.FieldError is not null)">
+            <summary>Filter by field</summary>
+            <form method="get" action="@BuildsWeb.ListPath">
+                <label>Repository <input name="repo" value="@Model.Filter.RepoPattern" spellcheck="false"></label>
+                <label>Pipeline <input name="def" value="@Model.Filter.DefinitionPattern" spellcheck="false"></label>
+                <label>Build ID <input name="id" value="@Model.Filter.IdPattern" spellcheck="false"></label>
+                <label>Result
+                    <select name="result">
+                        @foreach (var (value, label) in ResultOptions)
+                        {
+                            <option value="@value" selected="@(value == (Model.Filter.ResultPattern ?? "all"))">@label</option>
+                        }
+                    </select>
+                </label>
+                <label>Kind
+                    <select name="kind">
+                        @foreach (var (value, label) in KindOptions)
+                        {
+                            <option value="@value" selected="@(value == (Model.Filter.KindPattern ?? "all"))">@label</option>
+                        }
+                    </select>
+                </label>
+                <label>Branch <input name="branch" value="@Model.Filter.BranchPattern" spellcheck="false"></label>
+                <label>PR <input name="pr" value="@Model.Filter.PrNumber" inputmode="numeric"></label>
+                <button type="submit">Apply</button>
+            </form>
+        </details>
+
+        @if (Model.FieldError is not null)
+        {
+            <StateNotice Kind="StateKind.Error" Heading="Filter not applied">
+                <p>@Model.FieldError</p>
+            </StateNotice>
+        }
+        else
+        {
+            @if (Model.Filter.IgnoredTerms.Count > 0)
+            {
+                <p class="filter-ignored">Ignored filter terms: @for (var i = 0; i < Model.Filter.IgnoredTerms.Count; i++)
+                    {
+                        @(i > 0 ? ", " : "")<code>@Model.Filter.IgnoredTerms[i]</code>
+                    }@(". ")<a href="@BuildsWeb.WithContext(BuildsWeb.HelpPath, ListContext)">See filter help.</a></p>
+            }
+
+            @if (Model.CacheIsEmpty)
+            {
+                <StateNotice Kind="StateKind.Empty" Heading="No builds ingested yet">
+                    <p>Tiger has not cached any builds. The build poller adds builds from the configured sources as they finish; see <a href="@WebAreas.Status.Path">Status</a> for its progress.</p>
+                </StateNotice>
+            }
+            else if (Model.Builds.Count == 0)
+            {
+                <StateNotice Kind="StateKind.Empty" Heading="No builds match this filter">
+                    <p>No cached build matches <code>@Model.Filter.ToExpression()</code>. <a href="@BuildsWeb.ListPath">Clear the filter</a> to see all builds.</p>
+                </StateNotice>
+            }
+            else
+            {
+                <p class="list-summary">@Summary Refresh the page to see newly ingested builds.</p>
+                <BuildTable Builds="Model.Builds" Context="ListContext" TimeZone="Model.TimeZone" />
+            }
+        }
+    }
+</ShellLayout>
+
+@code {
+    private static readonly IReadOnlyList<Breadcrumb> Crumbs = [new("Tiger", "/"), new("Builds")];
+
+    private static readonly IReadOnlyList<(string Value, string Label)> ResultOptions =
+        [("all", "All"), ("failed", "Failed"), ("succeeded", "Succeeded"), ("partiallySucceeded", "Partially succeeded"), ("canceled", "Canceled")];
+
+    private static readonly IReadOnlyList<(string Value, string Label)> KindOptions = [("all", "All"), ("pr", "Pull request"), ("ci", "CI")];
+
+    /// <summary>
+    /// Null while the runtime does not exist yet.
+    /// </summary>
+    [Parameter]
+    public BuildListModel? Model { get; set; }
+
+    private NavigationContext ListContext => new(Model!.Url);
+
+    private string Summary
+    {
+        get
+        {
+            var count = Model!.Builds.Count;
+            var scope = Model.Filter.IsActive ? "matching cached builds" : "cached builds";
+            return count >= BuildQueries.ListLimit
+                ? $"Showing the {count} most recently finished {scope}; older builds are not shown."
+                : count == 1
+                    ? $"Showing the only {scope.TrimEnd('s')}."
+                    : $"Showing all {count} {scope}.";
+        }
+    }
+}
