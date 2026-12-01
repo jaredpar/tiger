@@ -932,6 +932,69 @@ worksheet.
   command's separate service instance is unchanged; coordination here covers
   the runtime-owned service used by `serve`.
 
+### CP11 implementation notes
+
+- **User-confirmed log behavior:** every request reads a fresh live snapshot.
+  Refresh, rendered/source switches and full-log reads may therefore show newer
+  content. Logs do not stream and snapshots are not retained by the web host.
+- **Routes:** `/agents` lists the latest 30 tasks returned by `gh agent-task
+  list`; `/agents/{sessionId}` reads task detail; `/agents/{sessionId}/logs`
+  fetches a live log snapshot. All support GET and HEAD, use the existing request
+  protections and return `Cache-Control: no-store`. `view=source` selects the
+  source view; `download=1` on logs returns complete plain-text output.
+  Unknown routes/invalid session identities return 404 without invoking `gh`.
+  A JSON `null` detail is 404; command/authentication failures and malformed
+  responses return an explicit 502, not an empty list. Startup is 503.
+- **Shared owners:** logs reuse CP10's `DocumentView` and CP09's safe
+  `MarkdownView`, including source/rendered controls, HTML/link sanitization and
+  the 10,000-character display cap. `DocumentView` now accepts a full-content
+  label so logs do not refer to a nonexistent "full report" link. Existing health
+  wording is unchanged. Notices reuse `StateNotice`, and timestamps use
+  `TimeText`. The console's task JSON model was moved to shared `AgentTaskInfo`;
+  console behavior is unchanged.
+- **Live versus local:** list/detail state, repository, session, timestamps and
+  PR metadata come from GitHub. The "Submitted from Tiger" indicator is based
+  only on matching SQLite `agent_tasks` session IDs; "Not tracked by Tiger" does
+  not claim that a task was created elsewhere. Older tracked tasks absent from
+  GitHub's 30-task result window are not merged into the live list. Unknown future
+  task states are displayed rather than guessed or hidden.
+- **Browser behavior:** refresh is manual, with a loading notice and `aria-busy`
+  while following same-tab agent links. Browser history restores clear that
+  notice; same-document fragment links and new-tab PR links do not activate it.
+  Initial requests also use the browser's normal document-loading indication.
+  `agents.js` provides only this navigation feedback; it does not poll or fetch
+  data. Without JavaScript the links still work. Safe PR URLs are direct
+  `target="_blank"` hyperlinks with `noopener noreferrer`. The server never
+  invokes `gh pr view --web` or any browser-launch operation.
+- **Process boundary:** web reads use asynchronous `gh` processes with argument
+  lists, no shell interpolation or prompts, concurrent stdout/stderr draining
+  and a 30-second timeout per command. Request cancellation/timeout stops the
+  local fetch process, not the GitHub task. Missing executables, unsupported
+  commands, authentication errors, invalid JSON/identities and unavailable logs
+  are explicit and failures are recorded in the service log. Error detail is
+  HTML-encoded and limited to 4,000 characters. Logs need a returned repository;
+  Tiger does not guess one.
+- **Verification:** `dotnet test --nologo` passed all 515 tests. New full-value
+  tests cover task states and refresh, current local tracking, detail/PR links,
+  unsafe links, rendered/source/full logs, HTML sanitization, the exact display
+  cap, empty lists/logs, missing tasks, missing/unsupported tools, authentication
+  failures, malformed responses, invalid identities, unavailable repository
+  metadata, command arguments, pending reads and HEAD requests. Generic shell
+  placeholder tests now target Configuration rather than Agents.
+  Browser-checked port 5281 using isolated `TIGER_HOME` and a temporary host with
+  background workers disabled. A controlled fake `gh` executable exercised
+  completed/in-progress/cancelled/waiting/queued/failed states, local tracking,
+  detail refresh, rendered/source logs, safe HTML/links, empty and error states,
+  and fresh full-log reads. Checked loading visibility/`aria-busy` on refresh,
+  reset after navigation, fragment links, direct external PR anchor behavior and
+  no horizontal overflow. No real task was created and the real database was
+  not accessed. Preview processes were stopped.
+- **Limitations/exclusions:** production GitHub account permissions and live
+  task availability were not integration-tested; external behavior was
+  controlled. Large logs are fetched into memory before display truncation.
+  No task creation, cancellation or editing, schema changes, CLI subcommand
+  changes or CP12 implementation are included.
+
 ### Navigation and view-context contract
 
 - Each experience has **one canonical, bookmarkable identity route** (for example
@@ -1033,7 +1096,7 @@ Baseline implemented in CP04 and reused by every later checkpoint:
 | CP08 - Add job/Helix diagnostics | Accepted |
 | CP09 - Add build analysis | Accepted |
 | CP10 - Add health workflows | Accepted |
-| CP11 - Browse agent tasks | Pending |
+| CP11 - Browse agent tasks | Accepted |
 | CP12 - Submit reviewed tasks | Pending |
 | CP13 - Manage configuration | Pending |
 | CP14 - Verify complete parity | Pending |

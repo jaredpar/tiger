@@ -321,35 +321,5 @@ public sealed class AgentBrowser
     {
         PropertyNameCaseInsensitive = true,
     };
-
-    internal sealed class AgentTaskInfo
-    {
-        [System.Text.Json.Serialization.JsonPropertyName("id")]
-        public string? Id { get; set; }
-
-        [System.Text.Json.Serialization.JsonPropertyName("name")]
-        public string? Name { get; set; }
-
-        [System.Text.Json.Serialization.JsonPropertyName("state")]
-        public string? State { get; set; }
-
-        [System.Text.Json.Serialization.JsonPropertyName("repository")]
-        public string? Repository { get; set; }
-
-        [System.Text.Json.Serialization.JsonPropertyName("createdAt")]
-        public string? CreatedAt { get; set; }
-
-        [System.Text.Json.Serialization.JsonPropertyName("updatedAt")]
-        public string? UpdatedAt { get; set; }
-
-        [System.Text.Json.Serialization.JsonPropertyName("pullRequestNumber")]
-        public int? PullRequestNumber { get; set; }
-
-        [System.Text.Json.Serialization.JsonPropertyName("pullRequestUrl")]
-        public string? PullRequestUrl { get; set; }
-
-        [System.Text.Json.Serialization.JsonPropertyName("pullRequestState")]
-        public string? PullRequestState { get; set; }
-    }
 }
 

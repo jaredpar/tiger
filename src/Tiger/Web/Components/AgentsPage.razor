@@ -1,0 +1,121 @@
+<ShellLayout Title="@Title" CurrentArea="WebAreas.Agents" Breadcrumbs="@Crumbs" Script="/agents.js">
+    <StateNotice Kind="StateKind.NotReady" Heading="Loading agent tasks" id="agent-loading" hidden role="status">
+        <p>Waiting for a live GitHub snapshot. Each gh command times out after 30 seconds.</p>
+    </StateNotice>
+    <nav class="list-nav" aria-label="Agent task navigation">
+        @if (Id is not null)
+        {
+            <a href="/agents">All agent tasks</a>
+        }
+        @if (Logs)
+        {
+            <a href="@DetailPath">Task detail</a>
+        }
+        <a href="@(CurrentPath + (Source ? "?view=source" : ""))">Refresh</a>
+    </nav>
+    <p>Live GitHub snapshots via gh; refresh manually for updates. Tiger origin is local tracking, not GitHub task state.</p>
+    @if (Error is not null)
+    {
+        <StateNotice Kind="@(Status == 503 ? StateKind.NotReady : Status == 404 ? StateKind.NotFound : StateKind.Error)" Heading="Agent tasks unavailable">
+            <p class="wrap">@Error</p>
+        </StateNotice>
+    }
+    else if (Tasks is { Count: 0 })
+    {
+        <StateNotice Kind="StateKind.Empty" Heading="No agent tasks"><p>GitHub returned no tasks for the current gh account.</p></StateNotice>
+    }
+    else if (Tasks is not null)
+    {
+        <p>Latest @Tasks.Count task(s), limited to 30. Only tasks returned by GitHub are listed.</p>
+        <table class="data-table wrap">
+            <thead><tr><th>Task</th><th>GitHub state</th><th>Repository</th><th>Pull request</th><th>Tiger origin</th></tr></thead>
+            <tbody>
+                @foreach (var item in Tasks)
+                {
+                    <tr>
+                        <td><a href="@AgentsWeb.PathFor(item)">@(item.Name ?? "Unnamed task")</a></td>
+                        <td>@(item.State ?? "unknown")</td>
+                        <td>@(item.Repository ?? "unknown")</td>
+                        <td>
+                            @if (DiagnosticsWeb.SafeExternalUrl(item.PullRequestUrl) is { } url)
+                            {
+                                <a href="@url" target="_blank" rel="noopener noreferrer">@(item.PullRequestNumber is { } number ? $"PR #{number}" : "Open PR")</a>
+                            }
+                            else
+                            {
+                                @(item.PullRequestNumber is { } number ? $"PR #{number} (link unavailable)" : "None")
+                            }
+                        </td>
+                        <td>@Origin(item)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+    else if (Task is not null)
+    {
+        @if (Logs)
+        {
+            <p>Logs are a live snapshot, not a stream. Refresh, view changes and full-log reads fetch a new snapshot.</p>
+            @if (string.IsNullOrWhiteSpace(Content))
+            {
+                <StateNotice Kind="StateKind.Empty" Heading="No logs available"><p>GitHub returned no log content for this task.</p></StateNotice>
+            }
+            else
+            {
+                <p><a href="@(CurrentPath + "?download=1")">Read full log</a></p>
+                <DocumentView Content="@Content" Path="@CurrentPath" Source="@Source" FullContentLabel="log" />
+            }
+        }
+        else
+        {
+            <dl class="fields">
+                <dt>Name</dt><dd>@(Task.Name ?? "Unnamed task")</dd>
+                <dt>GitHub state</dt><dd>@(Task.State ?? "unknown")</dd>
+                <dt>Repository</dt><dd>@(Task.Repository ?? "unknown")</dd>
+                <dt>Session</dt><dd>@Task.Id</dd>
+                <dt>Created</dt><dd><TimeText Value="@Task.CreatedAt" TimeZone="TimeZoneInfo.Local" /></dd>
+                <dt>Updated</dt><dd><TimeText Value="@Task.UpdatedAt" TimeZone="TimeZoneInfo.Local" /></dd>
+                <dt>Pull request</dt>
+                <dd>
+                    @if (DiagnosticsWeb.SafeExternalUrl(Task.PullRequestUrl) is { } url)
+                    {
+                        <a href="@url" target="_blank" rel="noopener noreferrer">Open PR</a>
+                    }
+                    else
+                    {
+                        @(Task.PullRequestNumber is null ? "None" : "Link unavailable")
+                    }
+                    @if (Task.PullRequestNumber is { } number)
+                    {
+                        <span> #@number</span>
+                    }
+                    <span> (@(Task.PullRequestState ?? "unknown"))</span>
+                </dd>
+                <dt>Tiger origin</dt><dd>@Origin(Task)</dd>
+            </dl>
+            <p><a href="@(DetailPath + "/logs")">View logs</a></p>
+        }
+    }
+</ShellLayout>
+
+@code {
+    [Parameter] public IReadOnlyList<AgentTaskInfo>? Tasks { get; set; }
+    [Parameter] public AgentTaskInfo? Task { get; set; }
+    [Parameter] public HashSet<string> Tracked { get; set; } = [];
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public int Status { get; set; }
+    [Parameter] public string? Id { get; set; }
+    [Parameter] public bool Logs { get; set; }
+    [Parameter] public string? Content { get; set; }
+    [Parameter] public bool Source { get; set; }
+    private string DetailPath => Id is null ? "/agents" : "/agents/" + Uri.EscapeDataString(Id);
+    private string CurrentPath => DetailPath + (Logs ? "/logs" : "");
+    private string Title => Id is null ? "Agent tasks" : (Task?.Name ?? Id) + (Logs ? " - Logs" : "");
+    private string Origin(AgentTaskInfo task) => task.Id is not null && Tracked.Contains(task.Id) ? "Submitted from Tiger" : "Not tracked by Tiger";
+    private IReadOnlyList<Breadcrumb> Crumbs => Id is null
+        ? [new("Tiger", "/"), new("Agents")]
+        : Logs
+            ? [new("Tiger", "/"), new("Agents", "/agents"), new(Task?.Name ?? Id, DetailPath), new("Logs")]
+            : [new("Tiger", "/"), new("Agents", "/agents"), new(Task?.Name ?? Id)];
+}

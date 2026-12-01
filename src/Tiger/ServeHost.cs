@@ -60,6 +60,7 @@ internal static class ServeHost
         builder.Services.AddSingleton<BuildPrioritizer>();
         builder.Services.AddSingleton<AnalysisOperations>();
         builder.Services.AddSingleton<HealthOperations>();
+        builder.Services.AddSingleton<AgentTasks>();
         builder.Services.AddHostedService(sp => sp.GetRequiredService<TigerRuntimeHostedService>());
         builder.Services.AddHostedService(sp => sp.GetRequiredService<HealthOperations>());
 
