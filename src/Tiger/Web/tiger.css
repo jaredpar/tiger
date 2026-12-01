@@ -281,3 +281,14 @@ main {
     color: var(--accent);
     font-size: 0.85rem;
 }
+
+.diagnostic {
+    overflow: auto;
+    max-height: 40rem;
+    white-space: pre;
+}
+
+.diagnostic.wrapped {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}

@@ -102,21 +102,24 @@
         else
         {
             <p>@FailedTestSummary(failures)</p>
+            @foreach (var run in failures.FailedTests.GroupBy(test => (test.RunId, test.RunName)))
+            {
+            <h4>@run.Key.RunName (run @run.Key.RunId)</h4>
             <table class="data-table">
                 <thead>
-                    <tr><th scope="col">Test</th><th scope="col">Run</th><th scope="col">Error</th></tr>
+                    <tr><th scope="col">Test</th><th scope="col">Error</th></tr>
                 </thead>
                 <tbody>
-                    @foreach (var test in failures.FailedTests)
+                    @foreach (var test in run)
                     {
                         <tr>
-                            <td class="wrap">@test.Title</td>
-                            <td>@test.RunName</td>
+                            <td class="wrap"><a href="@FailureUrl(test)">@test.Title</a></td>
                             <td class="wrap error-text">@FirstLine(test.Error)</td>
                         </tr>
                     }
                 </tbody>
             </table>
+            }
         }
 
         <h3>Helix work items</h3>
@@ -154,7 +157,6 @@
     <h2 id="sections-heading">Diagnostics</h2>
     <p>These views are not available in the web command center yet. The console dashboard still provides them: stop <code>tiger serve</code>, then run <code>tiger</code>.</p>
     <ul class="unavailable-list">
-        <li><span>Tests</span> <span class="state-tag">Not available yet</span> <span class="secondary">failed test detail, history and Helix files</span></li>
         <li><span>Jobs</span> <span class="state-tag">Not available yet</span> <span class="secondary">timeline issues by job</span></li>
         <li><span>Helix</span> <span class="state-tag">Not available yet</span> <span class="secondary">work-item detail and files</span></li>
         <li><span>Analysis</span> <span class="state-tag">Not available yet</span> <span class="secondary">automated failure analysis</span></li>
@@ -168,6 +170,13 @@
     private BuildRecord Record => Model.Record;
 
     private BuildSummary Build => Model.Record.Summary;
+
+    [Parameter]
+    public NavigationContext Context { get; set; } = new(null);
+
+    private string FailureUrl(FailedTestRow test) =>
+        BuildsWeb.WithContext(TestsWeb.DetailUrl(test.Title, new(Build.Organization, Build.Project, test.RunId, test.ResultId)),
+            new(BuildsWeb.WithContext(BuildsWeb.DetailPath(Build), Context)));
 
     private string IngestionDetail
     {

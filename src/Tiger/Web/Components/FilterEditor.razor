@@ -1,0 +1,18 @@
+<form class="filter-form" method="get" action="@Action" role="search">
+            <label for="filter">Filter</label>
+            <input id="filter" name="filter" type="search" value="@Expression" placeholder="@Placeholder" spellcheck="false" autocomplete="off">
+            <button type="submit">Apply</button>
+            @if (IsActive)
+            {
+                <a href="@Action">Clear</a>
+            }
+            <a href="@HelpUrl">Filter help</a>
+</form>
+
+@code {
+    [Parameter, EditorRequired] public required string Action { get; set; }
+    [Parameter, EditorRequired] public required string Expression { get; set; }
+    [Parameter, EditorRequired] public required string HelpUrl { get; set; }
+    [Parameter, EditorRequired] public required string Placeholder { get; set; }
+    [Parameter] public bool IsActive { get; set; }
+}

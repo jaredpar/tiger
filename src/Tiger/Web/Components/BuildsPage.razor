@@ -9,16 +9,10 @@
     }
     else
     {
-        <form class="filter-form" method="get" action="@BuildsWeb.ListPath" role="search">
-            <label for="filter">Filter</label>
-            <input id="filter" name="@BuildsWeb.FilterParameter" type="search" value="@Model.Expression" placeholder="repo:roslyn def:ci result:failed" spellcheck="false" autocomplete="off">
-            <button type="submit">Apply</button>
-            @if (Model.Filter.IsActive || Model.FieldError is not null)
-            {
-                <a href="@BuildsWeb.ListPath">Clear</a>
-            }
-            <a href="@BuildsWeb.WithContext(BuildsWeb.HelpPath, ListContext)">Filter help</a>
-        </form>
+        <FilterEditor Action="@BuildsWeb.ListPath" Expression="@Model.Expression"
+                      IsActive="@(Model.Filter.IsActive || Model.FieldError is not null)"
+                      HelpUrl="@BuildsWeb.WithContext(BuildsWeb.HelpPath, ListContext)"
+                      Placeholder="repo:roslyn def:ci result:failed" />
         <details class="filter-fields" open="@(Model.FieldError is not null)">
             <summary>Filter by field</summary>
             <form method="get" action="@BuildsWeb.ListPath">

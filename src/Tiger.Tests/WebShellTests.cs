@@ -149,7 +149,7 @@ public class WebShellTests : IDisposable
     {
         await using var app = await StartAsync();
 
-        var response = await CreateClient(app).GetAsync("/tests");
+        var response = await CreateClient(app).GetAsync("/agents");
 
         Assert.Equal(Expected("""
             200 text/html; charset=utf-8
@@ -160,14 +160,14 @@ public class WebShellTests : IDisposable
             <!DOCTYPE html>
             <html lang="en"><head><meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1">
-                <title>Tests - Tiger</title>
+                <title>Agents - Tiger</title>
                 <link rel="stylesheet" href="/tiger.css" /></head>
             <body><header class="shell-header"><a class="brand" href="/">TIGER</a>
-                    <nav class="areas" aria-label="Areas"><ul><li><a href="/builds">Builds</a></li><li><a href="/tests" aria-current="page">Tests</a></li><li><a href="/health">Health</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/agents">Agents</a></li><li><a href="/config">Configuration</a></li><li><a href="/status">Status</a></li></ul></nav></header>
-                <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li aria-current="page">Tests</li></ol></nav>
-                    <h1>Tests</h1>
+                    <nav class="areas" aria-label="Areas"><ul><li><a href="/builds">Builds</a></li><li><a href="/tests">Tests</a></li><li><a href="/health">Health</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/agents" aria-current="page">Agents</a></li><li><a href="/config">Configuration</a></li><li><a href="/status">Status</a></li></ul></nav></header>
+                <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li aria-current="page">Agents</li></ol></nav>
+                    <h1>Agents</h1>
                     <section class="state state-unavailable"><h2>Not available yet</h2>
-                <p>Tests is not available in the web command center yet.</p><p>The console dashboard still provides it: stop <code>tiger serve</code>, then run <code>tiger</code>.</p></section></main></body></html>
+                <p>Agents is not available in the web command center yet.</p><p>The console dashboard still provides it: stop <code>tiger serve</code>, then run <code>tiger</code>.</p></section></main></body></html>
             """), await DescribeAsync(response));
     }
 
@@ -178,20 +178,19 @@ public class WebShellTests : IDisposable
         var client = CreateClient(app);
         var results = new List<string>();
 
-        foreach (var path in new[] { "/tests", "/health", "/analysis", "/agents", "/config", "/tests/org/proj/123", "/TESTS/" })
+        foreach (var path in new[] { "/health", "/analysis", "/agents", "/config", "/agents/org/proj/123", "/AGENTS/" })
         {
             var response = await client.GetAsync(path);
             results.Add($"{path} {(int)response.StatusCode}");
         }
 
         Assert.Equal(Expected("""
-            /tests 200
             /health 200
             /analysis 200
             /agents 200
             /config 200
-            /tests/org/proj/123 200
-            /TESTS/ 200
+            /agents/org/proj/123 200
+            /AGENTS/ 200
             """), string.Join("\n", results));
     }
 
@@ -200,7 +199,7 @@ public class WebShellTests : IDisposable
     {
         await using var app = await StartAsync();
 
-        var response = await CreateClient(app).GetAsync("/tests/%3Cscript%3Ealert(1)%3C%2Fscript%3E?from=//evil.example/");
+        var response = await CreateClient(app).GetAsync("/agents/%3Cscript%3Ealert(1)%3C%2Fscript%3E?from=//evil.example/");
 
         Assert.Equal(Expected("""
             200 text/html; charset=utf-8
@@ -211,14 +210,14 @@ public class WebShellTests : IDisposable
             <!DOCTYPE html>
             <html lang="en"><head><meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1">
-                <title>Tests - Tiger</title>
+                <title>Agents - Tiger</title>
                 <link rel="stylesheet" href="/tiger.css" /></head>
             <body><header class="shell-header"><a class="brand" href="/">TIGER</a>
-                    <nav class="areas" aria-label="Areas"><ul><li><a href="/builds">Builds</a></li><li><a href="/tests" aria-current="page">Tests</a></li><li><a href="/health">Health</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/agents">Agents</a></li><li><a href="/config">Configuration</a></li><li><a href="/status">Status</a></li></ul></nav></header>
-                <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/tests">Tests</a></li><li aria-current="page">&lt;script&gt;alert(1)&lt;%2Fscript&gt;</li></ol></nav>
-                    <h1>Tests</h1>
+                    <nav class="areas" aria-label="Areas"><ul><li><a href="/builds">Builds</a></li><li><a href="/tests">Tests</a></li><li><a href="/health">Health</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/agents" aria-current="page">Agents</a></li><li><a href="/config">Configuration</a></li><li><a href="/status">Status</a></li></ul></nav></header>
+                <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/agents">Agents</a></li><li aria-current="page">&lt;script&gt;alert(1)&lt;%2Fscript&gt;</li></ol></nav>
+                    <h1>Agents</h1>
                     <section class="state state-unavailable"><h2>Not available yet</h2>
-                <p>Tests is not available in the web command center yet.</p><p>The requested page <code>/tests/&lt;script&gt;alert(1)&lt;%2Fscript&gt;</code> cannot be shown until it is.</p><p>The console dashboard still provides it: stop <code>tiger serve</code>, then run <code>tiger</code>.</p></section></main></body></html>
+                <p>Agents is not available in the web command center yet.</p><p>The requested page <code>/agents/&lt;script&gt;alert(1)&lt;%2Fscript&gt;</code> cannot be shown until it is.</p><p>The console dashboard still provides it: stop <code>tiger serve</code>, then run <code>tiger</code>.</p></section></main></body></html>
             """), await DescribeAsync(response));
     }
 
@@ -254,7 +253,7 @@ public class WebShellTests : IDisposable
     {
         await using var app = await StartAsync();
 
-        var response = await CreateClient(app).GetAsync("/tests/org/proj/123?from=%2Ftests%3Fq%3Dmain");
+        var response = await CreateClient(app).GetAsync("/agents/org/proj/123?from=%2Fagents%3Fq%3Dmain");
 
         Assert.Equal(Expected("""
             200 text/html; charset=utf-8
@@ -265,14 +264,14 @@ public class WebShellTests : IDisposable
             <!DOCTYPE html>
             <html lang="en"><head><meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1">
-                <title>Tests - Tiger</title>
+                <title>Agents - Tiger</title>
                 <link rel="stylesheet" href="/tiger.css" /></head>
             <body><header class="shell-header"><a class="brand" href="/">TIGER</a>
-                    <nav class="areas" aria-label="Areas"><ul><li><a href="/builds">Builds</a></li><li><a href="/tests" aria-current="page">Tests</a></li><li><a href="/health">Health</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/agents">Agents</a></li><li><a href="/config">Configuration</a></li><li><a href="/status">Status</a></li></ul></nav></header>
-                <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/tests?q=main">Tests</a></li><li aria-current="page">org/proj/123</li></ol></nav>
-                    <h1>Tests</h1>
+                    <nav class="areas" aria-label="Areas"><ul><li><a href="/builds">Builds</a></li><li><a href="/tests">Tests</a></li><li><a href="/health">Health</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/agents" aria-current="page">Agents</a></li><li><a href="/config">Configuration</a></li><li><a href="/status">Status</a></li></ul></nav></header>
+                <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/agents?q=main">Agents</a></li><li aria-current="page">org/proj/123</li></ol></nav>
+                    <h1>Agents</h1>
                     <section class="state state-unavailable"><h2>Not available yet</h2>
-                <p>Tests is not available in the web command center yet.</p><p>The requested page <code>/tests/org/proj/123</code> cannot be shown until it is.</p><p>The console dashboard still provides it: stop <code>tiger serve</code>, then run <code>tiger</code>.</p></section></main></body></html>
+                <p>Agents is not available in the web command center yet.</p><p>The requested page <code>/agents/org/proj/123</code> cannot be shown until it is.</p><p>The console dashboard still provides it: stop <code>tiger serve</code>, then run <code>tiger</code>.</p></section></main></body></html>
             """), await DescribeAsync(response));
     }
 

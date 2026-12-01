@@ -1,0 +1,64 @@
+@using Tiger.Commands
+
+<section class="failure-detail" aria-label="Test failure detail">
+    <h2>@(Model.IsOccurrence ? "Selected failure occurrence" : "Latest cached failure across all sources")</h2>
+    <p class="wrap">@Info.TestName</p>
+    @if (Model.IsOccurrence)
+    {
+        <p>This is the selected build/run/result, not necessarily the latest failure. <a href="@Model.LatestUrl">View latest failure across all sources</a></p>
+    }
+    else
+    {
+        <p>Latest is ordered by build finish time, with deterministic source/build/run/result tie-breaking. List filters do not restrict this view.</p>
+    }
+    @if (Model.Origin is not null)
+    {
+        <p><a href="@Model.Origin">Originating occurrence</a></p>
+    }
+    <dl class="fields">
+        <dt>Organization / project</dt><dd>@Info.Org / @Info.Project</dd>
+        <dt>Build</dt><dd><a href="@BuildsWeb.WithContext(BuildsWeb.DetailPath(Model.Occurrence.Build), new(Model.Url))">#@Info.BuildId</a></dd>
+        <dt>Run</dt><dd>@Info.RunName (@Model.Occurrence.Identity.RunId)</dd>
+        <dt>Result ID</dt><dd>@Model.Occurrence.Identity.ResultId</dd>
+        <dt>Failing builds (all sources)</dt><dd>@Info.BuildCount</dd>
+        <dt>Branches (all sources)</dt><dd>@string.Join(", ", Info.Branches ?? [])</dd>
+    </dl>
+    <p><a href="@Model.WrapUrl">@(Model.Wrap ? "Disable wrapping" : "Enable wrapping")</a> (full error and stack are always shown)</p>
+    <h3>Error</h3>
+    <pre class="@(Model.Wrap ? "diagnostic wrapped error-text" : "diagnostic error-text")">@(string.IsNullOrWhiteSpace(Info.ErrorMessage) ? "No error message available." : Info.ErrorMessage)</pre>
+    <h3>Stack trace</h3>
+    <pre class="@(Model.Wrap ? "diagnostic wrapped" : "diagnostic")">@(string.IsNullOrWhiteSpace(Info.StackTrace) ? "No stack trace available." : Info.StackTrace)</pre>
+    <h3>Helix</h3>
+    @if (Info.IsHelixDeadletter)
+    {
+        <StateNotice Kind="StateKind.Error" Heading="Helix dead letter">
+            <p>Infrastructure failure, not a real test failure.</p>
+        </StateNotice>
+    }
+    @if (Info.HelixJobName is null)
+    {
+        <p class="secondary">No Helix metadata available.</p>
+    }
+    else
+    {
+        <dl class="fields">
+            <dt>Job</dt><dd>@Info.HelixJobName</dd>
+            <dt>Work item</dt><dd>@(Info.HelixWorkItemName ?? "Not available")</dd>
+            <dt>Exit code</dt><dd>@(Info.HelixExitCode?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "Not available")</dd>
+        </dl>
+        @if (Info.HelixWorkItemName is not null)
+        {
+            <p><a href="@HelixClient.GetConsoleUrl(Info.HelixJobName, Info.HelixWorkItemName)" target="_blank" rel="noopener noreferrer">Helix console log</a></p>
+        }
+        <p class="secondary">Cached files and shared work-item navigation are not available in the web command center yet.</p>
+    }
+    <h3>Builds with this failure</h3>
+    <p>Showing the latest @Model.History.Count of @Info.BuildCount failing builds across all sources (at most @TestQueries.HistoryLimit), ordered by finish time. Open a build for its runs and exact occurrences.</p>
+    <BuildTable Builds="Model.History" Context="@(new(Model.Url))" TimeZone="Model.TimeZone" ShowSource="true" />
+    <p class="secondary">Agent task creation is not available in the web command center yet.</p>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public required FailureDetailModel Model { get; set; }
+    private BrowserUI.TestDetailInfo Info => Model.Info;
+}

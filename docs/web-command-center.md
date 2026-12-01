@@ -621,6 +621,82 @@ worksheet.
   ingestion progress); a rejected field form does not echo the submitted values;
   PR links assume GitHub, as in the console.
 
+### CP07 implementation notes
+
+- **User-confirmed semantics (before implementation):** aggregate global Tests
+  by exact test name across all sources, not a representative org/project.
+  Count distinct `(organization, build_id)` pairs, including colliding numeric
+  IDs from different organizations. Build links open the selected occurrence by
+  default; global Tests opens the latest failure. The selected occurrence has an
+  explicit link to latest, and latest retains a link to the originating
+  occurrence as well as the originating build/list context.
+- **Routes:** all behind the existing request protections; GET and HEAD:
+
+  | Route | Meaning |
+  |---|---|
+  | `/tests?filter={expression}` | Top 50 distinct failing names, ranked by matching failing-build count then name; source count is explicitly aggregate |
+  | `/tests/help?from={listUrl}` | Matching rules, exclusions, defaults and window semantics |
+  | `/tests/failure?name={exactTitle}` | Latest cached failure across all sources, ordered by build finish time, then source/build/run/result for deterministic ties |
+  | `/tests/failure/{org}/{project}/{runId}/{resultId}?name={exactTitle}` | Exact occurrence; all source/run/result/title fields must match a cached failure |
+
+  Titles are query parameters so slashes, spaces, generic type syntax and other
+  punctuation round-trip without changing route segments. An expired or missing
+  occurrence returns 404, never an implicit latest-failure fallback. Missing
+  runtime returns 503; unknown Tests subpaths return 404. Unsafe `from`/`origin`
+  context is ignored using the existing local-path validation.
+- **Shared owners:** `FailureDetail` owns diagnostics, mode labels, source/run/
+  result identity, full error/stack, wrapping control, Helix metadata/console
+  link/deadletter banner and related builds. `FailurePage` supplies resolved
+  data/context, not alternate markup. Build failures are grouped by run ID/name
+  and link to exact results. Related builds use CP06 `BuildTable` with an
+  optional source column; every build link still enters `BuildDetailPage`/
+  `BuildDetail`. CP06 `BuildsWeb.WithContext` now also supports URLs that already
+  carry query parameters.
+- **Filters:** extracted `TestFilter` and `TestQueries` are shared with the
+  console Test browser; test filtering reuses `BuildFilter` conditions and
+  `BrowserUI.ApplyMultiPattern`. Builds and Tests share `FilterEditor`; the
+  test editor is expression-based with help and clear. Matching retains
+  inclusion OR/exclusion AND NOT, substring/wildcard/exact rules and default
+  Helix pseudo-test exclusion. Web filters never read/write console filter
+  files. Unrecognized terms are listed. Saved console filter fields remain
+  compatible; invalid saved test-filter JSON now surfaces an error instead of
+  silently discarding the user's filter.
+- **Scope and limits:** list counts apply to the current filter. Detail counts,
+  branches, latest failure and history intentionally cover all cached failures
+  for that exact name, independent of list filters; pages say so explicitly.
+  History is the latest 30 distinct builds, with source, result, pipeline, PR,
+  finish time and ingestion state. The existing build failure list cap of 50
+  results remains explicit, including when a run is only partially listed.
+  Global console Tests now shares the aggregate identity/count/history behavior
+  rather than choosing an arbitrary source. Console build drill-down retains
+  its source-scoped latest-failure behavior.
+- **Navigation:** `from` preserves list/build/filter context; `origin` preserves
+  the selected occurrence when viewing latest. Wrap state travels in `wrap`
+  and survives related-build round-trips. The existing 2048-character local
+  return-path limit still applies; repeated deeply nested navigation can fall
+  back to default context. Identity and diagnostics never depend on that
+  optional navigation context.
+- **Verification:** `dotnet test --nologo` (with binlog) passed all 446 tests.
+  New full-value page/query tests cover aggregate counts across organization
+  collisions and projects, duplicate results within a build, exact occurrence
+  versus latest, encoded names, PR target branches, inclusion/exclusion and
+  source filters, Helix defaults/deadletter/missing stack, wrapping, history
+  round-trips, expired identity/unsafe context, startup-not-ready and
+  empty/filtered-empty states and
+  the actual 50-name/30-build caps. Existing build/shell rendering expectations
+  were updated.
+  Browser-checked with `tiger serve --port 5277` against a synthetic, isolated
+  `TIGER_HOME` (three source identities, colliding org build/run IDs and repeated
+  failures). Navigated global filtered Tests -> latest -> older source's build
+  -> exact occurrence -> latest; checked differing source/run/error labels,
+  originating-occurrence link, wrap toggle/reload, related-build return, Helix
+  inclusion/exclusion and clear restoring defaults. The real database was not
+  accessed or modified. The preview process was stopped afterward.
+- **Limitations / next owners:** no live refresh or paging beyond stated caps.
+  Cached Helix files/shared work-item navigation remain explicitly unavailable
+  for CP08, and task creation remains explicitly unavailable for CP12. No task
+  submission, CP08 implementation or schema changes are included.
+
 ### Navigation and view-context contract
 
 - Each experience has **one canonical, bookmarkable identity route** (for example
@@ -718,7 +794,7 @@ Baseline implemented in CP04 and reused by every later checkpoint:
 | CP04 - Build web shell | Accepted |
 | CP05 - Expose live status | Accepted |
 | CP06 - Browse builds | Accepted |
-| CP07 - Share test-failure views | Pending |
+| CP07 - Share test-failure views | Ready for review |
 | CP08 - Add job/Helix diagnostics | Pending |
 | CP09 - Add build analysis | Pending |
 | CP10 - Add health workflows | Pending |

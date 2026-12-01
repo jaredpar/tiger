@@ -1,0 +1,48 @@
+<ShellLayout Title="Tests" CurrentArea="WebAreas.Tests" Breadcrumbs="@Crumbs">
+    @if (Model is null)
+    {
+        <StateNotice Kind="StateKind.NotReady" Heading="Tests not available yet">
+            <p>Tiger is still starting its background services. Reload this page in a moment.</p>
+        </StateNotice>
+    }
+    else
+    {
+        <FilterEditor Action="@TestsWeb.ListPath" Expression="@Model.Expression" IsActive="@Model.Filter.IsActive"
+                      HelpUrl="@BuildsWeb.WithContext(TestsWeb.HelpPath, new(Model.Url))"
+                      Placeholder="test:Foo,!Bar,!Baz repo:roslyn helix:on" />
+        @if (Model.Filter.IgnoredTerms.Count > 0)
+        {
+            <p class="filter-ignored">Ignored filter terms: <code>@string.Join(", ", Model.Filter.IgnoredTerms)</code></p>
+        }
+        <p>Failures only, grouped by exact test name across all sources. Counts apply to matching builds, identified by organization and build ID. Detail and history show all cached failures for that name, independent of list filters.</p>
+        <p>@(Model.Filter.ShowHelixWorkItems ? "Helix work-item pseudo-tests are included." : "Helix work-item pseudo-tests are excluded (default).")</p>
+        @if (Model.Tests.Count == 0)
+        {
+            <StateNotice Kind="StateKind.Empty" Heading="@(Model.HasBuilds ? "No test failures match this filter" : "No builds ingested yet")">
+                <p>No matching cached failures. Incomplete builds may still be awaiting ingestion. <a href="/builds">Browse builds</a> for ingestion progress.</p>
+            </StateNotice>
+        }
+        else
+        {
+            <p class="list-summary">Showing up to @TestQueries.ListLimit names ranked by failing-build count, then name, within the retained cache; older data removed by retention is not included. Refresh to see new failures.</p>
+            <table class="data-table tests">
+                <thead><tr><th scope="col">Test</th><th scope="col">Failing builds</th><th scope="col">Sources (organization / project)</th></tr></thead>
+                <tbody>
+                    @foreach (var test in Model.Tests)
+                    {
+                        <tr>
+                            <td class="wrap"><a href="@BuildsWeb.WithContext(TestsWeb.DetailUrl(test.TestName), new(Model.Url))">@test.TestName</a></td>
+                            <td>@test.BuildCount</td>
+                            <td>@test.SourceCount (aggregate)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    }
+</ShellLayout>
+
+@code {
+    private static readonly IReadOnlyList<Breadcrumb> Crumbs = [new("Tiger", "/"), new("Tests")];
+    [Parameter] public TestListModel? Model { get; set; }
+}

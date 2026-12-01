@@ -160,39 +160,32 @@ public class BuildPagesTests : IDisposable
                             <label>Branch <input name="branch" spellcheck="false" /></label>
                             <label>PR <input name="pr" inputmode="numeric" /></label>
                             <button type="submit">Apply</button></form></details><p class="list-summary">Showing all 6 cached builds. Refresh the page to see newly ingested builds.</p>
-                            <table class="data-table builds"><thead><tr><th scope="col">Build</th>
-                        <th scope="col">Result</th>
+                            <table class="data-table builds"><thead><tr><th scope="col">Build</th><th scope="col">Result</th>
                         <th scope="col">Pipeline</th>
                         <th scope="col">Branch / PR</th>
                         <th scope="col">Finished</th>
                         <th scope="col">Ingestion</th></tr></thead>
-                <tbody><tr><td><a href="/builds/dnceng/public/101?from=%2Fbuilds">#101</a> <span class="secondary">20260105.1</span></td>
-                            <td><span class="result result-failed">Failed</span></td>
+                <tbody><tr><td><a href="/builds/dnceng/public/101?from=%2Fbuilds">#101</a> <span class="secondary">20260105.1</span></td><td><span class="result result-failed">Failed</span></td>
                             <td>roslyn-CI</td>
                             <td>main</td>
                             <td><time datetime="2026-01-05T10:00:00Z">2026-01-05 02:00</time></td>
-                            <td><span class="ingestion ingestion-complete">Ingested</span></td></tr><tr><td><a href="/builds/dnceng/public/102?from=%2Fbuilds">#102</a> <span class="secondary">20260105.2</span></td>
-                            <td><span class="result result-succeeded">Succeeded</span></td>
+                            <td><span class="ingestion ingestion-complete">Ingested</span></td></tr><tr><td><a href="/builds/dnceng/public/102?from=%2Fbuilds">#102</a> <span class="secondary">20260105.2</span></td><td><span class="result result-succeeded">Succeeded</span></td>
                             <td>roslyn-PR</td>
                             <td>PR #77</td>
                             <td><time datetime="2026-01-05T09:00:00Z">2026-01-05 01:00</time></td>
-                            <td><span class="ingestion ingestion-pending">Queued</span></td></tr><tr><td><a href="/builds/dnceng/public/103?from=%2Fbuilds">#103</a> <span class="secondary">20260105.3</span></td>
-                            <td><span class="result result-failed">Failed</span></td>
+                            <td><span class="ingestion ingestion-pending">Queued</span></td></tr><tr><td><a href="/builds/dnceng/public/103?from=%2Fbuilds">#103</a> <span class="secondary">20260105.3</span></td><td><span class="result result-failed">Failed</span></td>
                             <td>runtime-CI</td>
                             <td>main</td>
                             <td><time datetime="2026-01-05T08:00:00Z">2026-01-05 00:00</time></td>
-                            <td><span class="ingestion ingestion-running">Ingesting</span></td></tr><tr><td><a href="/builds/dnceng/public/104?from=%2Fbuilds">#104</a> <span class="secondary">20260105.4</span></td>
-                            <td><span class="result result-partial">Partially succeeded</span></td>
+                            <td><span class="ingestion ingestion-running">Ingesting</span></td></tr><tr><td><a href="/builds/dnceng/public/104?from=%2Fbuilds">#104</a> <span class="secondary">20260105.4</span></td><td><span class="result result-partial">Partially succeeded</span></td>
                             <td>runtime-CI</td>
                             <td>release/10.0</td>
                             <td><time datetime="2026-01-05T07:00:00Z">2026-01-04 23:00</time></td>
-                            <td><span class="ingestion ingestion-failed">Retrying</span></td></tr><tr><td><a href="/builds/dnceng/public/105?from=%2Fbuilds">#105</a> <span class="secondary">20260105.5</span></td>
-                            <td><span class="result">Canceled</span></td>
+                            <td><span class="ingestion ingestion-failed">Retrying</span></td></tr><tr><td><a href="/builds/dnceng/public/105?from=%2Fbuilds">#105</a> <span class="secondary">20260105.5</span></td><td><span class="result">Canceled</span></td>
                             <td>roslyn-CI</td>
                             <td>main</td>
                             <td><time datetime="2026-01-05T06:00:00Z">2026-01-04 22:00</time></td>
-                            <td><span class="ingestion ingestion-complete">Ingested</span></td></tr><tr><td><a href="/builds/dnceng/public/106?from=%2Fbuilds">#106</a> <span class="secondary">20260105.6</span></td>
-                            <td><span class="result result-failed">Failed</span></td>
+                            <td><span class="ingestion ingestion-complete">Ingested</span></td></tr><tr><td><a href="/builds/dnceng/public/106?from=%2Fbuilds">#106</a> <span class="secondary">20260105.6</span></td><td><span class="result result-failed">Failed</span></td>
                             <td>runtime-CI</td>
                             <td>main</td>
                             <td><time datetime="2026-01-05T05:00:00Z">2026-01-04 21:00</time></td>
@@ -226,14 +219,12 @@ public class BuildPagesTests : IDisposable
                             <label>Branch <input name="branch" spellcheck="false" /></label>
                             <label>PR <input name="pr" inputmode="numeric" /></label>
                             <button type="submit">Apply</button></form></details><p class="filter-ignored">Ignored filter terms: <code>bogus</code>, <code>pr:x</code>. <a href="/builds/help?from=%2Fbuilds%3Ffilter%3Drepo%253Aroslyn%2520result%253Afailed">See filter help.</a></p><p class="list-summary">Showing the only matching cached build. Refresh the page to see newly ingested builds.</p>
-                            <table class="data-table builds"><thead><tr><th scope="col">Build</th>
-                        <th scope="col">Result</th>
+                            <table class="data-table builds"><thead><tr><th scope="col">Build</th><th scope="col">Result</th>
                         <th scope="col">Pipeline</th>
                         <th scope="col">Branch / PR</th>
                         <th scope="col">Finished</th>
                         <th scope="col">Ingestion</th></tr></thead>
-                <tbody><tr><td><a href="/builds/dnceng/public/101?from=%2Fbuilds%3Ffilter%3Drepo%253Aroslyn%2520result%253Afailed">#101</a> <span class="secondary">20260105.1</span></td>
-                            <td><span class="result result-failed">Failed</span></td>
+                <tbody><tr><td><a href="/builds/dnceng/public/101?from=%2Fbuilds%3Ffilter%3Drepo%253Aroslyn%2520result%253Afailed">#101</a> <span class="secondary">20260105.1</span></td><td><span class="result result-failed">Failed</span></td>
                             <td>roslyn-CI</td>
                             <td>main</td>
                             <td><time datetime="2026-01-05T10:00:00Z">2026-01-05 02:00</time></td>
@@ -391,10 +382,9 @@ public class BuildPagesTests : IDisposable
                     <dt>Azure DevOps</dt>
                     <dd><a href="https://dev.azure.com/dnceng/public/_build/results?buildId=101" rel="noopener noreferrer" target="_blank">Open build in Azure DevOps</a></dd></dl></section>
 
-            <section class="build-failures" aria-labelledby="failures-heading"><h2 id="failures-heading">Failure summary</h2><h3>Failed jobs</h3><ul><li>Build Windows</li></ul><h3>Failed tests</h3><p>1 failed test.</p>
-                        <table class="data-table"><thead><tr><th scope="col">Test</th><th scope="col">Run</th><th scope="col">Error</th></tr></thead>
-                            <tbody><tr><td class="wrap">ParserTests.Crash</td>
-                                        <td>Windows x64</td>
+            <section class="build-failures" aria-labelledby="failures-heading"><h2 id="failures-heading">Failure summary</h2><h3>Failed jobs</h3><ul><li>Build Windows</li></ul><h3>Failed tests</h3><p>1 failed test.</p><h4>Windows x64 (run 1010)</h4>
+                        <table class="data-table"><thead><tr><th scope="col">Test</th><th scope="col">Error</th></tr></thead>
+                            <tbody><tr><td class="wrap"><a href="/tests/failure/dnceng/public/1010/1?name=ParserTests.Crash&amp;from=%2Fbuilds%2Fdnceng%2Fpublic%2F101%3Ffrom%3D%252Fbuilds%253Ffilter%253Drepo%25253Aroslyn">ParserTests.Crash</a></td>
                                         <td class="wrap error-text">Assert.Equal failed</td></tr></tbody></table><h3>Helix work items</h3><table class="data-table"><thead><tr><th scope="col">Work item</th><th scope="col">Job</th><th scope="col">State</th><th scope="col">Exit code</th></tr></thead>
                             <tbody><tr><td>wi-parser</td>
                                         <td class="mono">job-1</td>
@@ -403,8 +393,7 @@ public class BuildPagesTests : IDisposable
 
             <section class="build-sections" aria-labelledby="sections-heading"><h2 id="sections-heading">Diagnostics</h2>
                 <p>These views are not available in the web command center yet. The console dashboard still provides them: stop <code>tiger serve</code>, then run <code>tiger</code>.</p>
-                <ul class="unavailable-list"><li><span>Tests</span> <span class="state-tag">Not available yet</span> <span class="secondary">failed test detail, history and Helix files</span></li>
-                    <li><span>Jobs</span> <span class="state-tag">Not available yet</span> <span class="secondary">timeline issues by job</span></li>
+                <ul class="unavailable-list"><li><span>Jobs</span> <span class="state-tag">Not available yet</span> <span class="secondary">timeline issues by job</span></li>
                     <li><span>Helix</span> <span class="state-tag">Not available yet</span> <span class="secondary">work-item detail and files</span></li>
                     <li><span>Analysis</span> <span class="state-tag">Not available yet</span> <span class="secondary">automated failure analysis</span></li></ul></section></main>
             """), actual);
@@ -446,8 +435,7 @@ public class BuildPagesTests : IDisposable
 
             <section class="build-sections" aria-labelledby="sections-heading"><h2 id="sections-heading">Diagnostics</h2>
                 <p>These views are not available in the web command center yet. The console dashboard still provides them: stop <code>tiger serve</code>, then run <code>tiger</code>.</p>
-                <ul class="unavailable-list"><li><span>Tests</span> <span class="state-tag">Not available yet</span> <span class="secondary">failed test detail, history and Helix files</span></li>
-                    <li><span>Jobs</span> <span class="state-tag">Not available yet</span> <span class="secondary">timeline issues by job</span></li>
+                <ul class="unavailable-list"><li><span>Jobs</span> <span class="state-tag">Not available yet</span> <span class="secondary">timeline issues by job</span></li>
                     <li><span>Helix</span> <span class="state-tag">Not available yet</span> <span class="secondary">work-item detail and files</span></li>
                     <li><span>Analysis</span> <span class="state-tag">Not available yet</span> <span class="secondary">automated failure analysis</span></li></ul></section></main>
             """), actual);

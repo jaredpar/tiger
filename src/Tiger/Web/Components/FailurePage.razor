@@ -1,0 +1,26 @@
+<ShellLayout Title="Test failure" CurrentArea="WebAreas.Tests" Breadcrumbs="@Context.BreadcrumbsFor(WebAreas.Tests, Name)">
+    @if (!Ready)
+    {
+        <StateNotice Kind="StateKind.NotReady" Heading="Tests not available yet">
+            <p>Tiger is still starting its background services. Reload this page in a moment.</p>
+        </StateNotice>
+    }
+    else if (Model is null)
+    {
+        <StateNotice Kind="StateKind.NotFound" Heading="Failure not found">
+            <p>This failure or occurrence is not in Tiger's cache. It may have been removed by retention, or it was never ingested. An expired occurrence is never replaced with a newer failure.</p>
+        </StateNotice>
+    }
+    else
+    {
+        <FailureDetail Model="Model" />
+    }
+    <p><a href="@(Context.ReturnPath ?? TestsWeb.ListPath)">Return to @(Context.ReturnPath is null ? "tests" : "origin")</a></p>
+</ShellLayout>
+
+@code {
+    [Parameter, EditorRequired] public required string Name { get; set; }
+    [Parameter, EditorRequired] public required NavigationContext Context { get; set; }
+    [Parameter] public bool Ready { get; set; }
+    [Parameter] public FailureDetailModel? Model { get; set; }
+}

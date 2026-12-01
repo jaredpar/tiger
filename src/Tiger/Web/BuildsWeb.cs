@@ -61,7 +61,7 @@ internal static class BuildsWeb
     /// A link to a page that keeps <paramref name="context"/> as its origin.
     /// </summary>
     public static string WithContext(string path, NavigationContext context) =>
-        context.ReturnPath is null ? path : $"{path}?{NavigationContext.FromParameter}={Uri.EscapeDataString(context.ReturnPath)}";
+        context.ReturnPath is null ? path : QueryHelpers.AddQueryString(path, NavigationContext.FromParameter, context.ReturnPath);
 
     private static IResult List(TigerRuntime? runtime, BuildPrioritizer prioritizer, HttpContext context)
     {

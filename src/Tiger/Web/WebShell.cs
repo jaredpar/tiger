@@ -28,8 +28,9 @@ internal static class WebShell
 
         endpoints.MapStatus();
         endpoints.MapBuilds();
+        endpoints.MapTests();
 
-        foreach (var area in WebAreas.All.Where(area => area != WebAreas.Status && area != WebAreas.Builds))
+        foreach (var area in WebAreas.All.Where(area => area != WebAreas.Status && area != WebAreas.Builds && area != WebAreas.Tests))
         {
             // Unfinished areas answer their index and every deep link beneath it with the same
             // explicit unavailable state; owning checkpoints replace these routes.

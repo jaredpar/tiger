@@ -1,3 +1,5 @@
+using Microsoft.Data.Sqlite;
+
 namespace Tiger;
 
 /// <summary>
@@ -22,7 +24,7 @@ public sealed record BuildSummary(
 public sealed record BuildRecord(
     BuildSummary Summary, int IngestionAttempts, string? IngestionLastError, string? IngestionNextRetryTime);
 
-public sealed record FailedTestRow(string RunName, string Title, string Error);
+public sealed record FailedTestRow(string RunName, string Title, string Error, int RunId, int ResultId);
 
 public sealed record HelixFailureRow(string JobName, string WorkItemName, string? State, int? ExitCode, bool IsDeadletter);
 
@@ -43,12 +45,14 @@ internal static class BuildQueries
 
     public const int HelixFailureLimit = 15;
 
-    public static List<BuildSummary> ListBuilds(TigerDatabase db, BuildFilter filter, int limit = ListLimit)
+    public static List<BuildSummary> ListBuilds(TigerDatabase db, BuildFilter filter, int limit = ListLimit,
+        Action<SqliteCommand, List<string>>? additionalConditions = null)
     {
         return db.WithCommand(cmd =>
         {
             var where = new List<string>();
             filter.AddConditions(cmd, where);
+            additionalConditions?.Invoke(cmd, where);
             var whereClause = where.Count > 0 ? "WHERE " + string.Join(" AND ", where) : "";
 
             cmd.CommandText = $"""
@@ -58,7 +62,7 @@ internal static class BuildQueries
                        b.definition_id, b.repository_name
                 FROM builds b
                 {whereClause}
-                ORDER BY b.finish_time DESC, b.ingested_at DESC
+                ORDER BY b.finish_time DESC, b.ingested_at DESC, b.organization, b.project, b.build_id DESC
                 LIMIT @limit
                 """;
             cmd.Parameters.AddWithValue("@limit", limit);
@@ -193,12 +197,12 @@ internal static class BuildQueries
         return db.WithCommand(cmd =>
         {
             cmd.CommandText = """
-                SELECT r.run_name, tr.test_case_title, tr.error_message
+                SELECT r.run_name, tr.test_case_title, tr.error_message, tr.run_id, tr.result_id
                 FROM test_results tr
-                JOIN test_runs r ON tr.organization = r.organization AND tr.run_id = r.run_id
+                JOIN test_runs r ON tr.organization = r.organization AND tr.project = r.project AND tr.run_id = r.run_id
                 WHERE r.organization = @org AND r.project = @proj AND r.build_id = @buildId
                       AND tr.outcome = 'Failed'
-                ORDER BY r.run_name, tr.test_case_title
+                ORDER BY r.run_name, tr.run_id, tr.test_case_title, tr.result_id
                 LIMIT @limit
                 """;
             cmd.Parameters.AddWithValue("@org", organization);
@@ -211,7 +215,7 @@ internal static class BuildQueries
             while (reader.Read())
             {
                 tests.Add(new FailedTestRow(reader.GetString(0), reader.GetString(1),
-                    reader.IsDBNull(2) ? string.Empty : reader.GetString(2)));
+                    reader.IsDBNull(2) ? string.Empty : reader.GetString(2), reader.GetInt32(3), reader.GetInt32(4)));
             }
             return tests;
         });
@@ -224,7 +228,7 @@ internal static class BuildQueries
             cmd.CommandText = """
                 SELECT COUNT(*)
                 FROM test_results tr
-                JOIN test_runs r ON tr.organization = r.organization AND tr.run_id = r.run_id
+                JOIN test_runs r ON tr.organization = r.organization AND tr.project = r.project AND tr.run_id = r.run_id
                 WHERE r.organization = @org AND r.project = @proj AND r.build_id = @buildId
                       AND tr.outcome = 'Failed'
                 """;

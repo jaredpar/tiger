@@ -528,62 +528,23 @@ public static class BrowserUI
     /// <summary>
     /// Loads test detail info from the database.
     /// </summary>
-    public static TestDetailInfo? LoadTestDetail(TigerDatabase db, string org, string project, string testName)
+    public static TestDetailInfo? LoadTestDetail(TigerDatabase db, string? org, string? project, string testName,
+        FailureIdentity? occurrence = null)
     {
-        var detail = db.WithCommand(cmd =>
-        {
-            cmd.CommandText = """
-                SELECT tr.error_message, tr.stack_trace, tr.helix_job_name, tr.helix_work_item_name,
-                       r.build_id, r.run_name
-                FROM test_results tr
-                JOIN test_runs r ON tr.organization = r.organization AND tr.run_id = r.run_id
-                WHERE tr.organization = @org AND tr.project = @proj
-                      AND tr.test_case_title = @testName AND tr.outcome = 'Failed'
-                ORDER BY r.build_id DESC
-                LIMIT 1
-                """;
-            cmd.Parameters.AddWithValue("@org", org);
-            cmd.Parameters.AddWithValue("@proj", project);
-            cmd.Parameters.AddWithValue("@testName", testName);
-
-            using var reader = cmd.ExecuteReader();
-            if (!reader.Read())
-            {
-                return (Found: false, ErrorMessage: (string?)null, StackTrace: (string?)null,
-                    HelixJob: (string?)null, HelixWorkItem: (string?)null, BuildId: 0, RunName: string.Empty);
-            }
-
-            return (
-                Found: true,
-                ErrorMessage: reader.IsDBNull(0) ? null : reader.GetString(0),
-                StackTrace: reader.IsDBNull(1) ? null : reader.GetString(1),
-                HelixJob: reader.IsDBNull(2) ? null : reader.GetString(2),
-                HelixWorkItem: reader.IsDBNull(3) ? null : reader.GetString(3),
-                BuildId: reader.GetInt32(4),
-                RunName: reader.GetString(5));
-        });
-
-        if (!detail.Found)
+        var detail = TestQueries.GetOccurrence(db, testName, occurrence, org, project);
+        if (detail is null)
         {
             return null;
         }
 
-        var buildCount = db.WithCommand(cmd =>
-        {
-            cmd.CommandText = """
-                SELECT COUNT(DISTINCT r.build_id)
-                FROM test_results tr
-                JOIN test_runs r ON tr.organization = r.organization AND tr.run_id = r.run_id
-                WHERE tr.organization = @org AND tr.project = @proj
-                      AND tr.test_case_title = @testName AND tr.outcome = 'Failed'
-                """;
-            cmd.Parameters.AddWithValue("@org", org);
-            cmd.Parameters.AddWithValue("@proj", project);
-            cmd.Parameters.AddWithValue("@testName", testName);
-            return Convert.ToInt32(cmd.ExecuteScalar());
-        });
+        return LoadFailureDetail(db, detail, org, project);
+    }
 
-        var branches = LoadFailingBranches(db, org, project, testName);
+    public static TestDetailInfo LoadFailureDetail(TigerDatabase db, FailureOccurrence detail,
+        string? org = null, string? project = null)
+    {
+        var testName = detail.TestName;
+        var (buildCount, branches) = TestQueries.Statistics(db, testName, org, project);
 
         // Load helix files and deadletter status if available
         List<(string Name, string? Uri)>? helixFiles = null;
@@ -630,46 +591,9 @@ public static class BrowserUI
             }
         }
 
-        return new TestDetailInfo(testName, org, project, detail.BuildId, detail.RunName, buildCount,
-            detail.ErrorMessage, detail.StackTrace, detail.HelixJob, detail.HelixWorkItem, helixFiles, isDeadletter, helixExitCode, branches);
-    }
-
-    private static List<string> LoadFailingBranches(TigerDatabase db, string org, string project, string testName)
-    {
-        var rawBranches = db.WithCommand(cmd =>
-        {
-            var branches = new List<string>();
-            cmd.CommandText = """
-                SELECT DISTINCT
-                    CASE
-                        WHEN b.pr_number IS NOT NULL AND pr.target_branch IS NOT NULL THEN pr.target_branch
-                        ELSE b.source_branch
-                    END
-                FROM test_results tr
-                JOIN test_runs r ON tr.organization = r.organization AND tr.run_id = r.run_id
-                JOIN builds b ON r.organization = b.organization AND r.build_id = b.build_id
-                LEFT JOIN pull_requests pr ON b.repository_name = pr.repository AND b.pr_number = pr.pr_number
-                WHERE tr.organization = @org AND tr.project = @proj
-                      AND tr.test_case_title = @testName AND tr.outcome = 'Failed'
-                ORDER BY 1
-                """;
-            cmd.Parameters.AddWithValue("@org", org);
-            cmd.Parameters.AddWithValue("@proj", project);
-            cmd.Parameters.AddWithValue("@testName", testName);
-
-            using var reader = cmd.ExecuteReader();
-            while (reader.Read())
-            {
-                branches.Add(reader.GetString(0));
-            }
-            return branches;
-        });
-
-        return rawBranches
-            .Select(SimplifyBranch)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Order(StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        return new TestDetailInfo(testName, detail.Identity.Organization, detail.Identity.Project,
+            detail.Build.BuildId, detail.RunName, buildCount,
+            detail.Error, detail.Stack, detail.HelixJob, detail.HelixWorkItem, helixFiles, isDeadletter, helixExitCode, branches);
     }
 
     /// <summary>

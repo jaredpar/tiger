@@ -17,7 +17,7 @@
     else
     {
         <nav class="list-nav" aria-label="Build list navigation">
-            <a href="@BackHref">Back to builds</a>
+            <a href="@BackHref">@(Context.ReturnPath?.StartsWith("/tests/", StringComparison.OrdinalIgnoreCase) == true ? "Back to failure" : "Back to builds")</a>
             @if (Model.Position is { Index: >= 0 } position)
             {
                 @if (position.PreviousHref is not null)
@@ -47,7 +47,7 @@
                 <span class="secondary">Open a build from the Builds list to step through that list.</span>
             }
         </nav>
-        <BuildDetail Model="Model" />
+        <BuildDetail Model="Model" Context="Context" />
     }
 </ShellLayout>
 

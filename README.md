@@ -62,10 +62,18 @@ otherwise). Press Ctrl+C to stop.
 
 Opening `http://127.0.0.1:5199/` in a browser shows the web command center shell.
 It has navigation to the seven areas (Builds, Tests, Health, Analysis, Agents,
-Configuration, Status). Those areas are not available on the web yet; stop
-`tiger serve` and run `tiger` to use the console dashboard. Closing the browser
+Configuration, Status). Builds, test failures and live Status are available;
+unfinished areas and actions are explicitly labeled. Stop `tiger serve` and
+run `tiger` to use the remaining console dashboard features. Closing the browser
 tab does not stop the background services. Requests are only accepted with a
 `Host` of `127.0.0.1:<port>` or `localhost:<port>`.
+
+The Tests list aggregates exact test names across sources and defaults to hiding
+Helix work-item pseudo-tests. Its URL filter supports, for example,
+`test:Foo,!Bar,!Baz repo:roslyn helix:on`; Filter help describes matching and caps.
+Opening a test from this list shows the latest cached failure across all sources.
+Opening one from a build shows that exact run/result occurrence, with a separate
+latest-failure link. Both use the same failure detail and linked build history.
 
 ```
 tiger serve
