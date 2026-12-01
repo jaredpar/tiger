@@ -65,19 +65,20 @@ public sealed class TigerRuntime : IAsyncDisposable
     /// <summary>
     /// Composes the runtime from an existing context without touching the user profile
     /// (no skills registration). <paramref name="lifecycleHook"/> lets tests wrap each
-    /// service's lifecycle operations.
+    /// service's lifecycle operations; <paramref name="serviceLog"/> lets them control log timestamps.
     /// </summary>
     internal TigerRuntime(
         TigerContext context,
         Func<ServiceLifecycle, ServiceLifecycle>? lifecycleHook = null,
-        Action<Action>? databaseDisposeHook = null)
+        Action<Action>? databaseDisposeHook = null,
+        ServiceLog? serviceLog = null)
     {
         Context = context;
         Database = context.GetDatabase();
         _disposeDatabase = databaseDisposeHook is null
             ? Database.Dispose
             : () => databaseDisposeHook(Database.Dispose);
-        ServiceLog = new ServiceLog();
+        ServiceLog = serviceLog ?? new ServiceLog();
         ClientFactory = new AzdoClientFactory(context.AzureCredential);
 
         var config = context.Config;

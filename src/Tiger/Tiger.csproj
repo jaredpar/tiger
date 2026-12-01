@@ -29,6 +29,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Web\tiger.css" LogicalName="Tiger.Web.tiger.css" />
+    <EmbeddedResource Include="Web\status.js" LogicalName="Tiger.Web.status.js" />
   </ItemGroup>
 
   <ItemGroup>

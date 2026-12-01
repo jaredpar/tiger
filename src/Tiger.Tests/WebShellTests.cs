@@ -58,14 +58,14 @@ public class WebShellTests : IDisposable
         return app;
     }
 
-    private static HttpClient CreateClient(WebApplication app, string host = "127.0.0.1:5199")
+    internal static HttpClient CreateClient(WebApplication app, string host = "127.0.0.1:5199")
     {
         var client = app.GetTestClient();
         client.BaseAddress = new Uri($"http://{host}");
         return client;
     }
 
-    private static string Header(HttpResponseMessage response, string name) =>
+    internal static string Header(HttpResponseMessage response, string name) =>
         response.Headers.TryGetValues(name, out var values) || response.Content.Headers.TryGetValues(name, out values)
             ? string.Join(", ", values)
             : "(missing)";
@@ -73,7 +73,7 @@ public class WebShellTests : IDisposable
     /// <summary>
     /// Status, content type, the security headers and the full body.
     /// </summary>
-    private static async Task<string> DescribeAsync(HttpResponseMessage response) => string.Join("\n",
+    internal static async Task<string> DescribeAsync(HttpResponseMessage response) => string.Join("\n",
         $"{(int)response.StatusCode} {response.Content.Headers.ContentType}",
         $"Content-Security-Policy: {Header(response, "Content-Security-Policy")}",
         $"X-Content-Type-Options: {Header(response, "X-Content-Type-Options")}",
@@ -115,7 +115,7 @@ public class WebShellTests : IDisposable
         return request;
     }
 
-    private static string Expected(string value) => value.ReplaceLineEndings("\n");
+    internal static string Expected(string value) => value.ReplaceLineEndings("\n");
 
     [Fact]
     public async Task Landing_RendersShellWithNavigationToAllSevenAreas()
@@ -178,7 +178,7 @@ public class WebShellTests : IDisposable
         var client = CreateClient(app);
         var results = new List<string>();
 
-        foreach (var path in new[] { "/builds", "/tests", "/health", "/analysis", "/agents", "/config", "/status", "/builds/org/proj/123", "/TESTS/", "/status/entries?after=1" })
+        foreach (var path in new[] { "/builds", "/tests", "/health", "/analysis", "/agents", "/config", "/builds/org/proj/123", "/TESTS/" })
         {
             var response = await client.GetAsync(path);
             results.Add($"{path} {(int)response.StatusCode}");
@@ -191,10 +191,8 @@ public class WebShellTests : IDisposable
             /analysis 200
             /agents 200
             /config 200
-            /status 200
             /builds/org/proj/123 200
             /TESTS/ 200
-            /status/entries?after=1 200
             """), string.Join("\n", results));
     }
 
@@ -230,7 +228,7 @@ public class WebShellTests : IDisposable
     {
         await using var app = await StartAsync();
 
-        var response = await CreateClient(app).GetAsync("/status/x/y?from=/tests?q=%22%3E%3Cscript%3E");
+        var response = await CreateClient(app).GetAsync("/health/x/y?from=/tests?q=%22%3E%3Cscript%3E");
 
         Assert.Equal(Expected("""
             200 text/html; charset=utf-8
@@ -241,14 +239,14 @@ public class WebShellTests : IDisposable
             <!DOCTYPE html>
             <html lang="en"><head><meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1">
-                <title>Status - Tiger</title>
+                <title>Health - Tiger</title>
                 <link rel="stylesheet" href="/tiger.css" /></head>
             <body><header class="shell-header"><a class="brand" href="/">TIGER</a>
-                    <nav class="areas" aria-label="Areas"><ul><li><a href="/builds">Builds</a></li><li><a href="/tests">Tests</a></li><li><a href="/health">Health</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/agents">Agents</a></li><li><a href="/config">Configuration</a></li><li><a href="/status" aria-current="page">Status</a></li></ul></nav></header>
-                <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/tests?q=&quot;&gt;&lt;script&gt;">Tests</a></li><li><a href="/status">Status</a></li><li aria-current="page">x/y</li></ol></nav>
-                    <h1>Status</h1>
+                    <nav class="areas" aria-label="Areas"><ul><li><a href="/builds">Builds</a></li><li><a href="/tests">Tests</a></li><li><a href="/health" aria-current="page">Health</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/agents">Agents</a></li><li><a href="/config">Configuration</a></li><li><a href="/status">Status</a></li></ul></nav></header>
+                <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/tests?q=&quot;&gt;&lt;script&gt;">Tests</a></li><li><a href="/health">Health</a></li><li aria-current="page">x/y</li></ol></nav>
+                    <h1>Health</h1>
                     <section class="state state-unavailable"><h2>Not available yet</h2>
-                <p>Status is not available in the web command center yet.</p><p>The requested page <code>/status/x/y</code> cannot be shown until it is.</p><p>The console dashboard still provides it: stop <code>tiger serve</code>, then run <code>tiger</code>.</p></section></main></body></html>
+                <p>Health is not available in the web command center yet.</p><p>The requested page <code>/health/x/y</code> cannot be shown until it is.</p><p>The console dashboard still provides it: stop <code>tiger serve</code>, then run <code>tiger</code>.</p></section></main></body></html>
             """), await DescribeAsync(response));
     }
 

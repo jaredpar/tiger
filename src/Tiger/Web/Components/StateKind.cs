@@ -8,4 +8,6 @@ public enum StateKind
     Unavailable,
     NotFound,
     Error,
+    NotReady,
+    Disconnected,
 }

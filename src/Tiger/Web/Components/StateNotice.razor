@@ -1,6 +1,6 @@
 @* Shared status/error/empty-state presentation (CP04 owns this family). Add a kind only when a
    page consumes it. *@
-<section class="state state-@CssKind">
+<section class="state state-@CssKind" @attributes="AdditionalAttributes">
     <h2>@Heading</h2>
     @ChildContent
 </section>
@@ -15,11 +15,19 @@
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
 
+    /// <summary>
+    /// Extra attributes, such as an id and <c>hidden</c> for states a script toggles.
+    /// </summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
     private string CssKind => Kind switch
     {
         StateKind.Unavailable => "unavailable",
         StateKind.NotFound => "not-found",
         StateKind.Error => "error",
+        StateKind.NotReady => "not-ready",
+        StateKind.Disconnected => "disconnected",
         _ => throw new InvalidOperationException($"Unknown state kind {Kind}."),
     };
 }

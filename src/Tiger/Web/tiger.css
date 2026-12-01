@@ -78,3 +78,85 @@ main {
 .state-error {
     border-left-color: #dc2626;
 }
+
+.state-not-ready {
+    border-left-color: var(--accent);
+}
+
+.state-disconnected {
+    border-left-color: #dc2626;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+.log-filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.log-filter a[aria-current="page"] {
+    font-weight: 700;
+}
+
+.log-live,
+.log-notice,
+.log-paused {
+    color: var(--muted);
+}
+
+.log-problems .level-info,
+.log-problems .level-success {
+    display: none;
+}
+
+.log {
+    position: relative;
+    max-height: 70vh;
+    overflow-y: auto;
+    /* status.js compensates scrollTop itself when trimming evicted entries; browser scroll
+       anchoring would apply the same correction a second time. */
+    overflow-anchor: none;
+    margin: 0.5rem 0;
+    padding: 0.5rem;
+    list-style: none;
+    border: 1px solid var(--border);
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: 0.875rem;
+}
+
+.log-entry {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.log-entry time {
+    color: var(--muted);
+}
+
+.log-level {
+    display: inline-block;
+    min-width: 4.5rem;
+}
+
+.level-info .log-level,
+.level-info .log-service {
+    color: #2563eb;
+}
+
+.level-success .log-level,
+.level-success .log-service {
+    color: #16a34a;
+}
+
+.level-warning .log-level,
+.level-warning .log-service {
+    color: #ca8a04;
+}
+
+.level-error .log-level,
+.level-error .log-service {
+    color: #dc2626;
+}

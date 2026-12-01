@@ -20,7 +20,8 @@ This file captures architecture decisions so work can resume across sessions/mac
 > - **Headless startup:** `serve` never prompts and never deletes data.
 > - **Navigation:** canonical routes plus typed query-string context feed shared
 >   components.
-> - **Live updates:** only Status polls (every 5s, as a log fragment); every
+> - **Live updates:** only Status polls (every 5s, `/status/entries?after={seq}`
+>   returns new log entries as JSON for the same-origin `/status.js`); every
 >   other page refreshes manually. An in-memory operation registry with
 >   POST-redirect-GET handles request-independent work. SignalR is a possible
 >   later refinement.

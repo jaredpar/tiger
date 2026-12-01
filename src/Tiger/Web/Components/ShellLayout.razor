@@ -7,6 +7,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@Title - Tiger</title>
     <link rel="stylesheet" href="@WebShell.StylesheetPath">
+    @if (Script is not null)
+    {
+        <script src="@Script" defer></script>
+    }
 </head>
 <body>
     <header class="shell-header">
@@ -51,6 +55,12 @@
 
     [Parameter]
     public WebArea? CurrentArea { get; set; }
+
+    /// <summary>
+    /// Optional same-origin script for pages that need one (only Status polls).
+    /// </summary>
+    [Parameter]
+    public string? Script { get; set; }
 
     [Parameter]
     public RenderFragment? ChildContent { get; set; }

@@ -19,14 +19,16 @@ internal static class WebShell
     public const string WebServiceName = "Web";
 
     private static readonly string[] PageMethods = [HttpMethods.Get, HttpMethods.Head];
-    private static readonly Lazy<byte[]> Stylesheet = new(LoadStylesheet);
+    private static readonly Lazy<byte[]> Stylesheet = new(() => LoadResource("Tiger.Web.tiger.css"));
 
     public static void MapWebShell(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapMethods("/", PageMethods, () => Page<LandingPage>(StatusCodes.Status200OK));
         endpoints.MapMethods(StylesheetPath, PageMethods, () => Results.Bytes(Stylesheet.Value, "text/css; charset=utf-8"));
 
-        foreach (var area in WebAreas.All)
+        endpoints.MapStatus();
+
+        foreach (var area in WebAreas.All.Where(area => area != WebAreas.Status))
         {
             // Unfinished areas answer their index and every deep link beneath it with the same
             // explicit unavailable state; owning checkpoints replace these routes.
@@ -71,10 +73,10 @@ internal static class WebShell
         where TComponent : Microsoft.AspNetCore.Components.IComponent =>
         new RazorComponentResult<TComponent>(parameters ?? []) { StatusCode = statusCode };
 
-    private static byte[] LoadStylesheet()
+    internal static byte[] LoadResource(string name)
     {
-        using var stream = typeof(WebShell).Assembly.GetManifestResourceStream("Tiger.Web.tiger.css")
-            ?? throw new InvalidOperationException("Embedded stylesheet Tiger.Web.tiger.css is missing.");
+        using var stream = typeof(WebShell).Assembly.GetManifestResourceStream(name)
+            ?? throw new InvalidOperationException($"Embedded resource {name} is missing.");
         using var buffer = new MemoryStream();
         stream.CopyTo(buffer);
         return buffer.ToArray();

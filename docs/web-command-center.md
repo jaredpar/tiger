@@ -421,7 +421,7 @@ worksheet.
   | Route | Methods | Result |
   |---|---|---|
   | `/` | GET, HEAD | 200 landing page: branding, services-running note, links to the seven areas |
-  | `/builds`, `/tests`, `/health`, `/analysis`, `/agents`, `/config`, `/status` and any `/{area}/...` deep link | GET, HEAD | 200 "not available yet in the web command center" state naming the console dashboard (`tiger`, after stopping `tiger serve`) |
+  | `/builds`, `/tests`, `/health`, `/analysis`, `/agents`, `/config` and any `/{area}/...` deep link (`/status` was also listed here until CP05 replaced it; see [CP05 implementation notes](#cp05-implementation-notes)) | GET, HEAD | 200 "not available yet in the web command center" state naming the console dashboard (`tiger`, after stopping `tiger serve`) |
   | `/tiger.css` | GET, HEAD | 200 `text/css` |
   | `/ready` | GET | Unchanged from CP03 |
   | Anything else | GET, HEAD | 404 not-found state in the layout |
@@ -482,6 +482,80 @@ worksheet.
   fake mutation ships. TestServer clients set `BaseAddress` to
   `http://127.0.0.1:{port}/`, because the Host allowlist rejects TestServer's
   default `localhost` host.
+
+### CP05 implementation notes
+
+- **Routes (CP05):** all routes sit behind the CP04 request protections (Host
+  allowlist, method filter, security headers). Other areas still return the
+  CP04 unavailable page.
+
+  | Route | Methods | Result |
+  |---|---|---|
+  | `/status` (also `/status/`) | GET, HEAD | 200 Status page with the current history rendered server-side; `?filter=problems` starts with the Warning and Error view (any other value means All) |
+  | `/status/entries?after={seq}` | GET, HEAD | 200 JSON (below). A missing `after` means 0. An empty, negative, non-numeric, overflowing or repeated `after` gives `400 "invalid after: expected a non-negative integer sequence number\n"` |
+  | `/status/{**rest}` | GET, HEAD | 404 not-found state |
+  | `/status.js` | GET, HEAD | 200 `text/javascript; charset=utf-8` (embedded resource `Tiger.Web.status.js`, like `tiger.css`) |
+
+- **Not ready:** before the hosted service has created the runtime
+  (`TigerRuntimeHostedService.Runtime` is null), `/status` returns 503 with the
+  `StateNotice` "Service log not available yet" state (no script), and
+  `/status/entries` returns `503 "service log not available yet\n"`. The client
+  treats the 503 like any failed poll (disconnected, retrying). Once the runtime
+  exists, its log is shown even if services have stopped or failed.
+- **ServiceLog:** still bounded to `MaxEntries` (500), now under a `Lock`. Each
+  entry gets a `Sequence` (starting at 1, assigned under the lock) and the log has
+  a random per-process `InstanceId`. `GetEntriesAfter(after)` returns a snapshot
+  of the instance id, the oldest retained and latest assigned sequence (0 when
+  empty) and the retained entries with a sequence greater than `after`. The
+  existing `Log`/`Info`/`Success`/`Warning`/`Error`/`GetRecent`/`EntryAdded` API is unchanged for the console.
+- **JSON shape** (System.Text.Json web defaults, default escaping):
+  `{"logId","oldest","latest","capacity":500,"entries":[{"sequence","timestamp","time","level","service","message"}]}`.
+  `timestamp` is UTC (`yyyy-MM-ddTHH:mm:ss.fffZ`), `time` is server local
+  `HH:mm:ss`, and `level` is `info`, `success`, `warning` or `error`. The
+  response is never filtered by severity; the page hides entries with CSS.
+- **Gaps and restarts:** if `oldest > after + 1`, entries were evicted between
+  polls; the script shows a notice with the dropped count and continues. If
+  `logId` differs from the page's, the process restarted (sequences reset), so
+  the script clears the list, shows a notice and resyncs from 0.
+- **Page and script:**
+  - The page states that history is in memory only (last 500 entries, cleared
+    when the process exits). Each entry is a `<li>` with
+    `<time datetime="{utc}">HH:mm:ss</time>`, level label, service and message,
+    and a `level-{level}` class whose colours match the console (Info blue,
+    Success green, Warning yellow, Error red).
+  - The filter is two links (`/status` and `/status?filter=problems`) marked
+    with `aria-current`. The page always renders every retained entry. The
+    problems view adds a `log-problems` class to the log, and CSS hides Info and
+    Success entries, so the links work without script. With script, clicking a
+    link switches the filter in place, with no reload or refetch:
+    - It toggles the class, updates `aria-current`, `data-filter` and the
+      empty-state text, and syncs the URL with `history.replaceState`.
+    - While following, the view stays at the latest entry. While paused, the
+      first entry at the top of the view that is still visible keeps its
+      position.
+    - New entries are always added and hidden by the same CSS, so switching back
+      to All shows the complete history.
+  - Without script, the page is a complete server-rendered snapshot with a
+    "reload" hint. The script polls every 5 seconds (`setTimeout`, `no-store`)
+    from the page's latest sequence, renders with `textContent` only, keeps at
+    most 500 entries in the DOM and ignores entries it already has.
+  - Follow: at the bottom of the log region (4 px tolerance) new entries scroll
+    into view. Scrolling away pauses follow, keeps the scroll position stable
+    (including when old entries are trimmed) and shows "Paused" with a "Jump to
+    latest" button that resumes follow. The log region sets
+    `overflow-anchor: none` because the script compensates for trimmed rows
+    itself; browser scroll anchoring would otherwise apply the correction twice.
+  - A network error or non-2xx response shows the `StateNotice` "Disconnected -
+    retrying" state; polling continues and the next success hides it and resumes
+    from the last sequence.
+  - Polling only reads the log; it never starts, stops or restarts services.
+- **Shared components:** `StateKind` gains `NotReady` and `Disconnected`;
+  `StateNotice` passes through extra attributes (`id`, `hidden`). `ShellLayout`
+  takes an optional same-origin `Script` path (CSP stays `default-src 'self'`; no
+  inline script or styles).
+- **Test hooks:** `ServiceLog` has an internal `(TimeProvider, instanceId)`
+  constructor, and the internal `TigerRuntime` constructor takes an optional
+  `ServiceLog`, so tests get deterministic timestamps and log ids.
 
 ### Navigation and view-context contract
 
@@ -578,7 +652,7 @@ Baseline implemented in CP04 and reused by every later checkpoint:
 | CP02 - Extract shared runtime | Accepted |
 | CP03 - Add headless serve | Accepted |
 | CP04 - Build web shell | Accepted |
-| CP05 - Expose live status | Pending |
+| CP05 - Expose live status | Ready for review |
 | CP06 - Browse builds | Pending |
 | CP07 - Share test-failure views | Pending |
 | CP08 - Add job/Helix diagnostics | Pending |
