@@ -697,6 +697,73 @@ worksheet.
   for CP08, and task creation remains explicitly unavailable for CP12. No task
   submission, CP08 implementation or schema changes are included.
 
+### CP08 implementation notes
+
+- **User-confirmed defaults:** job issues start errors-only with wrapping enabled
+  and the first ten matching issues per job. "Show all issues per job" expands
+  the cached messages without truncating their text. The build Helix section
+  starts with fifteen distinct work items and offers "Show all work items".
+  Both limits show exact totals and remaining counts, including zero.
+- **Routes:** all behind the existing request protections; GET and HEAD:
+
+  | Route | Meaning |
+  |---|---|
+  | `/builds/{org}/{project}/{buildId}/jobs` | Cached timeline issues grouped by job, with task identity and task-log links. Job records use their own name; tasks use their parent name or their own name when missing |
+  | `/helix/work-item?job={job}&item={workItem}` | Shared cached Helix diagnostics, console and file links, with build/failure origin preserved in `from` |
+
+  Jobs return 404 for an unknown/expired build or wrong project, 503 before
+  runtime startup, and an explicit not-ready state for incomplete/canceled
+  ingestion. Empty cache and severity-filtered-empty are distinct. Helix returns
+  503 before startup and 404 when work-item metadata is not cached, while still
+  showing the supplied identity, standard console endpoint when possible and
+  explicit missing-data messages. Identity uses encoded query values; context
+  is optional, validated with the existing local-return-path rules.
+- **Shared owners:** `BuildQueries.GetTimelineIssues` now supplies the console
+  and web job viewers. `HelixQueries.Load` owns cached detail/file parsing for
+  console failure loading and the web work-item route. `HelixDetail` owns
+  deadletter, state, exit-code and file presentation in both `FailureDetail`
+  and the dedicated work-item page. Build work-item links enter that same page,
+  never a second implementation. `HelixConsoleLink` owns cached-console versus
+  standard-endpoint selection in the build section and shared detail. The
+  console's separate build Helix query now reuses `BuildQueries` as well.
+- **Controls/navigation:** `severity=all`, `wrap=off` and `issues=all` are URL
+  state on Jobs; toggling any control preserves the others and `from`.
+  Unwrapped full messages scroll horizontally instead of being shortened.
+  `helix=all` expands build work items and is retained when returning from
+  work-item detail. Failure wrapping, exact occurrence and originating build/
+  list remain intact on work-item round-trips. These read-only pages do not
+  automatically refresh or fetch live Helix data.
+- **Missing/invalid data:** zero, nonzero and unknown exit codes are distinct;
+  deadletters explicitly identify infrastructure failures. Missing file lists,
+  invalid cached file JSON and missing/unsafe file URLs are visible, never
+  implicit success or silently omitted links. Only absolute HTTP(S) console,
+  file and task-log links are rendered; invalid cached console URLs produce
+  explicit feedback and link to the standard Helix endpoint instead. External
+  links open with `noopener noreferrer`. Missing work-item identity does not
+  fabricate a console link.
+- **Verification:** `dotnet test --nologo` (with binlog) passed all 461 tests.
+  New full-value rendering/query/navigation tests cover both Helix entry
+  paths, shared diagnostics, deadletters, cached and standard console links,
+  unsafe links, missing/invalid files and metadata, nullable identity and
+  exit codes, encoded names, source isolation, duplicate work-item association,
+  actual 10/15 thresholds and expansion, severity/wrap state, startup, HEAD
+  and incomplete/expired-build states. Existing build/failure snapshots were
+  updated; console tests still pass.
+  Browser-checked `tiger serve --port 5278` using synthetic data in an isolated
+  `TIGER_HOME`: build -> Helix and exact failure -> Helix produced identical
+  diagnostic markup and preserved each origin; deadletter, file/console
+  destinations and invalid-link text were inspected. Checked severity change,
+  wrapping/horizontal scroll without document overflow, 10-of-12 -> all
+  messages, 15-of-16 -> all work items and retained expansion in return links.
+  Browser requests also verified missing file lists, malformed file metadata,
+  zero/unknown exit codes and absent work-item metadata. The real database was
+  not accessed or modified, and the preview process was stopped afterward.
+- **Limitations / next owners:** expansion renders all matching cached results,
+  not independent paging; there is no live timeline or general Helix browser.
+  External console/file downloads were not exercised (synthetic URLs).
+  Analysis remains unavailable for CP09, task creation for CP12. No schema or
+  CLI subcommand changes, task submission or CP09 implementation are included.
+
 ### Navigation and view-context contract
 
 - Each experience has **one canonical, bookmarkable identity route** (for example
@@ -794,8 +861,8 @@ Baseline implemented in CP04 and reused by every later checkpoint:
 | CP04 - Build web shell | Accepted |
 | CP05 - Expose live status | Accepted |
 | CP06 - Browse builds | Accepted |
-| CP07 - Share test-failure views | Ready for review |
-| CP08 - Add job/Helix diagnostics | Pending |
+| CP07 - Share test-failure views | Accepted |
+| CP08 - Add job/Helix diagnostics | Ready for review |
 | CP09 - Add build analysis | Pending |
 | CP10 - Add health workflows | Pending |
 | CP11 - Browse agent tasks | Pending |

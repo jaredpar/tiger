@@ -129,22 +129,33 @@
         }
         else
         {
-            @if (failures.HelixItems.Count >= BuildQueries.HelixFailureLimit)
+            <p>Showing @(HelixItems.Count) of @failures.HelixItems.Count work items behind failed tests (@(failures.HelixItems.Count - HelixItems.Count) remaining).</p>
+            @if (failures.HelixItems.Count > BuildQueries.HelixFailureLimit)
             {
-                <p>Showing the first @failures.HelixItems.Count work items behind failed tests; there may be more.</p>
+                <p><a href="@HelixToggleUrl">@(Model.ExpandHelix ? "Show first 15 work items" : "Show all work items")</a></p>
             }
             <table class="data-table">
                 <thead>
                     <tr><th scope="col">Work item</th><th scope="col">Job</th><th scope="col">State</th><th scope="col">Exit code</th></tr>
                 </thead>
                 <tbody>
-                    @foreach (var item in failures.HelixItems)
+                    @foreach (var item in HelixItems)
                     {
                         <tr>
-                            <td>@item.WorkItemName</td>
+                            <td>
+                                @if (item.WorkItemName is not null)
+                                {
+                                    <a href="@DiagnosticsWeb.HelixUrl(item.JobName, item.WorkItemName, new(Url))">@item.WorkItemName</a>
+                                }
+                                else
+                                {
+                                    <span>Work-item identity not available</span>
+                                }
+                                <HelixConsoleLink Job="@item.JobName" WorkItem="@item.WorkItemName" CachedUri="@item.ConsoleUri" />
+                            </td>
                             <td class="mono">@item.JobName</td>
                             <td>@(item.IsDeadletter ? "Dead-lettered" : item.State ?? "-")</td>
-                            <td>@(item.ExitCode?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "-")</td>
+                            <td class="@(item.ExitCode is null ? "secondary" : item.ExitCode == 0 ? "result-succeeded" : "error-text")">@(item.ExitCode?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "Not available")</td>
                         </tr>
                     }
                 </tbody>
@@ -155,10 +166,10 @@
 
 <section class="build-sections" aria-labelledby="sections-heading">
     <h2 id="sections-heading">Diagnostics</h2>
-    <p>These views are not available in the web command center yet. The console dashboard still provides them: stop <code>tiger serve</code>, then run <code>tiger</code>.</p>
+    <p><a href="@BuildsWeb.WithContext(BuildsWeb.DetailPath(Build) + "/jobs", new(Url))">Job timeline issues</a></p>
+    <p>Open a Helix work item above for its diagnostics, console and cached file links.</p>
+    <p>Analysis is not available in the web command center yet. The console dashboard still provides it: stop <code>tiger serve</code>, then run <code>tiger</code>.</p>
     <ul class="unavailable-list">
-        <li><span>Jobs</span> <span class="state-tag">Not available yet</span> <span class="secondary">timeline issues by job</span></li>
-        <li><span>Helix</span> <span class="state-tag">Not available yet</span> <span class="secondary">work-item detail and files</span></li>
         <li><span>Analysis</span> <span class="state-tag">Not available yet</span> <span class="secondary">automated failure analysis</span></li>
     </ul>
 </section>
@@ -173,6 +184,16 @@
 
     [Parameter]
     public NavigationContext Context { get; set; } = new(null);
+
+    private string Url => BuildUrl(Model.ExpandHelix);
+
+    private string HelixToggleUrl => BuildUrl(!Model.ExpandHelix);
+
+    private string BuildUrl(bool expand) => BuildsWeb.WithContext(
+        BuildsWeb.DetailPath(Build) + (expand ? "?helix=all" : ""), Context);
+
+    private IReadOnlyList<HelixFailureRow> HelixItems => Model.ExpandHelix ? Model.Failures!.HelixItems
+        : Model.Failures!.HelixItems.Take(BuildQueries.HelixFailureLimit).ToList();
 
     private string FailureUrl(FailedTestRow test) =>
         BuildsWeb.WithContext(TestsWeb.DetailUrl(test.Title, new(Build.Organization, Build.Project, test.RunId, test.ResultId)),

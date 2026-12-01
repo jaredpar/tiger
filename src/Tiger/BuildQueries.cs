@@ -26,7 +26,9 @@ public sealed record BuildRecord(
 
 public sealed record FailedTestRow(string RunName, string Title, string Error, int RunId, int ResultId);
 
-public sealed record HelixFailureRow(string JobName, string WorkItemName, string? State, int? ExitCode, bool IsDeadletter);
+public sealed record HelixFailureRow(string JobName, string? WorkItemName, string? State, int? ExitCode, bool IsDeadletter, string? ConsoleUri = null);
+
+public sealed record TimelineIssue(string Job, string Record, string Type, string Message, string? LogUrl);
 
 /// <summary>
 /// Build queries shared by the console build browser and the web Builds pages so both read the
@@ -184,9 +186,32 @@ internal static class BuildQueries
             {
                 names.Add(reader.GetString(0));
             }
+
             return names;
         });
     }
+
+    public static List<TimelineIssue> GetTimelineIssues(TigerDatabase db, string organization, int buildId) =>
+        db.WithCommand(cmd =>
+        {
+            cmd.CommandText = """
+                SELECT CASE WHEN record_type = 'Job' THEN record_name ELSE COALESCE(parent_name, record_name) END AS job,
+                       record_name, issue_type, issue_message, log_url
+                FROM build_timeline_issues
+                WHERE organization = @org AND build_id = @id
+                ORDER BY job, record_name, issue_type, rowid
+                """;
+            cmd.Parameters.AddWithValue("@org", organization);
+            cmd.Parameters.AddWithValue("@id", buildId);
+            using var reader = cmd.ExecuteReader();
+            var issues = new List<TimelineIssue>();
+            while (reader.Read())
+            {
+                issues.Add(new(reader.GetString(0), reader.GetString(1), reader.GetString(2),
+                    reader.GetString(3), reader.IsDBNull(4) ? null : reader.GetString(4)));
+            }
+            return issues;
+        });
 
     /// <summary>
     /// Failed test results ordered by run and title, capped at <paramref name="limit"/>. Only
@@ -247,7 +272,7 @@ internal static class BuildQueries
         return db.WithCommand(cmd =>
         {
             cmd.CommandText = """
-                SELECT DISTINCT tr.helix_job_name, tr.helix_work_item_name, hw.state, hw.exit_code, hw.is_deadletter
+                SELECT DISTINCT tr.helix_job_name, tr.helix_work_item_name, hw.state, hw.exit_code, hw.is_deadletter, hw.console_output_uri
                 FROM test_results tr
                 JOIN test_runs trn ON tr.organization = trn.organization
                     AND tr.project = trn.project AND tr.run_id = trn.run_id
@@ -270,10 +295,11 @@ internal static class BuildQueries
             {
                 items.Add(new HelixFailureRow(
                     reader.GetString(0),
-                    reader.GetString(1),
+                    reader.IsDBNull(1) ? null : reader.GetString(1),
                     reader.IsDBNull(2) ? null : reader.GetString(2),
                     reader.IsDBNull(3) ? null : reader.GetInt32(3),
-                    !reader.IsDBNull(4) && reader.GetInt32(4) != 0));
+                    !reader.IsDBNull(4) && reader.GetInt32(4) != 0,
+                    reader.IsDBNull(5) ? null : reader.GetString(5)));
             }
             return items;
         });

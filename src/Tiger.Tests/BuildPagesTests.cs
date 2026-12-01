@@ -385,17 +385,17 @@ public class BuildPagesTests : IDisposable
             <section class="build-failures" aria-labelledby="failures-heading"><h2 id="failures-heading">Failure summary</h2><h3>Failed jobs</h3><ul><li>Build Windows</li></ul><h3>Failed tests</h3><p>1 failed test.</p><h4>Windows x64 (run 1010)</h4>
                         <table class="data-table"><thead><tr><th scope="col">Test</th><th scope="col">Error</th></tr></thead>
                             <tbody><tr><td class="wrap"><a href="/tests/failure/dnceng/public/1010/1?name=ParserTests.Crash&amp;from=%2Fbuilds%2Fdnceng%2Fpublic%2F101%3Ffrom%3D%252Fbuilds%253Ffilter%253Drepo%25253Aroslyn">ParserTests.Crash</a></td>
-                                        <td class="wrap error-text">Assert.Equal failed</td></tr></tbody></table><h3>Helix work items</h3><table class="data-table"><thead><tr><th scope="col">Work item</th><th scope="col">Job</th><th scope="col">State</th><th scope="col">Exit code</th></tr></thead>
-                            <tbody><tr><td>wi-parser</td>
+                                        <td class="wrap error-text">Assert.Equal failed</td></tr></tbody></table><h3>Helix work items</h3><p>Showing 1 of 1 work items behind failed tests (0 remaining).</p><table class="data-table"><thead><tr><th scope="col">Work item</th><th scope="col">Job</th><th scope="col">State</th><th scope="col">Exit code</th></tr></thead>
+                            <tbody><tr><td><a href="/helix/work-item?job=job-1&amp;item=wi-parser&amp;from=%2Fbuilds%2Fdnceng%2Fpublic%2F101%3Ffrom%3D%252Fbuilds%253Ffilter%253Drepo%25253Aroslyn">wi-parser</a><p><a href="https://example.com/console" target="_blank" rel="noopener noreferrer">Helix console log</a></p></td>
                                         <td class="mono">job-1</td>
                                         <td>Finished</td>
-                                        <td>1</td></tr></tbody></table></section>
+                                        <td class="error-text">1</td></tr></tbody></table></section>
 
             <section class="build-sections" aria-labelledby="sections-heading"><h2 id="sections-heading">Diagnostics</h2>
-                <p>These views are not available in the web command center yet. The console dashboard still provides them: stop <code>tiger serve</code>, then run <code>tiger</code>.</p>
-                <ul class="unavailable-list"><li><span>Jobs</span> <span class="state-tag">Not available yet</span> <span class="secondary">timeline issues by job</span></li>
-                    <li><span>Helix</span> <span class="state-tag">Not available yet</span> <span class="secondary">work-item detail and files</span></li>
-                    <li><span>Analysis</span> <span class="state-tag">Not available yet</span> <span class="secondary">automated failure analysis</span></li></ul></section></main>
+                <p><a href="/builds/dnceng/public/101/jobs?from=%2Fbuilds%2Fdnceng%2Fpublic%2F101%3Ffrom%3D%252Fbuilds%253Ffilter%253Drepo%25253Aroslyn">Job timeline issues</a></p>
+                <p>Open a Helix work item above for its diagnostics, console and cached file links.</p>
+                <p>Analysis is not available in the web command center yet. The console dashboard still provides it: stop <code>tiger serve</code>, then run <code>tiger</code>.</p>
+                <ul class="unavailable-list"><li><span>Analysis</span> <span class="state-tag">Not available yet</span> <span class="secondary">automated failure analysis</span></li></ul></section></main>
             """), actual);
     }
 
@@ -434,10 +434,10 @@ public class BuildPagesTests : IDisposable
                 <p>Ingestion is queued; failure details are not known yet.</p><p>Opening this build moves it forward in the ingestion queue (at most once every 5 minutes). Reload the page to check again.</p></section></section>
 
             <section class="build-sections" aria-labelledby="sections-heading"><h2 id="sections-heading">Diagnostics</h2>
-                <p>These views are not available in the web command center yet. The console dashboard still provides them: stop <code>tiger serve</code>, then run <code>tiger</code>.</p>
-                <ul class="unavailable-list"><li><span>Jobs</span> <span class="state-tag">Not available yet</span> <span class="secondary">timeline issues by job</span></li>
-                    <li><span>Helix</span> <span class="state-tag">Not available yet</span> <span class="secondary">work-item detail and files</span></li>
-                    <li><span>Analysis</span> <span class="state-tag">Not available yet</span> <span class="secondary">automated failure analysis</span></li></ul></section></main>
+                <p><a href="/builds/dnceng/public/102/jobs?from=%2Fbuilds%2Fdnceng%2Fpublic%2F102%3Ffrom%3D%252Fbuilds%253Ffilter%253Drepo%25253Aroslyn">Job timeline issues</a></p>
+                <p>Open a Helix work item above for its diagnostics, console and cached file links.</p>
+                <p>Analysis is not available in the web command center yet. The console dashboard still provides it: stop <code>tiger serve</code>, then run <code>tiger</code>.</p>
+                <ul class="unavailable-list"><li><span>Analysis</span> <span class="state-tag">Not available yet</span> <span class="secondary">automated failure analysis</span></li></ul></section></main>
             """), actual);
     }
 

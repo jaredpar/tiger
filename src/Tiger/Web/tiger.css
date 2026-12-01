@@ -220,7 +220,7 @@ main {
     border-bottom: 1px solid var(--border);
 }
 
-.data-table td.wrap {
+.wrap {
     overflow-wrap: anywhere;
 }
 

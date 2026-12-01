@@ -29,6 +29,7 @@ internal static class WebShell
         endpoints.MapStatus();
         endpoints.MapBuilds();
         endpoints.MapTests();
+        endpoints.MapDiagnostics();
 
         foreach (var area in WebAreas.All.Where(area => area != WebAreas.Status && area != WebAreas.Builds && area != WebAreas.Tests))
         {

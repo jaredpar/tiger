@@ -525,12 +525,12 @@ public sealed class BuildBrowser
         {
             detailLines.Add("");
             detailLines.Add(PanelRenderer.FormatSectionTitle($"Failed Helix Work Items ({helixItems.Count})"));
-            foreach (var (job, wi, state, exitCode, isDeadletter) in helixItems)
+            foreach (var (job, wi, state, exitCode, isDeadletter, _) in helixItems)
             {
                 var exitInfo = exitCode is not null ? $" exit {exitCode}" : "";
                 var extra = isDeadletter ? " [red]deadletter[/]" : "";
                 var color = (exitCode ?? 1) == 0 ? "green" : "red";
-                detailLines.Add($"  [{color}]X[/] {Markup.Escape(wi)}  [dim]{Markup.Escape(job)}[/]{exitInfo}{extra}");
+                detailLines.Add($"  [{color}]X[/] {Markup.Escape(wi ?? "Not available")}  [dim]{Markup.Escape(job)}[/]{exitInfo}{extra}");
             }
         }
 
@@ -704,6 +704,10 @@ public sealed class BuildBrowser
             var url = HelixClient.GetConsoleUrl(info.HelixJobName!, info.HelixWorkItemName);
             lines.Add(PanelRenderer.FormatField("Console", BrowserUI.FormatLink(url, "Console Log")));
         }
+        if (info.Helix?.FilesError is { } filesError)
+        {
+            lines.Add($"  [red]{Markup.Escape(filesError)}[/]");
+        }
         if (info.HelixFiles is { Count: > 0 })
         {
             lines.Add("");
@@ -822,39 +826,16 @@ public sealed class BuildBrowser
     private NavAction RenderJobList(JobListPage page)
     {
         // Read timeline issues from DB
-        var jobIssues = _db.WithCommand(cmd =>
+        var jobIssues = new Dictionary<string, List<(string Type, string Message)>>();
+        foreach (var issue in BuildQueries.GetTimelineIssues(_db, page.Org, page.BuildId))
         {
-            cmd.CommandText = """
-                SELECT parent_name, record_name, record_type, record_result, issue_type, issue_message
-                FROM build_timeline_issues
-                WHERE organization = @org AND build_id = @buildId
-                ORDER BY parent_name, record_name, issue_type
-                """;
-            cmd.Parameters.AddWithValue("@org", page.Org);
-            cmd.Parameters.AddWithValue("@proj", page.Project);
-            cmd.Parameters.AddWithValue("@buildId", page.BuildId);
-
-            var jobIssues = new Dictionary<string, List<(string Type, string Message)>>();
-            using var reader = cmd.ExecuteReader();
-            while (reader.Read())
+            if (!jobIssues.TryGetValue(issue.Job, out var list))
             {
-                var parentName = reader.IsDBNull(0) ? null : reader.GetString(0);
-                var recordName = reader.GetString(1);
-                var recordType = reader.GetString(2);
-                var issueType = reader.GetString(4);
-                var message = reader.GetString(5);
-
-                var jobName = recordType == "Job" ? recordName : (parentName ?? recordName);
-
-                if (!jobIssues.TryGetValue(jobName, out var list))
-                {
-                    list = [];
-                    jobIssues[jobName] = list;
-                }
-                list.Add((issueType, message));
+                list = [];
+                jobIssues[issue.Job] = list;
             }
-            return jobIssues;
-        });
+            list.Add((issue.Type, issue.Message));
+        }
 
         if (jobIssues.Count == 0)
         {
@@ -1017,38 +998,7 @@ public sealed class BuildBrowser
 
     private void ShowHelixInfo(BuildDetailPage page)
     {
-        var helixItems = _db.WithCommand(cmd =>
-        {
-            cmd.CommandText = """
-                SELECT DISTINCT tr.helix_job_name, tr.helix_work_item_name, hw.state, hw.exit_code, hw.console_output_uri, hw.is_deadletter
-                FROM test_results tr
-                JOIN test_runs r ON tr.organization = r.organization AND tr.run_id = r.run_id
-                LEFT JOIN helix_work_items hw ON tr.helix_job_name = hw.job_name
-                    AND tr.helix_work_item_name = hw.work_item_name
-                WHERE r.organization = @org AND r.project = @proj AND r.build_id = @buildId
-                      AND tr.outcome = 'Failed'
-                      AND tr.helix_job_name IS NOT NULL
-                ORDER BY tr.helix_job_name, tr.helix_work_item_name
-                LIMIT 30
-                """;
-            cmd.Parameters.AddWithValue("@org", page.Org);
-            cmd.Parameters.AddWithValue("@proj", page.Project);
-            cmd.Parameters.AddWithValue("@buildId", page.BuildId);
-
-            var helixItems = new List<(string Job, string WorkItem, string? State, int? ExitCode, string? ConsoleUri, bool IsDeadletter)>();
-            using var reader = cmd.ExecuteReader();
-            while (reader.Read())
-            {
-                helixItems.Add((
-                    reader.GetString(0),
-                    reader.GetString(1),
-                    reader.IsDBNull(2) ? null : reader.GetString(2),
-                    reader.IsDBNull(3) ? (int?)null : reader.GetInt32(3),
-                    reader.IsDBNull(4) ? null : reader.GetString(4),
-                    !reader.IsDBNull(5) && reader.GetInt32(5) != 0));
-            }
-            return helixItems;
-        });
+        var helixItems = BuildQueries.GetFailedHelixItems(_db, page.Org, page.Project, page.BuildId, limit: 30);
 
         _ui.RenderDetailPanel(
             ["Builds", $"#{page.BuildId}", "Failed Helix Work Items"],
@@ -1057,15 +1007,15 @@ public sealed class BuildBrowser
                 ? ["[yellow]No Helix work items found for failed tests in this build.[/]"]
                 : helixItems.SelectMany(item =>
                 {
-                    var (job, wi, state, exitCode, consoleUri, isDeadletter) = item;
+                    var (job, wi, state, exitCode, isDeadletter, consoleUri) = item;
                     var exitInfo = exitCode is not null ? $" exit {exitCode}" : "";
                     var extra = isDeadletter ? " [red]deadletter[/]" : "";
                     var color = (exitCode ?? 1) == 0 ? "green" : "red";
-                    var url = consoleUri ?? HelixClient.GetConsoleUrl(job, wi);
+                    var url = consoleUri ?? (wi is null ? null : HelixClient.GetConsoleUrl(job, wi));
                     return new[]
                     {
-                        $"  [{color}]X[/] {Markup.Escape(wi)}  [dim]{Markup.Escape(job)}[/]{exitInfo}{extra}",
-                        $"    {BrowserUI.FormatLink(url, "Console Log")}",
+                        $"  [{color}]X[/] {Markup.Escape(wi ?? "Not available")}  [dim]{Markup.Escape(job)}[/]{exitInfo}{extra}",
+                        url is null ? "    Console link not available" : $"    {BrowserUI.FormatLink(url, "Console Log")}",
                     };
                 }).ToList(),
             "[blue]Esc[/] Back");

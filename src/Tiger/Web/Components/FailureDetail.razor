@@ -29,28 +29,13 @@
     <h3>Stack trace</h3>
     <pre class="@(Model.Wrap ? "diagnostic wrapped" : "diagnostic")">@(string.IsNullOrWhiteSpace(Info.StackTrace) ? "No stack trace available." : Info.StackTrace)</pre>
     <h3>Helix</h3>
-    @if (Info.IsHelixDeadletter)
-    {
-        <StateNotice Kind="StateKind.Error" Heading="Helix dead letter">
-            <p>Infrastructure failure, not a real test failure.</p>
-        </StateNotice>
-    }
-    @if (Info.HelixJobName is null)
+    @if (Info.Helix is null)
     {
         <p class="secondary">No Helix metadata available.</p>
     }
     else
     {
-        <dl class="fields">
-            <dt>Job</dt><dd>@Info.HelixJobName</dd>
-            <dt>Work item</dt><dd>@(Info.HelixWorkItemName ?? "Not available")</dd>
-            <dt>Exit code</dt><dd>@(Info.HelixExitCode?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "Not available")</dd>
-        </dl>
-        @if (Info.HelixWorkItemName is not null)
-        {
-            <p><a href="@HelixClient.GetConsoleUrl(Info.HelixJobName, Info.HelixWorkItemName)" target="_blank" rel="noopener noreferrer">Helix console log</a></p>
-        }
-        <p class="secondary">Cached files and shared work-item navigation are not available in the web command center yet.</p>
+        <HelixDetail Model="Info.Helix" Context="@(new(Model.Url))" ShowDetailLink="true" />
     }
     <h3>Builds with this failure</h3>
     <p>Showing the latest @Model.History.Count of @Info.BuildCount failing builds across all sources (at most @TestQueries.HistoryLimit), ordered by finish time. Open a build for its runs and exact occurrences.</p>

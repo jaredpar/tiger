@@ -11,7 +11,7 @@ using Tiger.Web.Components;
 namespace Tiger.Web;
 
 /// <summary>
-/// The Builds area (BLD-1..3): the filtered build list, filter help and build detail. Routes
+/// The Builds area: the filtered build list, filter help and build detail. Routes
 /// resolve identity, data and navigation context; <see cref="BuildTable"/> and
 /// <see cref="BuildDetail"/> own the presentation.
 /// </summary>
@@ -145,7 +145,7 @@ internal static class BuildsWeb
                 BuildQueries.GetFailedJobs(runtime.Database, organization, buildId),
                 BuildQueries.GetFailedTests(runtime.Database, organization, project, buildId),
                 BuildQueries.CountFailedTests(runtime.Database, organization, project, buildId),
-                BuildQueries.GetFailedHelixItems(runtime.Database, organization, project, buildId));
+                BuildQueries.GetFailedHelixItems(runtime.Database, organization, project, buildId, limit: -1));
         }
 
         return Page<BuildDetailPage>(StatusCodes.Status200OK, new()
@@ -158,7 +158,8 @@ internal static class BuildsWeb
                 pullRequest,
                 failures,
                 ListPosition(runtime.Database, navigation, build),
-                TimeZone(runtime)),
+                TimeZone(runtime),
+                context.Request.Query["helix"] == "all"),
         });
     }
 
@@ -295,7 +296,8 @@ public sealed record BuildDetailModel(
     (string Title, string Author)? PullRequest,
     BuildFailureDetails? Failures,
     BuildListPosition? Position,
-    TimeZoneInfo TimeZone);
+    TimeZoneInfo TimeZone,
+    bool ExpandHelix = false);
 
 /// <summary>
 /// Display labels shared by the build components. Build outcome and ingestion progress are

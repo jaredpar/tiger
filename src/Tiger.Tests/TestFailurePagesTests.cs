@@ -283,10 +283,12 @@ public class TestFailurePagesTests : IDisposable
                 <pre class="diagnostic error-text">deadletter</pre>
                 <h3>Stack trace</h3>
                 <pre class="diagnostic">No stack trace available.</pre>
-                <h3>Helix</h3><section class="state state-error"><h2>Helix dead letter</h2>
-                <p>Infrastructure failure, not a real test failure.</p></section><dl class="fields"><dt>Job</dt><dd>job</dd>
-                        <dt>Work item</dt><dd>wi</dd>
-                        <dt>Exit code</dt><dd>123</dd></dl><p><a href="https://helix.dot.net/api/2019-06-17/jobs/job/workitems/wi/console" target="_blank" rel="noopener noreferrer">Helix console log</a></p><p class="secondary">Cached files and shared work-item navigation are not available in the web command center yet.</p><h3>Builds with this failure</h3>
+                <h3>Helix</h3><section class="helix-detail" aria-label="Helix work-item diagnostics"><section class="state state-error"><h2>Helix dead letter</h2>
+                <p>Infrastructure failure, not a real test failure.</p></section><dl class="fields"><dt>Job</dt><dd class="wrap">job</dd>
+                    <dt>Work item</dt><dd class="wrap">wi</dd>
+                    <dt>State</dt><dd>Finished</dd>
+                    <dt>Exit code</dt><dd class="error-text">123</dd></dl>
+                <p><a href="https://helix.dot.net/api/2019-06-17/jobs/job/workitems/wi/console" target="_blank" rel="noopener noreferrer">Helix console log</a></p><p><a href="/helix/work-item?job=job&amp;item=wi&amp;from=%2Ftests%2Ffailure%3Fname%3DHelix.WorkItem%26wrap%3Doff">Work-item detail and files</a></p><h4>Cached files</h4><ul class="helix-files"><li class="wrap"><a href="https://example.com/log" target="_blank" rel="noopener noreferrer">console.log</a></li></ul></section><h3>Builds with this failure</h3>
                 <p>Showing the latest 1 of 1 failing builds across all sources (at most 30), ordered by finish time. Open a build for its runs and exact occurrences.</p>
                 <table class="data-table builds"><thead><tr><th scope="col">Build</th><th scope="col">Organization / project</th><th scope="col">Result</th>
                         <th scope="col">Pipeline</th>
