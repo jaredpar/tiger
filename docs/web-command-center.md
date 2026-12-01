@@ -995,6 +995,91 @@ worksheet.
   No task creation, cancellation or editing, schema changes, CLI subcommand
   changes or CP12 implementation are included.
 
+### CP12 implementation notes
+
+- **User-confirmed decisions:** separate reviews of the same context reuse an
+  active submission rather than creating another task. Each confirmation is
+  single-use, including failures and ambiguous outcomes; retry requires a new
+  review and an explicit warning to check GitHub first.
+- **Shared owners:** `AgentTaskComposer` owns both test-failure and analysis
+  instruction entry, exact final-prompt review, confirmation/cancellation and
+  operation feedback. `FailureDetail` links the resolved occurrence (even when
+  entered through global latest-failure mode); standalone `AnalysisDetail`
+  links the selected build's saved diagnosis/known-issue context. Both preserve
+  their return path. Context uses the existing console builders
+  `BrowserUI.BuildTestAgentContext`, `AnalysisBrowser.BuildAgentContext` and
+  `AgentTaskPage.BuildPrompt`, including legacy diagnosis recovery. Instructions
+  are required for tests (also validated server-side), optional for analysis.
+  The web does not introduce a second prompt format or require a local editor.
+- **Routes:** all behind the existing Host/Origin/antiforgery protections;
+  responses are `no-store`. Reads support GET and HEAD.
+
+  | Route | Meaning |
+  |---|---|
+  | `/agents/compose/test/{org}/{project}/{runId}/{resultId}?name={exactName}&from={context}` | Resolve the exact cached failure and show contextual instructions |
+  | `/agents/compose/analysis/{org}/{project}/{buildId}?from={context}` | Resolve the build's saved analysis and show optional instructions |
+  | `POST` to either compose route | Revalidate source/repository/instructions, save the complete final prompt, then redirect to its review |
+  | `/agents/submissions/{reviewId}` | Show the exact saved prompt and review/submission state; refresh performs no mutation |
+  | `POST .../{reviewId}/submit` | Atomically consume the review, accept/join host-owned work, then redirect to its state |
+  | `POST .../{reviewId}/cancel` | Invalidate an unsubmitted review; no GitHub command |
+
+  Initial form Cancel is navigation only. Review Cancel consumes that review,
+  so replay cannot later submit it. Missing runtime returns 503; missing source
+  returns 404; unresolved/non-GitHub repository and missing/expired reviews
+  return explicit 409 states. Analysis actions require saved context; the build
+  summary continues linking to the full shared analysis view.
+- **RUN-6:** `AgentSubmissions` owns immutable review snapshots, lifecycle
+  timestamps and asynchronous work. Admission is atomic under a lock. A replay
+  returns its existing result, including after failure/cancellation; a separate
+  review for an already-running target is consumed as Reused with a link to the
+  original submission, never silently submitting its different prompt.
+  Submission uses CP11's bounded asynchronous `gh` process runner with argument
+  lists: `gh agent-task create -F {savedFile} -R {reviewedRepository}`. The saved
+  file is checked against the reviewed snapshot before invoking `gh`. Source
+  changes after review do not replace the reviewed prompt. Request cancellation,
+  navigation and disconnect do not cancel accepted work; host shutdown cancels
+  and awaits submissions before runtime/database disposal.
+- **Results/errors:** the returned GUID session is linked to CP11 task detail
+  and stored through existing `InsertAgentTask`, retaining the repository,
+  agent name and saved prompt path. Process/authentication errors, timeouts,
+  malformed success output, changed/missing prompt files and tracking failures
+  are explicit and logged. Tracking failure retains the returned session link
+  and warns not to resubmit. An unknown external outcome never looks like a
+  successful task or an invitation to blindly retry.
+- **Limits/lifetime:** at most 500 process-local reviews/results and 5,000,000
+  prompt characters; active submissions are not evicted. Prompts over 1,000,000
+  characters are refused, not truncated. Expired/restarted review IDs cannot
+  submit and warn that missing tracking does not prove no task was created.
+  Reviewed prompt files remain under the data directory's `agent-tasks`, as
+  with console tasks; in-memory registry eviction does not delete these files.
+  Progress refresh is manual, not polling.
+- **Verification:** `dotnet test --nologo` passed all 534 tests. New full-value
+  tests cover complete test/analysis prompts, optional/multiline and required
+  instructions, shared form/review/result HTML, selected source identity,
+  source changes after review, valid-token replays during/after submission,
+  concurrent reviews, cancellation, navigation-independent work, exact command
+  arguments and SQLite tracking, controlled authentication/malformed-output
+  failures, prompt tampering, tracking failure with returned session retention,
+  host shutdown, missing/expired contexts, invalid repositories, unsafe return
+  paths, HEAD and baseline request protection. Existing failure/analysis page
+  snapshots now include task links.
+  Browser-checked port 5282 with synthetic data under an isolated `TIGER_HOME`,
+  workers disabled and controlled `gh` command responses. Entered from Tests
+  and build-origin Analysis, verified required versus optional instructions,
+  complete prompt review and preserved origin, canceled a test review (zero
+  create calls), submitted analysis once, navigated away while Running, then
+  returned to Succeeded and followed the session link to "Submitted from Tiger".
+  A controlled authentication failure remained Failed after refresh and a
+  valid-token replay; exactly two create calls occurred across one success and
+  one intentional failure. Checked HTML encoding and no horizontal overflow.
+  No real external task was created and the real database was not accessed or
+  modified. The controlled preview process was stopped afterward.
+- **Exclusions/limitations:** real GitHub permissions and external task creation
+  were intentionally not integration-tested. In-memory review/operation state
+  does not survive process restart; accepted GitHub tasks and saved local
+  tracking do. No schema/CLI subcommand changes, external task cancellation,
+  configuration changes or CP13 work.
+
 ### Navigation and view-context contract
 
 - Each experience has **one canonical, bookmarkable identity route** (for example
@@ -1097,7 +1182,7 @@ Baseline implemented in CP04 and reused by every later checkpoint:
 | CP09 - Add build analysis | Accepted |
 | CP10 - Add health workflows | Accepted |
 | CP11 - Browse agent tasks | Accepted |
-| CP12 - Submit reviewed tasks | Pending |
+| CP12 - Submit reviewed tasks | Accepted |
 | CP13 - Manage configuration | Pending |
 | CP14 - Verify complete parity | Pending |
 

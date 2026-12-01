@@ -183,6 +183,14 @@ main {
     font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
 
+.agent-composer textarea {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0.5rem 0;
+    font: inherit;
+}
+
 .filter-fields form {
     display: flex;
     flex-wrap: wrap;

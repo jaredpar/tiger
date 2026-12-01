@@ -111,6 +111,10 @@
             }
         }
     </div>
+    @if (!Embedded && !string.IsNullOrWhiteSpace(Analysis?.DiagnosisSummary))
+    {
+        <p><a href="@AgentComposerWeb.AnalysisPath(Build, DetailHref)">Create agent task</a></p>
+    }
 </section>
 
 @code {

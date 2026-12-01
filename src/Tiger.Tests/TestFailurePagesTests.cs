@@ -258,7 +258,7 @@ public class TestFailurePagesTests : IDisposable
                             <td>main</td>
                             <td><time datetime="2026-11-30T10:00:00Z">2026-11-30 10:00</time></td>
                             <td><span class="ingestion ingestion-complete">Ingested</span></td></tr></tbody></table>
-                <p class="secondary">Agent task creation is not available in the web command center yet.</p></section><p><a href="{{back}}">Return to origin</a></p></main>
+                <p><a href="/agents/compose/test/{{(selected ? "alpha/public" : "beta/private")}}/100/1?name=Foo%2F%3CT%3E%20%26%20test&amp;from={{returnContext}}">Create agent task</a></p></section><p><a href="{{back}}">Return to origin</a></p></main>
             """.ReplaceLineEndings("\n"), actual);
     }
 
@@ -300,7 +300,7 @@ public class TestFailurePagesTests : IDisposable
                             <td>main</td>
                             <td><time datetime="2026-11-30T10:00:00Z">2026-11-30 10:00</time></td>
                             <td><span class="ingestion ingestion-complete">Ingested</span></td></tr></tbody></table>
-                <p class="secondary">Agent task creation is not available in the web command center yet.</p></section><p><a href="/tests">Return to tests</a></p></main>
+                <p><a href="/agents/compose/test/alpha/public/100/5?name=Helix.WorkItem&amp;from=%2Ftests%2Ffailure%3Fname%3DHelix.WorkItem%26wrap%3Doff">Create agent task</a></p></section><p><a href="/tests">Return to tests</a></p></main>
             """.ReplaceLineEndings("\n"), actual);
     }
 

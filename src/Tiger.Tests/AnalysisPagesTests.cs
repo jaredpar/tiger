@@ -273,7 +273,7 @@ public partial class AnalysisPagesTests : IDisposable
             </tr>
             </tbody>
             </table>
-            </div><h2>Transcript</h2><p><a href="/analysis/dnceng/public/1/log?from=%2Fanalysis%2Fdnceng%2Fpublic%2F1%3Ffrom%3D%252Fanalysis">View transcript</a></p><div class="analysis-actions"><p class="secondary">The analysis service is not running, so analysis cannot be queued.</p></div></section></main>
+            </div><h2>Transcript</h2><p><a href="/analysis/dnceng/public/1/log?from=%2Fanalysis%2Fdnceng%2Fpublic%2F1%3Ffrom%3D%252Fanalysis">View transcript</a></p><div class="analysis-actions"><p class="secondary">The analysis service is not running, so analysis cannot be queued.</p></div><p><a href="/agents/compose/analysis/dnceng/public/1?from=%2Fanalysis%2Fdnceng%2Fpublic%2F1%3Ffrom%3D%252Fanalysis">Create agent task</a></p></section></main>
             """), actual);
     }
 
@@ -321,7 +321,7 @@ public partial class AnalysisPagesTests : IDisposable
             </tr>
             </tbody>
             </table>
-            </div><h2>Transcript</h2><p><a href="/analysis/dnceng/public/1/log?from=%2Fanalysis%2Fdnceng%2Fpublic%2F1%3Ffrom%3D%252Fbuilds%252Fdnceng%252Fpublic%252F1">View transcript</a></p><div class="analysis-actions"><p class="secondary">The analysis service is not running, so analysis cannot be queued.</p></div></section></main>
+            </div><h2>Transcript</h2><p><a href="/analysis/dnceng/public/1/log?from=%2Fanalysis%2Fdnceng%2Fpublic%2F1%3Ffrom%3D%252Fbuilds%252Fdnceng%252Fpublic%252F1">View transcript</a></p><div class="analysis-actions"><p class="secondary">The analysis service is not running, so analysis cannot be queued.</p></div><p><a href="/agents/compose/analysis/dnceng/public/1?from=%2Fanalysis%2Fdnceng%2Fpublic%2F1%3Ffrom%3D%252Fbuilds%252Fdnceng%252Fpublic%252F1">Create agent task</a></p></section></main>
             """), actual);
     }
 
@@ -383,7 +383,7 @@ public partial class AnalysisPagesTests : IDisposable
                         <dd><time datetime="2026-12-01T10:50:00Z">2026-12-01 10:50</time></dd>
                         <dt>Completed</dt>
                         <dd><time datetime="2026-12-01T10:51:00Z">2026-12-01 10:51</time></dd></dl><h2>Known issues</h2>
-                        <ul class="known-issues"><li><a href="https://github.com/dotnet/roslyn/issues/12" rel="noopener noreferrer" target="_blank">dotnet/roslyn#12</a> New format</li><li><a href="https://github.com/dotnet/runtime/issues/77" rel="noopener noreferrer" target="_blank">dotnet/runtime#77</a> Old format</li><li>Plain line</li></ul><h2>Transcript</h2><p class="secondary">No transcript was saved for this analysis.</p><div class="analysis-actions"><p class="secondary">The analysis service is not running, so analysis cannot be queued.</p></div></section></main>
+                        <ul class="known-issues"><li><a href="https://github.com/dotnet/roslyn/issues/12" rel="noopener noreferrer" target="_blank">dotnet/roslyn#12</a> New format</li><li><a href="https://github.com/dotnet/runtime/issues/77" rel="noopener noreferrer" target="_blank">dotnet/runtime#77</a> Old format</li><li>Plain line</li></ul><h2>Transcript</h2><p class="secondary">No transcript was saved for this analysis.</p><div class="analysis-actions"><p class="secondary">The analysis service is not running, so analysis cannot be queued.</p></div><p><a href="/agents/compose/analysis/dnceng/public/2?from=%2Fanalysis%2Fdnceng%2Fpublic%2F2">Create agent task</a></p></section></main>
             """), actual);
     }
 
@@ -411,7 +411,7 @@ public partial class AnalysisPagesTests : IDisposable
                         <dt>Completed</dt>
                         <dd><time datetime="2026-12-01T10:45:00Z">2026-12-01 10:45</time></dd></dl><h2>Diagnosis</h2>
                         <div class="markdown"><p>Legacy xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx end.</p>
-            </div><h2>Transcript</h2><p><a href="/analysis/dnceng/public/3/log?from=%2Fanalysis%2Fdnceng%2Fpublic%2F3">View transcript</a></p><div class="analysis-actions"><p class="secondary">The analysis service is not running, so analysis cannot be queued.</p></div></section></main>
+            </div><h2>Transcript</h2><p><a href="/analysis/dnceng/public/3/log?from=%2Fanalysis%2Fdnceng%2Fpublic%2F3">View transcript</a></p><div class="analysis-actions"><p class="secondary">The analysis service is not running, so analysis cannot be queued.</p></div><p><a href="/agents/compose/analysis/dnceng/public/3?from=%2Fanalysis%2Fdnceng%2Fpublic%2F3">Create agent task</a></p></section></main>
             """), actual);
     }
 
@@ -443,7 +443,7 @@ public partial class AnalysisPagesTests : IDisposable
                             <dd><time datetime="2026-12-01T10:30:00Z">2026-12-01 10:30</time></dd>
                             <dt>Completed</dt>
                             <dd><time datetime="2026-12-01T10:31:00Z">2026-12-01 10:31</time></dd></dl><h2>Error</h2>
-                            <p class="error-text wrap">Copilot &lt;failed&gt; to start</p><h2>Transcript</h2><p class="secondary">No transcript was saved for this analysis.</p><div class="analysis-actions"><p class="secondary">The analysis service is not running, so analysis cannot be queued.</p></div></section></main>
+                            <p class="error-text wrap">Copilot &lt;failed&gt; to start</p><h2>Transcript</h2><p class="secondary">No transcript was saved for this analysis.</p><div class="analysis-actions"><p class="secondary">The analysis service is not running, so analysis cannot be queued.</p></div><p><a href="/agents/compose/analysis/dnceng/public/4?from=%2Fanalysis%2Fdnceng%2Fpublic%2F4">Create agent task</a></p></section></main>
                 """,
             "interrupted" => """
                 200

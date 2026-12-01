@@ -33,6 +33,7 @@ internal static class WebShell
         endpoints.MapAnalysis();
         endpoints.MapHealth();
         endpoints.MapAgents();
+        endpoints.MapAgentComposer();
 
         foreach (var area in WebAreas.All.Where(area => area != WebAreas.Status && area != WebAreas.Builds && area != WebAreas.Tests && area != WebAreas.Analysis && area != WebAreas.Health && area != WebAreas.Agents))
         {

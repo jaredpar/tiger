@@ -6,7 +6,7 @@ namespace Tiger.Web;
 
 internal sealed record AgentCommandResult(int ExitCode, string Output, string Error);
 
-/// <summary>Read-only live GitHub snapshots; Tiger tracking is queried separately from SQLite.</summary>
+/// <summary>Live GitHub commands; Tiger tracking is queried separately from SQLite.</summary>
 internal sealed class AgentTasks
 {
     internal const string Fields = "id,name,state,repository,createdAt,updatedAt,pullRequestNumber,pullRequestUrl,pullRequestState";
@@ -45,6 +45,13 @@ internal sealed class AgentTasks
 
     public static bool ValidId(string? id) => id is { Length: > 0 and <= 256 }
         && id[0] != '-' && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
+
+    public async Task<string> CreateAsync(string file, string repository, CancellationToken ct)
+    {
+        var output = await ExecuteAsync(["agent-task", "create", "-F", file, "-R", repository], ct);
+        return Commands.BrowserUI.ExtractSessionId(output)
+            ?? throw new InvalidOperationException("GitHub did not return a session ID. Submission may have succeeded.");
+    }
 
     private async Task<string> ExecuteAsync(IReadOnlyList<string> arguments, CancellationToken ct)
     {
@@ -102,7 +109,7 @@ internal sealed class AgentTasks
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            throw new InvalidOperationException("gh agent-task timed out after 30 seconds. Refresh to try again.");
+            throw new InvalidOperationException("gh agent-task timed out after 30 seconds. The external operation's outcome is unknown.");
         }
         finally
         {

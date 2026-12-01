@@ -162,6 +162,10 @@ consumers use `AzdoClient` directly. Cached data is queried directly from SQLite
   (raw HTML disabled). Health's shared `DocumentView` adds source/rendered toggles
   and is reused for live agent logs. Read-only agent pages invoke `gh agent-task`
   asynchronously with bounded command timeouts; PR links open in the client browser.
+  A shared web task composer reuses the console's prompt builders for test and
+  analysis contexts, saves the exact reviewed prompt, and submits via host-owned,
+  single-use operations. Browser navigation/disconnect does not cancel accepted
+  submissions; returned sessions use existing SQLite agent-task tracking.
 
 ## Interactive Browser UI
 
