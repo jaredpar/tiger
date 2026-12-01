@@ -764,6 +764,84 @@ worksheet.
   Analysis remains unavailable for CP09, task creation for CP12. No schema or
   CLI subcommand changes, task submission or CP09 implementation are included.
 
+### CP09 implementation notes
+
+- **User-confirmed defaults:** diagnoses and transcripts render as Markdown via
+  Markdig. The transcript page shows the first 10,000 characters with an exact
+  size notice and a full download. The build page embeds an analysis summary
+  (status, category, times, preview or error) linking to the full view.
+  Re-run and Force full analysis both require a confirmation page. Duplicate
+  requests stay submittable but never queue again: while a build's analysis is
+  queued or running, the POST reuses the existing work and the detail page
+  says nothing new was queued.
+- **Routes:** behind the existing request protections; GET and HEAD unless noted:
+
+  | Route | Meaning |
+  |---|---|
+  | `/analysis` | Latest 50 analyses with status, pipeline/build, category, start time and preview; detail links carry list context |
+  | `/analysis/{org}/{project}/{buildId}` | Shared analysis detail; `result=queued` or `result=in-progress` shows the outcome of a queue request |
+  | `/analysis/{org}/{project}/{buildId}/log` | Transcript viewer (capped); `download=1` returns the whole file as a Markdown attachment |
+  | `/analysis/{org}/{project}/{buildId}/queue?mode=normal\|full` | Confirmation page explaining the mode; invalid mode 400, service unavailable 503 |
+  | `POST /analysis/{org}/{project}/{buildId}/queue` | Antiforgery-protected; accepts the work and redirects (POST-redirect-GET) to the detail page |
+
+  All return 503 before runtime startup and 404 for unknown builds or wrong
+  projects. Context (`from`) is preserved through detail, transcript, confirm
+  and the post-queue redirect, so entry from a build shows "Back to build".
+- **Shared owners:** `AnalysisQueries` (new) owns diagnosis recovery, known-issue
+  parsing, previews and transcript reading for both the console
+  `AnalysisBrowser` and the web; the console now calls it instead of private
+  copies. `AnalysisDetail` is the one detail component, used standalone and as
+  the build-page embed. `MarkdownView` is the shared Markdown renderer for later
+  health/agent consumers; `TimeText` renders local times. `AnalysisOperations`
+  is the RUN-6 registry for analysis. `BuildAnalysisService` gained
+  `GetWorkState` and `TryRequestAnalysis`, which atomically refuses to queue a
+  build already queued or running (used by the web; the console keeps its
+  existing `RequestAnalysis` call).
+- **Controls/navigation:** Re-run (normal) and Force full (skip the known-issue
+  check) are distinct links to distinct confirmation pages and distinct `mode`
+  values; Cancel queues nothing and returns to the analysis detail. Accepted
+  work runs on the runtime's analysis worker, so reload, navigation or
+  disconnect never cancels or repeats it. Progress (Queued, Running, Complete,
+  Known issue, Failed, Interrupted) is shown with the requested mode and
+  refreshes on reload; there is no automatic refresh. When the analysis
+  service is not running, actions are replaced by that explanation, and pages
+  return 503 before runtime startup.
+- **Missing/invalid data:** not analyzed, failed (with escaped error text),
+  interrupted (stored pending/running with no active work) and finished-without-
+  result are distinct. Known-issue analyses list new-format, old-format (linked
+  when the issue is cached) and plain lines. Legacy 503-character truncated
+  diagnoses are recovered from the transcript's `## Transcript` section only
+  when it extends the stored prefix. Transcripts are served only from
+  `analysis-logs` under the data directory; no log, a missing file, a path
+  outside that directory and read errors each get explicit not-found text, and
+  no server-local file path link is rendered. Markdown disables raw HTML;
+  only HTTP(S), local and fragment links survive (external ones open with
+  `noopener noreferrer`), other links, mailto autolinks and external images
+  keep only their text.
+- **Verification:** `dotnet test --nologo` passed all 487 tests. New
+  full-value tests (`AnalysisPagesTests`) cover the list and empty list, detail
+  from the list and from a build (identical shared markup with differing
+  context), build-page embeds, known-issue formats, legacy recovery, failed/
+  interrupted/not-analyzed/unknown states, small/large/missing/outside/absent
+  transcripts and the download, confirm pages for both modes, invalid mode,
+  service stopped between confirm and POST (nothing queued), and a POST plus a
+  duplicate POST while a controlled fake analyzer is running (one analyzer call
+  with force-full semantics, `in-progress` notice, Running then Complete).
+  Build page snapshots were updated. Browser-checked `tiger serve --port 5279`
+  with synthetic data in an isolated `TIGER_HOME`: entered through Builds
+  (embed -> Open full analysis -> Back to build) and Analysis, checked sanitized
+  Markdown and tables, known-issue links, full legacy recovery, the capped
+  transcript notice, confirm pages and no horizontal overflow. No queue POST
+  was sent from the browser, so no real analysis or agent ran; the real
+  database was not accessed, and the preview process was stopped afterward.
+- **Limitations / next owners:** the operation registry is in memory (500
+  entries) and lost on restart; stored results still show afterward. A re-run
+  deletes the previous result when queued, so the list omits that build until
+  the worker starts it (the detail page shows Queued). Legacy recovery reads
+  any stored log path, matching the console. A real LLM/Copilot analysis run
+  was not exercised. Create agent task remains for CP12. No schema or CLI
+  subcommand changes.
+
 ### Navigation and view-context contract
 
 - Each experience has **one canonical, bookmarkable identity route** (for example
@@ -862,8 +940,8 @@ Baseline implemented in CP04 and reused by every later checkpoint:
 | CP05 - Expose live status | Accepted |
 | CP06 - Browse builds | Accepted |
 | CP07 - Share test-failure views | Accepted |
-| CP08 - Add job/Helix diagnostics | Ready for review |
-| CP09 - Add build analysis | Pending |
+| CP08 - Add job/Helix diagnostics | Accepted |
+| CP09 - Add build analysis | Accepted |
 | CP10 - Add health workflows | Pending |
 | CP11 - Browse agent tasks | Pending |
 | CP12 - Submit reviewed tasks | Pending |

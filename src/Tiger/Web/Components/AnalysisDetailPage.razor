@@ -1,0 +1,67 @@
+@* ANL-2: the analysis detail page, reached from the Analysis list and from build detail. Resolves
+   state (not ready / build missing) and the queue result notice; the shared AnalysisDetail
+   component owns the presentation. *@
+<ShellLayout Title="@Title" CurrentArea="WebAreas.Analysis" Breadcrumbs="@Context.BreadcrumbsFor(WebAreas.Analysis, Identity.Label)">
+    @if (!Ready)
+    {
+        <StateNotice Kind="StateKind.NotReady" Heading="Analysis not available yet">
+            <p>Tiger is still starting its background services. Reload this page in a moment.</p>
+        </StateNotice>
+    }
+    else if (Model is null)
+    {
+        <StateNotice Kind="StateKind.NotFound" Heading="Build not found">
+            <p>Build <code>@Identity.BuildId</code> in <code>@Identity.Organization/@Identity.Project</code> is not in Tiger's cache, so its analysis cannot be shown. It may have been removed by retention, or it was never ingested.</p>
+            <p><a href="@BackHref">@BackLabel</a></p>
+        </StateNotice>
+    }
+    else
+    {
+        <nav class="list-nav" aria-label="Analysis navigation">
+            <a href="@BackHref">@BackLabel</a>
+        </nav>
+        @if (Result == AnalysisWeb.ResultQueued)
+        {
+            <p class="notice" role="status">@(Model.Progress.Operation?.ModeLabel ?? "Analysis") queued. Reload this page to check progress; the analysis keeps running if you leave.</p>
+        }
+        else if (Result == AnalysisWeb.ResultInProgress)
+        {
+            <p class="notice" role="status">An analysis was already queued or running for this build, so nothing new was queued. Its status is shown below.</p>
+        }
+        <AnalysisDetail Model="Model" />
+    }
+</ShellLayout>
+
+@code {
+    [Parameter, EditorRequired]
+    public required BuildIdentity Identity { get; set; }
+
+    [Parameter, EditorRequired]
+    public required NavigationContext Context { get; set; }
+
+    /// <summary>
+    /// False while the runtime does not exist yet.
+    /// </summary>
+    [Parameter]
+    public bool Ready { get; set; }
+
+    /// <summary>
+    /// Null when the build is not (or no longer) cached.
+    /// </summary>
+    [Parameter]
+    public AnalysisViewModel? Model { get; set; }
+
+    /// <summary>
+    /// The outcome of a queue request this page was redirected from, if any.
+    /// </summary>
+    [Parameter]
+    public string? Result { get; set; }
+
+    private string Title => $"Analysis {Identity.Label}";
+
+    private string BackHref => Context.ReturnPath ?? AnalysisWeb.ListPath;
+
+    private string BackLabel => BackHref.StartsWith(BuildsWeb.ListPath + "/", StringComparison.OrdinalIgnoreCase) ? "Back to build"
+        : WebAreas.FindForPath(BackHref) == WebAreas.Analysis ? "Back to analyses"
+        : "Back";
+}

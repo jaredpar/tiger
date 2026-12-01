@@ -42,8 +42,8 @@ internal static class BuildsWeb
             }));
 
         endpoints.MapMethods($"{ListPath}/{{organization}}/{{project}}/{{buildId:int}}", ReadMethods,
-            (string organization, string project, int buildId, TigerRuntimeHostedService runtimeHost, BuildPrioritizer prioritizer, HttpContext context) =>
-                Detail(runtimeHost.Runtime, prioritizer, context, organization, project, buildId));
+            (string organization, string project, int buildId, TigerRuntimeHostedService runtimeHost, BuildPrioritizer prioritizer, AnalysisOperations operations, HttpContext context) =>
+                Detail(runtimeHost.Runtime, prioritizer, operations, context, organization, project, buildId));
 
         endpoints.MapMethods($"{ListPath}/{{**rest}}", ReadMethods, (HttpContext context) => WebShell.NotFound(context.Request.Path.Value ?? ListPath));
     }
@@ -103,7 +103,7 @@ internal static class BuildsWeb
         });
     }
 
-    private static IResult Detail(TigerRuntime? runtime, BuildPrioritizer prioritizer, HttpContext context, string organization, string project, int buildId)
+    private static IResult Detail(TigerRuntime? runtime, BuildPrioritizer prioritizer, AnalysisOperations operations, HttpContext context, string organization, string project, int buildId)
     {
         var navigation = NavigationContext.Parse(First(context.Request.Query[NavigationContext.FromParameter]));
         var identity = new BuildIdentity(organization, project, buildId);
@@ -159,7 +159,8 @@ internal static class BuildsWeb
                 failures,
                 ListPosition(runtime.Database, navigation, build),
                 TimeZone(runtime),
-                context.Request.Query["helix"] == "all"),
+                context.Request.Query["helix"] == "all",
+                AnalysisWeb.Load(runtime, operations, build, new(WithContext(DetailPath(build), navigation)), standalone: false)),
         });
     }
 
@@ -297,7 +298,8 @@ public sealed record BuildDetailModel(
     BuildFailureDetails? Failures,
     BuildListPosition? Position,
     TimeZoneInfo TimeZone,
-    bool ExpandHelix = false);
+    bool ExpandHelix = false,
+    AnalysisViewModel? Analysis = null);
 
 /// <summary>
 /// Display labels shared by the build components. Build outcome and ingestion progress are

@@ -1,0 +1,96 @@
+@* ANL-4: the analysis transcript. Shows the first AnalysisQueries.LogDisplayLimit characters
+   rendered as Markdown and offers the whole file as a download. Only logs inside Tiger's analysis
+   log directory are served; every other state says why the transcript is not shown. *@
+<ShellLayout Title="@Title" CurrentArea="WebAreas.Analysis" Breadcrumbs="@Crumbs">
+    @if (!Ready)
+    {
+        <StateNotice Kind="StateKind.NotReady" Heading="Analysis not available yet">
+            <p>Tiger is still starting its background services. Reload this page in a moment.</p>
+        </StateNotice>
+    }
+    else if (Build is null)
+    {
+        <StateNotice Kind="StateKind.NotFound" Heading="Build not found">
+            <p>Build <code>@Identity.BuildId</code> in <code>@Identity.Organization/@Identity.Project</code> is not in Tiger's cache, so its transcript cannot be shown.</p>
+            <p><a href="@BackHref">Back to analysis</a></p>
+        </StateNotice>
+    }
+    else if (Analysis is null || Log is null)
+    {
+        <StateNotice Kind="StateKind.NotFound" Heading="No analysis">
+            <p>Build #@Identity.BuildId has not been analyzed, so there is no transcript.</p>
+            <p><a href="@BackHref">Back to analysis</a></p>
+        </StateNotice>
+    }
+    else if (Log.State != AnalysisLogState.Available)
+    {
+        <StateNotice Kind="StateKind.NotFound" Heading="Transcript not available">
+            <p>@MissingReason</p>
+            <p><a href="@BackHref">Back to analysis</a></p>
+        </StateNotice>
+    }
+    else
+    {
+        <nav class="list-nav" aria-label="Transcript navigation">
+            <a href="@BackHref">Back to analysis</a>
+            <a href="@DownloadHref" download>Download full transcript</a>
+        </nav>
+        @if (Log.IsTruncated)
+        {
+            <p class="notice" role="status">This transcript is @FormatSize(Log.SizeBytes); only the first @AnalysisQueries.LogDisplayLimit.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) characters are shown. Download it to read the rest.</p>
+        }
+        <MarkdownView Source="@Log.Content" />
+    }
+</ShellLayout>
+
+@code {
+    [Parameter, EditorRequired]
+    public required BuildIdentity Identity { get; set; }
+
+    [Parameter, EditorRequired]
+    public required NavigationContext Context { get; set; }
+
+    [Parameter]
+    public bool Ready { get; set; }
+
+    [Parameter]
+    public BuildSummary? Build { get; set; }
+
+    [Parameter]
+    public BuildAnalysisInfo? Analysis { get; set; }
+
+    [Parameter]
+    public AnalysisLogContent? Log { get; set; }
+
+    private string Title => $"Transcript {Identity.Label}";
+
+    private string DetailPath => AnalysisWeb.DetailPath(Identity.Organization, Identity.Project, Identity.BuildId);
+
+    private string BackHref => Context.ReturnPath ?? DetailPath;
+
+    private string DownloadHref => DetailPath + "/log?download=1";
+
+    private IReadOnlyList<Breadcrumb> Crumbs =>
+    [
+        new("Tiger", "/"),
+        new(WebAreas.Analysis.Label, WebAreas.Analysis.Path),
+        new(Identity.Label, BackHref),
+        new("Transcript"),
+    ];
+
+    private string MissingReason => Log!.State switch
+    {
+        AnalysisLogState.None => "No transcript was saved for this analysis.",
+        AnalysisLogState.Missing => "The transcript file no longer exists. It may have been deleted.",
+        AnalysisLogState.OutsideLogDirectory => "The transcript is not in Tiger's analysis log directory, so it is not served.",
+        AnalysisLogState.Unreadable => $"The transcript file could not be read: {Log.Error}",
+        _ => "The transcript is not available.",
+    };
+
+    private static string FormatSize(long bytes) => bytes switch
+    {
+        >= 1024 * 1024 => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{bytes / (1024.0 * 1024.0):0.0} MB"),
+        >= 1024 => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{bytes / 1024.0:0.0} KB"),
+        _ => $"{bytes} bytes",
+    };
+}

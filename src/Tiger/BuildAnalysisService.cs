@@ -25,7 +25,35 @@ public sealed class BuildAnalysisService : IDisposable
     private CancellationTokenSource? _cts;
     private Task? _workerTask;
 
+    // Accepted-but-unfinished work per build, so callers (e.g. the web command center) can
+    // observe progress and avoid queueing the same build twice.
+    private readonly object _workLock = new();
+    private readonly Dictionary<(string Organization, int BuildId), int> _queuedCounts = [];
+    private (string Organization, int BuildId)? _runningBuild;
+
     public bool IsRunning => _workerTask is not null && !_workerTask.IsCompleted;
+
+    /// <summary>
+    /// Test seam: replaces the known-issue check and LLM step for a build. The database
+    /// pending/running/failed bookkeeping around it is unchanged.
+    /// </summary>
+    internal Func<string, int, string, bool, CancellationToken, Task>? AnalyzerOverride { get; set; }
+
+    /// <summary>
+    /// Returns whether a build is waiting in the queue or being analyzed right now.
+    /// </summary>
+    public AnalysisWorkState GetWorkState(string organization, int buildId)
+    {
+        lock (_workLock)
+        {
+            if (_runningBuild == (organization, buildId))
+            {
+                return AnalysisWorkState.Running;
+            }
+
+            return _queuedCounts.ContainsKey((organization, buildId)) ? AnalysisWorkState.Queued : AnalysisWorkState.None;
+        }
+    }
 
     public BuildAnalysisService(
         TigerDatabase db,
@@ -74,6 +102,12 @@ public sealed class BuildAnalysisService : IDisposable
     {
         await foreach (var request in _channel.Reader.ReadAllAsync(ct))
         {
+            var key = (request.Organization, request.BuildId);
+            lock (_workLock)
+            {
+                _runningBuild = key;
+            }
+
             try
             {
                 await ProcessBuildAsync(request.Organization, request.BuildId, request.FullAnalysisCheck, request.ManualRequest, ct);
@@ -81,6 +115,36 @@ public sealed class BuildAnalysisService : IDisposable
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 _log?.Error("AnalysisAgent", $"Unexpected error analyzing build #{request.BuildId}: {ex.Message}");
+            }
+            finally
+            {
+                lock (_workLock)
+                {
+                    _runningBuild = null;
+                    if (_queuedCounts.TryGetValue(key, out var count))
+                    {
+                        if (count <= 1)
+                        {
+                            _queuedCounts.Remove(key);
+                        }
+                        else
+                        {
+                            _queuedCounts[key] = count - 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private void Enqueue(AnalysisRequest request)
+    {
+        var key = (request.Organization, request.BuildId);
+        lock (_workLock)
+        {
+            if (_channel.Writer.TryWrite(request))
+            {
+                _queuedCounts[key] = _queuedCounts.GetValueOrDefault(key) + 1;
             }
         }
     }
@@ -102,7 +166,7 @@ public sealed class BuildAnalysisService : IDisposable
         }
 
         _log?.Info("AnalysisAgent", $"Build ingestion complete for #{buildEvent.BuildId}, queuing for analysis check.");
-        _channel.Writer.TryWrite(new AnalysisRequest(buildEvent.Organization, buildEvent.BuildId));
+        Enqueue(new AnalysisRequest(buildEvent.Organization, buildEvent.BuildId));
     }
 
     private async Task ProcessBuildAsync(string org, int buildId, bool fullAnalysisCheck, bool manualRequest, CancellationToken ct)
@@ -154,7 +218,14 @@ public sealed class BuildAnalysisService : IDisposable
         try
         {
             _db.UpdateBuildAnalysis(org, buildId, "running");
-            await AnalyzeBuildAsync(org, buildId, project, definitionName, fullAnalysisCheck, ct);
+            if (AnalyzerOverride is { } analyzer)
+            {
+                await analyzer(org, buildId, project, fullAnalysisCheck, ct);
+            }
+            else
+            {
+                await AnalyzeBuildAsync(org, buildId, project, definitionName, fullAnalysisCheck, ct);
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -885,8 +956,26 @@ public sealed class BuildAnalysisService : IDisposable
     public void RequestAnalysis(string organization, int buildId, bool fullAnalysisCheck = false)
     {
         _db.DeleteBuildAnalysis(organization, buildId);
-        _channel.Writer.TryWrite(new AnalysisRequest(organization, buildId, fullAnalysisCheck, ManualRequest: true));
+        Enqueue(new AnalysisRequest(organization, buildId, fullAnalysisCheck, ManualRequest: true));
         _log?.Info("AnalysisAgent", $"Re-queued build #{buildId} for analysis.");
+    }
+
+    /// <summary>
+    /// Queues a build like <see cref="RequestAnalysis"/> unless it is already queued or being
+    /// analyzed. Returns false (and queues nothing) in that case.
+    /// </summary>
+    public bool TryRequestAnalysis(string organization, int buildId, bool fullAnalysisCheck = false)
+    {
+        lock (_workLock)
+        {
+            if (GetWorkState(organization, buildId) != AnalysisWorkState.None)
+            {
+                return false;
+            }
+
+            RequestAnalysis(organization, buildId, fullAnalysisCheck);
+            return true;
+        }
     }
 
     public void Dispose()
@@ -931,6 +1020,13 @@ internal class AnalysisParsedResponse
 }
 
 internal record AnalysisRequest(string Organization, int BuildId, bool FullAnalysisCheck = false, bool ManualRequest = false);
+
+public enum AnalysisWorkState
+{
+    None,
+    Queued,
+    Running,
+}
 
 internal class StructuredErrorContext
 {

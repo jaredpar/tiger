@@ -58,6 +58,7 @@ internal static class ServeHost
         builder.Services.AddSingleton<TigerRuntimeHostedService>();
         builder.Services.TryAddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<BuildPrioritizer>();
+        builder.Services.AddSingleton<AnalysisOperations>();
         builder.Services.AddHostedService(sp => sp.GetRequiredService<TigerRuntimeHostedService>());
 
         configureWebHost?.Invoke(builder.WebHost);

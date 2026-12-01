@@ -168,10 +168,10 @@
     <h2 id="sections-heading">Diagnostics</h2>
     <p><a href="@BuildsWeb.WithContext(BuildsWeb.DetailPath(Build) + "/jobs", new(Url))">Job timeline issues</a></p>
     <p>Open a Helix work item above for its diagnostics, console and cached file links.</p>
-    <p>Analysis is not available in the web command center yet. The console dashboard still provides it: stop <code>tiger serve</code>, then run <code>tiger</code>.</p>
-    <ul class="unavailable-list">
-        <li><span>Analysis</span> <span class="state-tag">Not available yet</span> <span class="secondary">automated failure analysis</span></li>
-    </ul>
+    @if (Model.Analysis is { } analysis)
+    {
+        <AnalysisDetail Model="analysis" Embedded="true" />
+    }
 </section>
 
 @code {

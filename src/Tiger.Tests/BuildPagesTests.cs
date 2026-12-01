@@ -393,9 +393,8 @@ public class BuildPagesTests : IDisposable
 
             <section class="build-sections" aria-labelledby="sections-heading"><h2 id="sections-heading">Diagnostics</h2>
                 <p><a href="/builds/dnceng/public/101/jobs?from=%2Fbuilds%2Fdnceng%2Fpublic%2F101%3Ffrom%3D%252Fbuilds%253Ffilter%253Drepo%25253Aroslyn">Job timeline issues</a></p>
-                <p>Open a Helix work item above for its diagnostics, console and cached file links.</p>
-                <p>Analysis is not available in the web command center yet. The console dashboard still provides it: stop <code>tiger serve</code>, then run <code>tiger</code>.</p>
-                <ul class="unavailable-list"><li><span>Analysis</span> <span class="state-tag">Not available yet</span> <span class="secondary">automated failure analysis</span></li></ul></section></main>
+                <p>Open a Helix work item above for its diagnostics, console and cached file links.</p><section class="analysis" aria-labelledby="analysis-heading"><h3 id="analysis-heading">Analysis</h3><dl class="fields"><dt>Status</dt>
+                    <dd><span class="result">Not analyzed</span> <span class="secondary">This build has not been analyzed.</span></dd></dl><p><a href="/analysis/dnceng/public/101?from=%2Fbuilds%2Fdnceng%2Fpublic%2F101%3Ffrom%3D%252Fbuilds%253Ffilter%253Drepo%25253Aroslyn">Open full analysis</a></p><div class="analysis-actions"><p class="secondary">The analysis service is not running, so analysis cannot be queued.</p></div></section></section></main>
             """), actual);
     }
 
@@ -435,9 +434,8 @@ public class BuildPagesTests : IDisposable
 
             <section class="build-sections" aria-labelledby="sections-heading"><h2 id="sections-heading">Diagnostics</h2>
                 <p><a href="/builds/dnceng/public/102/jobs?from=%2Fbuilds%2Fdnceng%2Fpublic%2F102%3Ffrom%3D%252Fbuilds%253Ffilter%253Drepo%25253Aroslyn">Job timeline issues</a></p>
-                <p>Open a Helix work item above for its diagnostics, console and cached file links.</p>
-                <p>Analysis is not available in the web command center yet. The console dashboard still provides it: stop <code>tiger serve</code>, then run <code>tiger</code>.</p>
-                <ul class="unavailable-list"><li><span>Analysis</span> <span class="state-tag">Not available yet</span> <span class="secondary">automated failure analysis</span></li></ul></section></main>
+                <p>Open a Helix work item above for its diagnostics, console and cached file links.</p><section class="analysis" aria-labelledby="analysis-heading"><h3 id="analysis-heading">Analysis</h3><dl class="fields"><dt>Status</dt>
+                    <dd><span class="result">Not analyzed</span> <span class="secondary">This build has not been analyzed.</span></dd></dl><p><a href="/analysis/dnceng/public/102?from=%2Fbuilds%2Fdnceng%2Fpublic%2F102%3Ffrom%3D%252Fbuilds%253Ffilter%253Drepo%25253Aroslyn">Open full analysis</a></p><div class="analysis-actions"><p class="secondary">The analysis service is not running, so analysis cannot be queued.</p></div></section></section></main>
             """), actual);
     }
 

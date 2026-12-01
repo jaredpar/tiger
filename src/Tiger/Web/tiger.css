@@ -292,3 +292,49 @@ main {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.notice {
+    padding: 0.5rem 0.75rem;
+    border-left: 4px solid var(--accent);
+}
+
+.button {
+    display: inline-block;
+    padding: 0.25rem 0.75rem;
+    margin-right: 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    text-decoration: none;
+}
+
+.known-issues li {
+    margin: 0.25rem 0;
+}
+
+.markdown {
+    overflow-wrap: anywhere;
+}
+
+.markdown pre {
+    overflow: auto;
+    padding: 0.5rem;
+    border: 1px solid var(--border);
+}
+
+.markdown table {
+    border-collapse: collapse;
+}
+
+.markdown th,
+.markdown td {
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--border);
+}
