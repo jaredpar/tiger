@@ -23,7 +23,7 @@ public class ServeHostTests : IDisposable
     {
         _dataDir = Path.Combine(Path.GetTempPath(), $"tiger-serve-test-{Guid.NewGuid()}");
         Directory.CreateDirectory(_dataDir);
-        _context = new TigerContext(_dataDir, TigerUtils.CreateCredential(), helixToken: null, new TigerConfig { Sources = [] });
+        _context = new TigerContext(_dataDir, TigerEnvironment.CreateCredential(), helixToken: null, new TigerConfig { Sources = [] });
     }
 
     public void Dispose()
@@ -232,7 +232,7 @@ public class ServeHostTests : IDisposable
 
         Assert.Equal(1, exitCode);
         Assert.Equal(
-            $"Error: Port {port} on 127.0.0.1 is already in use. Stop the process using it or choose another port with `tiger serve --port <n>`.",
+            $"Error: Port {port} on 127.0.0.1 is already in use. Stop the process using it or choose another port with `dashboard --port <n>`.",
             console.Output.Trim());
         Assert.Equal(0, _runtimeCreations);
         Assert.False(File.Exists(Path.Combine(_dataDir, TigerOwnershipLock.OwnerFileName)));
@@ -254,7 +254,7 @@ public class ServeHostTests : IDisposable
 
             Assert.Equal(1, exitCode);
             Assert.Equal(
-                $"Error: Tiger dashboard (PID 4321) already owns {_dataDir}. Stop it before starting the dashboard, serve or poll.",
+                $"Error: Tiger dashboard (PID 4321) already owns {_dataDir}. Stop it before starting dashboard or running dashboard reset.",
                 console.Output.Trim());
             Assert.Equal(0, _runtimeCreations);
             using var probe = new TcpListener(IPAddress.Loopback, port);
@@ -289,13 +289,13 @@ public class ServeHostTests : IDisposable
         var exitCode = await run;
 
         Assert.Equal("ready\n", ready);
-        Assert.Equal($"{Environment.ProcessId} serve http://127.0.0.1:{port}", $"{owner!.Pid} {owner.Mode} {owner.Url}");
+        Assert.Equal($"{Environment.ProcessId} dashboard http://127.0.0.1:{port}", $"{owner!.Pid} {owner.Mode} {owner.Url}");
         Assert.Equal(0, exitCode);
         Assert.Equal($"""
             Tiger is serving at http://127.0.0.1:{port}
             Data directory: {_dataDir}
             Press Ctrl+C to stop.
-            Tiger serve stopped.
+            Dashboard stopped.
             """.ReplaceLineEndings("\n"), console.Output.ReplaceLineEndings("\n").Trim());
         Assert.Equal((StartedEvents + "\n" + StoppedEvents).ReplaceLineEndings("\n"), Events());
         Assert.False(File.Exists(Path.Combine(_dataDir, TigerOwnershipLock.OwnerFileName)));

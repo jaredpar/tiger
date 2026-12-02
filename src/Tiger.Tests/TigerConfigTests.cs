@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Xunit;
 
 namespace Tiger.Tests;
@@ -12,26 +13,20 @@ public class TigerConfigTests
         var config = TigerConfig.Load(directory.Path);
         Assert.Equal(14, new TigerConfig().BackfillDays);
         Assert.Equal(14, config.BackfillDays);
-    }
-
-    [Fact]
-    public void Load_EmptyFile_ReturnsDefaultWithoutPrompt()
-    {
-        using var directory = new TempDirectory();
-        File.WriteAllText(TigerConfig.GetConfigPath(directory.Path), "");
-        var config = TigerConfig.Load(directory.Path);
-
         AssertDefaultConfig(config);
     }
 
-    [Fact]
-    public void Load_WhitespaceFile_ReturnsDefaultWithoutPrompt()
+    [Theory]
+    [InlineData("")]
+    [InlineData(" \r\n\t")]
+    [InlineData("null")]
+    public void Load_InvalidDocument_RejectsWithoutUsingDefaults(string json)
     {
         using var directory = new TempDirectory();
-        File.WriteAllText(TigerConfig.GetConfigPath(directory.Path), " \r\n\t");
-        var config = TigerConfig.Load(directory.Path);
-
-        AssertDefaultConfig(config);
+        var path = TigerConfig.GetConfigPath(directory.Path);
+        File.WriteAllText(path, json);
+        Assert.Throws<JsonException>(() => TigerConfig.Load(directory.Path));
+        Assert.Equal(json, File.ReadAllText(path));
     }
 
     private static void AssertDefaultConfig(TigerConfig config)

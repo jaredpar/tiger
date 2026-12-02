@@ -3,6 +3,19 @@
 Work items for building the Tiger infrastructure management CLI.
 Items are ordered by dependency — work top-to-bottom.
 
+## Current restructuring item
+
+- [x] **separate-applications** — Split live-only `tiger` and web-only `dashboard`
+  into independent executables backed by minimal `Tiger.Core`. Delete the terminal
+  UI and old management commands; retain only `dashboard reset`, which clears the
+  database and SQLite sidecars while preserving config/reports/logs. Add root
+  dashboard launchers, preserve agent skill execution and verify independent outputs.
+  Implemented; awaiting human review before committing.
+
+The older backlog below is preserved as historical planning. References to console
+commands are not current supported functionality; future management features belong
+in web pages.
+
 ## Phase 1: Foundation — Rename & Restructure
 
 - [x] **rename-solution** — Rename `Pipeline.slnx` → `Tiger.slnx`. Rename projects:

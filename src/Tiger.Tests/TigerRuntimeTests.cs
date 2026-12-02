@@ -14,7 +14,7 @@ public class TigerRuntimeTests : IAsyncLifetime
         _configDir = Path.Combine(Path.GetTempPath(), $"tiger-runtime-test-{Guid.NewGuid()}");
         Directory.CreateDirectory(_configDir);
         var config = new TigerConfig { Sources = [] };
-        _context = new TigerContext(_configDir, TigerUtils.CreateCredential(), helixToken: null, config);
+        _context = new TigerContext(_configDir, TigerEnvironment.CreateCredential(), helixToken: null, config);
     }
 
     public Task InitializeAsync() => Task.CompletedTask;

@@ -8,43 +8,17 @@ description: Use the tiger cli tool to query live Azure DevOps and Helix CI/CD d
 The Tiger CLI tool can query **live** Azure DevOps and Helix data. Use it when you need
 real-time CI/CD information that may not yet be in the local database.
 
-## Location
+## Invocation
 
-Tiger's skills are copied beside the application in both source builds and installed
-tools. Running from source does **not** require a separate `tiger` command on PATH or
-another `dotnet run`.
+Use the `tiger` command on PATH or in the current directory.
 
-Resolve `..\..\tiger.dll` on Windows (`../../tiger.dll` on Unix) from the directory
-containing this loaded `SKILL.md`, **not** from the shell's current directory. Use the
-resulting absolute path:
-
-```
-dotnet "<absolute-path-to-tiger.dll>" azdo tests --help
-```
-
-Replace `<absolute-path-to-tiger.dll>` in every example with that resolved path;
-keep it quoted for paths containing spaces. This works for both source-build output
-and installed tool packages. Source builds also provide an adjacent `tiger.exe`
-(or `tiger` on Unix), but the DLL form works without an apphost.
-
-For example, a Windows source build has this layout:
-
-```text
-<checkout>\artifacts\bin\Tiger\debug\
-  tiger.exe
-  tiger.dll
-  skills\
-    tiger-cli\SKILL.md
-```
-
-The dashboard registers this output's `skills` directory with Copilot, not the
-repository's `src\Tiger\skills` directory. If the loaded skill is instead a manually
-registered source file and has no adjacent application, build Tiger and load the
-output skills before continuing. Do not assume a global `tiger` installation exists.
-
-Below, `tiger` in command names is shorthand for the resolved invocation above.
 AzDO and Helix command results are structured **JSON** suitable for programmatic
 consumption; `--help` displays help text.
+
+The CLI has no database, polling or dashboard commands. Start the web application
+with `dashboard.cmd`/`dashboard.sh`; its only subcommand is `reset`.
+`azdo download-dumps --run-id` resolves the run name from live AzDO within the
+selected build/organization/project, not from the dashboard database.
 
 ## Available Commands
 
@@ -130,6 +104,6 @@ Each command supports `--help` for full argument and option details. Always run
 options. For example:
 
 ```
-dotnet "<absolute-path-to-tiger.dll>" azdo tests --help
-dotnet "<absolute-path-to-tiger.dll>" helix workitems --help
+tiger azdo tests --help
+tiger helix workitems --help
 ```

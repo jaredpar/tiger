@@ -2,14 +2,14 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Tiger.Web;
+using Tiger.Dashboard.Web;
 using Xunit;
 
 namespace Tiger.Tests;
 
 /// <summary>
 /// The CP06 Builds pages (BLD-1..3) hosted in memory through the same <see cref="ServeHost.Build"/>
-/// pipeline as <c>tiger serve</c>, with a runtime whose workers do not start (so prioritized
+/// pipeline as <c>dashboard</c>, with a runtime whose workers do not start (so prioritized
 /// builds stay queued and can be counted).
 /// </summary>
 public class BuildPagesTests : IDisposable
@@ -22,7 +22,7 @@ public class BuildPagesTests : IDisposable
     {
         _dataDir = Path.Combine(Path.GetTempPath(), $"tiger-builds-test-{Guid.NewGuid()}");
         Directory.CreateDirectory(_dataDir);
-        _context = new TigerContext(_dataDir, TigerUtils.CreateCredential(), helixToken: null, new TigerConfig { Sources = [] });
+        _context = new TigerContext(_dataDir, TigerEnvironment.CreateCredential(), helixToken: null, new TigerConfig { Sources = [] });
     }
 
     public void Dispose()
@@ -347,7 +347,7 @@ public class BuildPagesTests : IDisposable
                             <tr><td><code>branch:</code></td><td>Source branch</td></tr>
                             <tr><td><code>pr:</code></td><td>Pull request number</td></tr></tbody></table>
                     <p>Terms with an unknown prefix, and non-numeric <code>pr:</code> values, are ignored and listed above the results.</p>
-                    <p>The filter is part of the page address, so a filtered list can be bookmarked or shared. It does not change the console dashboard's saved filter.</p></section>
+                    <p>The filter is part of the page address, so a filtered list can be bookmarked or shared. It does not change the another process's saved filter.</p></section>
                 <p><a href="/builds?filter=repo%3Aroslyn">Back to builds</a></p></main>
             """), actual);
     }

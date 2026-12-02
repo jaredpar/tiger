@@ -301,6 +301,9 @@ public class AzdoDownloadCommand : AsyncCommand<AzdoDownloadCommand.Settings>
 
 public class AzdoDownloadDumpsCommand : AsyncCommand<AzdoDownloadDumpsCommand.Settings>
 {
+    internal static async Task<string?> ResolveRunNameAsync(AzdoClient client, int buildId, int runId, CancellationToken ct) =>
+        (await client.GetTestSummaryByJobAsync(buildId, ct)).SingleOrDefault(run => run.RunId == runId)?.JobName;
+
     public class Settings : AzdoBuildSettings
     {
         [CommandOption("--run-id")]
@@ -321,18 +324,11 @@ public class AzdoDownloadDumpsCommand : AsyncCommand<AzdoDownloadDumpsCommand.Se
         string? runNameFilter = null;
         if (settings.RunId is not null)
         {
-            var dbPath = Path.Combine(TigerUtils.GetConfigDirectory(), "tiger.db");
-            using var db = TigerDatabase.Open(dbPath);
-            runNameFilter = db.WithCommand(cmd =>
-            {
-                cmd.CommandText = "SELECT run_name FROM test_runs WHERE run_id = @runId";
-                cmd.Parameters.AddWithValue("@runId", settings.RunId.Value);
-                return cmd.ExecuteScalar() as string;
-            });
+            runNameFilter = await ResolveRunNameAsync(client, settings.BuildId, settings.RunId.Value, ct);
 
             if (runNameFilter is null)
             {
-                Console.Error.WriteLine($"Test run {settings.RunId} not found in the database.");
+                Console.Error.WriteLine($"Test run {settings.RunId} not found in build {settings.BuildId} in {settings.Organization}/{settings.Project}.");
                 return 1;
             }
 

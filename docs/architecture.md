@@ -1,122 +1,101 @@
 # Tiger — Architecture & Design
 
-This file captures architecture decisions so work can resume across sessions/machines.
+Tiger has two applications sharing a minimal library:
 
-> **Implemented: `tiger serve` web command center.** The console and headless,
-> localhost web entry points share one runtime. The approved worksheet, complete
-> parity audit and controlled-integration limitation live in
-> [web-command-center.md](web-command-center.md#cp14-parity-evidence).
-> [README.md](../README.md#headless-serve) has run/support instructions.
-> Parts of this file describe older goals (including MCP/reporting commands);
-> they are not claims of delivered command-center features.
->
-> Foundation decisions (CP01), detailed in
-> [web-command-center.md § Foundation design](web-command-center.md#foundation-design-cp01):
-> - **Hosting:** in-process ASP.NET Core hosts Razor Components (static SSR) and
->   minimal APIs. It binds `127.0.0.1` only, default port 5199, `--port` to
->   override, and fails fast if the port is busy.
-> - **Ownership:** one service owner per data dir via an exclusive
->   `~/.tiger/tiger.lock`, taken by the dashboard, `serve` and `poll start`.
-> - **Runtime:** a shared `TigerRuntime` owns all seven services; it is wrapped
->   by one `IHostedService` for `serve`.
-> - **Headless startup:** `serve` never prompts and never deletes data.
-> - **Navigation:** canonical routes plus typed query-string context feed shared
->   components.
-> - **Live updates:** only Status polls (every 5s, `/status/entries?after={seq}`
->   returns new log entries as JSON for the same-origin `/status.js`); every
->   other page refreshes manually. An in-memory operation registry with
->   POST-redirect-GET handles request-independent work. SignalR is a possible
->   later refinement.
-> - **Request protections:** Host allowlist, Origin check plus antiforgery on
->   POSTs, no CORS, CSP.
-> - **Tests:** TestServer and `HtmlRenderer` with full-value assertions.
+- **tiger**: live AzDO/Helix CLI queries and actions. No database, web host,
+  configuration loading, polling or interactive menus. Running without arguments
+  displays help. Existing GitHub integration remains in the dashboard; there is
+  no new GitHub CLI command group.
+- **dashboard**: localhost web command center with SQLite caching, background
+  discovery/ingestion, analysis, health reports and GitHub agent tasks. Running
+  without arguments starts the server; `--port` overrides the default 5199.
+  Its only subcommand is `reset`.
+- **Tiger.Core**: live-service clients, API models, authentication, rate limiting,
+  JSON helpers and data-directory resolution. No dependency on either executable,
+  ASP.NET, SQLite or the Copilot SDK.
 
-## What Tiger Is
+The terminal UI and former `serve`, `config`, `status`, `poll`, `db` and `health`
+commands are removed. Management features not already present in web pages are
+deferred. `tiger helix console` remains: it retrieves remote work-item logs and
+is unrelated to the removed terminal UI.
 
-A unified tool (`tiger.exe`) for managing CI/CD investigations. It:
-1. Polls Azure DevOps pipelines for completed builds
-2. Stores build/test results in a local SQLite database
-3. Analyzes failures and matches known issues
-4. Evaluates and stores repository/pipeline health reports
-5. Provides console/web investigation, reviewed GitHub task submission and structured AzDO/Helix CLI commands
+## Project layout and dependencies
 
-## Single Process Model
-
-Each invocation selects a mode:
-- **Console** (`tiger`, no arguments): Spectre dashboard and the shared runtime.
-- **Web** (`tiger serve`): Kestrel/Razor static SSR and the same runtime, without
-  terminal input or a browser requirement.
-- **Poller** (`tiger poll start`): the existing smaller polling composition.
-- **Query/action CLI** (`tiger azdo`, `tiger helix`, `tiger status`, etc.):
-  runs the requested command and exits; no always-running HTTP/MCP server.
-
-`TigerRuntime` composes known issues, ingestion, analysis, polling, health,
-retention and backfill once. Discovery feeds ingestion, and completed ingestion
-notifies analysis. Its owned lifetime stops/disposes all seven services and the
-database, including on partial startup failure. Web work is process-owned rather
-than request-owned; operation/review registries and Status history are not durable.
-Only one console/web/poller service owner can use a data directory at a time.
-
-Web configuration edits save before publishing a copy-on-write source list and
-requesting backfill. An active pass keeps its snapshot; subsequent passes see the
-new list, including periodic known-issue refresh. Externally edited configuration
-is not merged or hot-reloaded; the web refuses to overwrite it until restart.
-
-### Ingestion Queue Status
-
-The dashboard's Status service log includes a worker summary of discovered builds
-whose detailed ingestion is unfinished: pending, running, and awaiting retry.
-Abandoned builds are reported separately because they require an explicit retry;
-completed builds (including canceled builds marked complete at discovery) are excluded.
-Counts come from SQLite across all organizations and projects, including builds
-registered by polling, backfill, or a previous process.
-
-The worker reports its initial queue state, then current counts during its existing
-processing loop, throttled to at most once every 10 seconds. Unchanged counts and
-empty queues are reported on the same schedule, without extra timer wakeups during
-active ingestion or special handling when the queue drains.
-Poller and backfill messages use "registered" for discovery; only
-completion of the detailed data fetch is called "ingested".
-
-## Naming Conventions
-
-| Context | Style | Example |
-|---------|-------|---------|
-| Projects/Namespaces | PascalCase | `Tiger.Core`, `namespace Tiger.Core` |
-| User-facing paths | lowercase | `~/.tiger/`, `tiger.exe` |
-| Tool command | lowercase | `tiger` |
-| Solution | PascalCase | `Tiger.slnx` |
-
-## Command-Center Directory Layout
-
-```
+```text
 Tiger.slnx
 src/
-  Tiger/              — Single executable project: CLI + console + HTTP host
-    Program.cs        — Entry point, CLI routing
-    AzdoClient.cs     — HTTP client for AzDO REST API
-    HelixClient.cs    — HTTP client for Helix API
-    TigerUtils.cs     — Context/credential helpers
-    TigerRuntime.cs   — Composition root/lifetime owner for the background services
-    Commands/         — CLI handlers and Spectre console browsers
-    Web/              — Host, routes, shared Razor views and embedded CSS/Status JS
-    TigerDatabase.cs  — SQLite schema and query helpers
-    TigerConfig.cs    — Configuration model and loading
-    Build*.cs         — Polling, ingestion, analysis, backfill and retention services
-  Tiger.Tests/        — xUnit test project
+  Tiger.Core/          Shared live clients, types, credentials and JSON helpers
+  Tiger/               tiger executable and live command handlers
+    skills/            Single authoritative source of agent skills
+  Tiger.Dashboard/     dashboard executable, reset and server startup
+    Web/               Routes, Razor components and embedded CSS/JavaScript
+    TigerRuntime.cs    Background-service composition and lifetime
+    TigerDatabase.cs   SQLite schema and storage
+    TigerConfig.cs     Configuration
+    Investigation.cs   Shared filter, failure-detail and task-context logic
+    AgentPrompts.cs    Noninteractive task-prompt construction/session parsing
+    Build*.cs          Polling, ingestion, analysis, retention and backfill
+  Tiger.Tests/         xUnit domain, CLI and web tests
+  Scratch/             Development utility referencing Tiger.Core
 ```
 
-## Data Directory
+CLI and dashboard reference core. Dashboard has a **build-only** reference to the
+CLI to distribute it for agent skill execution, not a runtime assembly reference.
+The CLI uses the regular .NET SDK; dashboard uses the Razor SDK and explicit
+ASP.NET framework reference to avoid Web SDK URL/launch-setting defaults.
+Namespaces follow project ownership: `Tiger.Core`, `Tiger`, `Tiger.Dashboard`.
+User-facing executable/path names are lowercase.
 
-All Tiger data lives in one directory returned by `TigerUtils.GetConfigDirectory()`:
-`~/.tiger` by default, or the full path in the `TIGER_HOME` environment variable
-when it is set (applies to every command). It holds `config.json`, `tiger.db`,
-`health/`, `analysis-logs/` and the ownership files `tiger.lock` (held exclusively
-by the dashboard, `tiger serve` or `tiger poll start`) and `tiger.owner.json`
-(best-effort owner PID/mode/URL/start time). Paths below written as `~/.tiger`
-refer to this directory.
+## Dashboard hosting and lifetime
 
-## Configuration (`~/.tiger/config.json`)
+The ASP.NET Core host serves static SSR Razor Components and minimal APIs on
+`127.0.0.1` only. It defaults to port 5199, fails if the port is occupied, and
+does not honor configuration that could widen the binding. `/ready` returns
+`200 ready` after the runtime starts, otherwise `503 not ready`.
+
+`TigerRuntime` composes seven services: known issues, ingestion, analysis,
+polling, health, retention and backfill. Discovery feeds ingestion, and completed
+ingestion notifies analysis. One hosted-service adapter owns runtime lifetime.
+Shutdown stops services in reverse order and disposes services/database, including
+on partial startup failure. Accepted operations belong to the server process;
+browser navigation/disconnection does not cancel them.
+
+Canonical routes and typed query-string context support deep links and browser
+history. Shared Razor components render investigation details. Status polls every
+five seconds through `/status/entries?after={seq}` and retains 500 in-memory entries;
+other pages refresh manually. Review/operation registries are process-local, not
+durable across restart.
+
+Request protections remain Host allowlisting, same-origin mutations, antiforgery,
+no CORS and CSP. This is a local single-user application using server credentials,
+not a remotely authenticated service. Never expose it through a proxy/tunnel.
+
+## Data directory and ownership
+
+`TigerEnvironment.GetConfigDirectory()` resolves `~/.tiger` or the full path in
+`TIGER_HOME`. Dashboard data includes `config.json`, `tiger.db`, `health/`,
+`analysis-logs/` and `agent-tasks/`; optional Helix credentials use `helix.txt`.
+
+Server startup and reset acquire an exclusive `tiger.lock`. The best-effort
+`tiger.owner.json` sidecar reports PID/mode/URL/start time; the lock is authoritative
+and compatible with older Tiger service owners. Only one owner may use a data
+directory at a time. Live CLI commands never open SQLite or take this lock.
+
+Startup never reads terminal input. Invalid configuration or outdated schema
+produces an actionable error without deleting data or substituting defaults for
+an invalid JSON file. Missing configuration uses the existing initial defaults.
+Help and reset do not load configuration or validate the old database schema.
+
+### Explicit database reset
+
+`dashboard reset` acquires the same exclusive lock and deletes only `tiger.db`,
+`tiger.db-wal` and `tiger.db-shm`. It never prompts. Configuration, credentials,
+reports, logs and other artifacts are preserved, including references to old data.
+The next normal dashboard startup recreates the database. An absent database is
+a successful no-op; ownership conflicts and filesystem failures return nonzero.
+Back up valuable data before invoking reset. Normal startup never resets it.
+
+## Configuration and data window
 
 ```json
 {
@@ -127,163 +106,72 @@ refer to this directory.
       "organization": "dnceng-public",
       "project": "public",
       "repositories": ["dotnet/roslyn", "dotnet/runtime"]
-    },
-    {
-      "organization": "devdiv",
-      "project": "DevDiv",
-      "repositories": ["dotnet/razor"]
     }
   ]
 }
 ```
 
-`backfillDays` is the single build-data window: backfills fetch this many days of builds,
-and a background retention service runs at startup and every 15 minutes, deleting builds
-older than the same window and their associated database rows.
+`backfillDays` governs backfill and retention. Retention runs at startup and every
+15 minutes, deleting old builds and associated rows.
 
-## SQLite Schema (Multi-Org Aware)
+Web source edits save before publishing a copy-on-write source snapshot and
+requesting backfill. Active passes retain their snapshot; later passes and known
+issue refreshes see the new one. External edits are not hot-reloaded/merged:
+restart after editing `config.json`; stale web writes are rejected.
 
-Build IDs are unique within an organization in Azure DevOps.
-All tables use `(organization, build_id)` as the key for build-scoped data.
-`project` is stored as data but is not part of primary keys (except `poll_watermarks`
-which is keyed by org+project since polling is per-project).
+## Ingestion queue status
 
-For the full schema with all tables, columns, indexes, and example queries,
-see the agent skill file at `src/Tiger/skills/tiger-data/SKILL.md`.
+Status reports unfinished detailed ingestion across all organizations/projects:
+pending, running and awaiting retry, with abandoned builds reported separately.
+Completed builds, including canceled builds completed at discovery, are excluded.
+The ingestion worker reports initially and at most every ten seconds in its
+existing loop, including unchanged/empty counts. Discovery/backfill messages use
+"registered"; only completed detailed fetches use "ingested".
 
-## Data Access
+## Database and clients
 
-`AzdoClient` provides all live AzDO REST API access. There is no abstraction layer —
-consumers use `AzdoClient` directly. Cached data is queried directly from SQLite.
+AzDO build IDs are unique within an organization. Build-scoped data uses
+`(organization, build_id)`; polling watermarks use `(organization, project)`.
+The full schema and query examples remain in
+`src/Tiger/skills/tiger-data/SKILL.md`. No schema/data migration is introduced by
+the application split.
 
-## Authentication
+Live operations use `AzdoClient`/`HelixClient` directly; cached dashboard queries
+use SQLite. `azdo download-dumps --run-id` resolves the run name through live,
+build-scoped AzDO results in the selected organization/project, not SQLite.
 
-- **AzDO**: `DefaultAzureCredential` (tenant `72f988bf-86f1-41af-91ab-2d7cd011db47`)
-- **Helix**: Bearer token from `~/.tiger/helix.txt`
-- **GitHub**: User's `gh` CLI auth (invoked via process)
+Authentication is unchanged:
 
-## Technology Stack
+- AzDO: `DefaultAzureCredential` with the existing tenant.
+- Helix: optional bearer token.
+- GitHub: the user's `gh` CLI authentication.
 
-- .NET 10 (net10.0)
-- `Microsoft.Data.Sqlite` for DB access
-- `Microsoft.Extensions.Hosting` for BackgroundService + DI
-- `ModelContextProtocol` for MCP server
-- Kestrel (ASP.NET) for HTTP transport
-- `Azure.Identity` for AzDO auth
-- `tiger serve`: ASP.NET Core shared framework (Razor Components
-  static SSR, minimal APIs); tests use `Microsoft.AspNetCore.TestHost`
-- `Markdig` renders analysis diagnoses, transcripts and health reports in `tiger serve`
-  (raw HTML disabled). Health's shared `DocumentView` adds source/rendered toggles
-  and is reused for live agent logs. Read-only agent pages invoke `gh agent-task`
-  asynchronously with bounded command timeouts; PR links open in the client browser.
-  A shared web task composer reuses the console's prompt builders for test and
-  analysis contexts, saves the exact reviewed prompt, and submits via host-owned,
-  single-use operations. Browser navigation/disconnect does not cancel accepted
-  submissions; returned sessions use existing SQLite agent-task tracking.
+## Agent integration and distribution
 
-## Interactive Browser UI
+Analysis/health use the Copilot SDK; agent task submission and live task snapshots
+use `gh`. Test/analysis task prompts retain full diagnosis/failure context and
+exact review-before-submit behavior. Submission duplicate protection and reviews
+are process-local. Agent names continue to use the legacy `agent_tasks.test_name`
+column; no schema rename is part of the split.
 
-The interactive browser (`BuildBrowser`, `TestBrowser`, etc.) follows a page-based
-navigation model. Each page renders content and handles input, returning a `NavAction`
-(Push, Back, or Replace).
+Skills are authored once under `src/Tiger/skills` and copied to application
+outputs. Skills invoke the `tiger` command by name and assume it is available.
+Dashboard references the CLI project so `tiger` is deployed side by side, and
+prepends its own directory to PATH so agents it launches resolve that copy.
+Publish preserves embedded web resources and the CLI.
 
-### Hotkey Menus
+## Build and verification
 
-**Hotkeys are always displayed at the bottom**, below all content. This applies to both
-selectable lists and content displays.
+Both apps target net10.0. Root `tiger.cmd/sh` and `dashboard.cmd/sh` update,
+build and run their respective applications with argument/exit-code forwarding.
+Direct `dotnet run --project src/Tiger` or `src/Tiger.Dashboard` avoids updating.
 
-#### Selectable Lists (Build list, Test list)
+`dotnet test --nologo` runs the xUnit suite. TestServer/HtmlRenderer cover full
+web output, request protections and service lifetimes. Reset tests use isolated
+temporary directories; CLI tests ensure no dashboard configuration/database
+dependency. Console rendering tests were removed with the terminal implementation;
+domain tests extracted from mixed console classes remain.
 
-Use `BrowserUI.SelectWithEscape` with `extraKeys` for hotkey dispatch and the `hotkeys`
-parameter for the bottom label:
-
-```csharp
-AnsiConsole.Clear();
-AnsiConsole.MarkupLine("[bold underline]Builds[/]");
-AnsiConsole.WriteLine();
-
-// ... render any status/filter info ...
-
-var hotkeys = "[blue]E[/] Edit filter   [blue]F[/] Filter menu   [blue]H[/] Help";
-var selected = BrowserUI.SelectWithEscape("Select a build:", choices,
-    extraKeys: new Dictionary<ConsoleKey, int> {
-        { ConsoleKey.E, -5 },
-        { ConsoleKey.F, -2 },
-        { ConsoleKey.H, -3 },
-    },
-    useMarkup: true,
-    hotkeys: hotkeys);
-
-if (selected == -5) { /* handle E */ }
-if (selected == -2) { /* handle F */ }
-if (selected < 0) return NavAction.Back.Instance; // Esc or B
-```
-
-`SelectWithEscape` renders the hotkey label at the bottom: `"{hotkeys}   [blue]↑↓[/] Navigate  [blue]Enter[/] Select  [blue]Esc[/] Back"`.
-
-#### Content Displays (Timeline/Jobs, Service Log)
-
-Use a `while (true)` loop with `Console.ReadKey(true)`. Render all content first,
-then the hotkey bar at the bottom:
-
-```csharp
-while (true)
-{
-    AnsiConsole.Clear();
-    AnsiConsole.MarkupLine("[bold underline]Title[/]");
-    AnsiConsole.WriteLine();
-
-    // ... render content ...
-
-    // Hotkey menu always at the bottom
-    AnsiConsole.MarkupLine("  [blue]E[/] Errors only   [blue]T[/] Full messages   [blue]Esc[/] Back");
-
-    var key = Console.ReadKey(true);
-    if (key.Key is ConsoleKey.Escape or ConsoleKey.B)
-        return NavAction.Back.Instance;
-    if (key.Key == ConsoleKey.E)
-        errorsOnly = !errorsOnly;
-    if (key.Key == ConsoleKey.T)
-        truncate = !truncate;
-}
-```
-
-### Conventions
-
-Build analysis details render the full Diagnosis section as Markdown, including
-clickable terminal hyperlinks, and wrap/scroll it within the content pane. New
-analyses retain the complete diagnosis in `diagnosis_summary`. For older analyses
-with a 500-character summary, the detail view recovers matching full text from the
-saved transcript when available; without that log, re-run the analysis to restore
-the missing text.
-
-Build analysis details expose `[A]gent Task`, using the same `AgentTaskPage`
-component as test failure details. The task preview starts with the full diagnosis
-(or known issues), omitting analysis metadata, with optional additional instructions appended
-to the prompt. The repository is resolved from the build, and the user reviews the
-saved prompt before confirming submission via `gh agent-task create`. Escape cancels
-without submitting. Callers provide the repository, agent name, title, context, and
-whether instructions are required; the shared page has no test- or build-specific
-behavior. Test failure tasks retain their required instruction entry. Agent names
-are stored through `InsertAgentTask` in the legacy `agent_tasks.test_name` column
-for database compatibility; `session_id` remains the task's primary key.
-
-Selectable list panels always truncate rows to the panel width, independently of
-detail-view wrapping settings. Returning from a wrapped detail or log view keeps
-list items on a single row so cursor movement and paging remain aligned.
-
-- **Escape** and **B** always mean "go back"
-- Toggle hotkeys show current action (e.g., `"[blue]E[/] Show all"` when errors-only is active,
-  `"[blue]E[/] Errors only"` when showing all)
-- Hotkey labels use format: `[blue]X[/] Label` separated by triple-space (`   `)
-- Rendered terminal links use blue underlined OSC 8 markup via `BrowserUI.FormatLink(...)`
-- Hotkey bar is always the last line rendered before waiting for input
-- Indent hotkey bars with two leading spaces for visual alignment
-
-## Current State (Before Changes)
-
-- Solution: `Pipeline.slnx` with 4 projects
-- Projects: `Pipeline`, `Pipeline.Core`, `Pipeline.Mcp`, `Scratch`
-- Existing code: AzDO client, Helix client, MCP tools, CLI — all functional
-- No SQLite, no poller, no config system yet
-- MCP uses stdio transport (needs to become HTTP)
+The original web migration worksheet and parity evidence are preserved as
+historical records in [web-command-center.md](web-command-center.md), not current
+claims of terminal support.

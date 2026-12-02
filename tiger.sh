@@ -5,5 +5,5 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 
 git fetch origin
 git merge origin/main --ff-only
-dotnet build
+dotnet build src/Tiger/Tiger.csproj
 exec dotnet artifacts/bin/Tiger/debug/tiger.dll "$@"

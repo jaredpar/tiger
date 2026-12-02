@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Tiger.Web;
+using Tiger.Dashboard.Web;
 using Xunit;
 
 namespace Tiger.Tests;
@@ -21,7 +21,7 @@ public partial class AnalysisPagesTests : IDisposable
     public AnalysisPagesTests()
     {
         Directory.CreateDirectory(_directory);
-        _context = new TigerContext(_directory, TigerUtils.CreateCredential(), null, new TigerConfig { Sources = [] });
+        _context = new TigerContext(_directory, TigerEnvironment.CreateCredential(), null, new TigerConfig { Sources = [] });
     }
 
     public void Dispose()

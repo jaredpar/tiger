@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Tiger.Web;
+using Tiger.Dashboard.Web;
 using Xunit;
 
 namespace Tiger.Tests;
@@ -38,7 +38,7 @@ public partial class AgentPagesTests : IDisposable
     private async Task<WebApplication> StartAsync()
     {
         Directory.CreateDirectory(_directory);
-        var context = new TigerContext(_directory, TigerUtils.CreateCredential(), null, new TigerConfig { Sources = [] });
+        var context = new TigerContext(_directory, TigerEnvironment.CreateCredential(), null, new TigerConfig { Sources = [] });
         var app = ServeHost.Build(ServeHost.DefaultPort,
             _ => new TigerRuntime(context, lifecycle => lifecycle with { Start = () => { } }),
             web => web.UseTestServer());

@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>dashboard</AssemblyName>
+    <ScopedCssEnabled>false</ScopedCssEnabled>
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Tiger.Tests" />
+    <Using Include="Tiger.Core" />
+    <ProjectReference Include="..\Tiger.Core\Tiger.Core.csproj" />
+    <!-- Deploys the tiger CLI side by side so dashboard-launched agents can run it. -->
+    <ProjectReference Include="..\Tiger\Tiger.csproj" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="GitHub.Copilot.SDK" Version="1.0.22" />
+    <PackageReference Include="Markdig" Version="1.6.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.13" />
+    <PackageReference Include="Spectre.Console.Cli" Version="0.57.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Web\tiger.css" LogicalName="Tiger.Dashboard.Web.tiger.css" />
+    <EmbeddedResource Include="Web\status.js" LogicalName="Tiger.Dashboard.Web.status.js" />
+    <EmbeddedResource Include="Web\agents.js" LogicalName="Tiger.Dashboard.Web.agents.js" />
+  </ItemGroup>
+</Project>

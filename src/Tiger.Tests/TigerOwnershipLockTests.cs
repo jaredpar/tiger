@@ -38,7 +38,7 @@ public class TigerOwnershipLockTests : IDisposable
             Assert.False(acquired);
             Assert.Null(second);
             Assert.Equal(
-                $"Tiger serve (PID 1234, http://127.0.0.1:5199) already owns {_dataDir}. Stop it before starting the dashboard, serve or poll.",
+                $"Tiger serve (PID 1234, http://127.0.0.1:5199) already owns {_dataDir}. Stop it before starting dashboard or running dashboard reset.",
                 secondError);
         }
     }
@@ -57,7 +57,7 @@ public class TigerOwnershipLockTests : IDisposable
             Assert.Null(error);
             Assert.False(TigerOwnershipLock.TryAcquire(_dataDir, s_serveOwner, out _, out var conflict));
             Assert.Equal(
-                $"Tiger poll (PID 42) already owns {_dataDir}. Stop it before starting the dashboard, serve or poll.",
+                $"Tiger poll (PID 42) already owns {_dataDir}. Stop it before starting dashboard or running dashboard reset.",
                 conflict);
         }
     }
@@ -81,7 +81,7 @@ public class TigerOwnershipLockTests : IDisposable
         Assert.False(TigerOwnershipLock.TryAcquire(_dataDir, s_serveOwner, out var ownershipLock, out var error));
         Assert.Null(ownershipLock);
         Assert.Equal(
-            $"Another Tiger process already owns {_dataDir} (owner details unavailable). Stop it before starting the dashboard, serve or poll.",
+            $"Another Tiger process already owns {_dataDir} (owner details unavailable). Stop it before starting dashboard or running dashboard reset.",
             error);
     }
 
@@ -95,7 +95,7 @@ public class TigerOwnershipLockTests : IDisposable
 
         Assert.Null(second);
         Assert.Equal(
-            $"Error: Tiger serve (PID 1234, http://127.0.0.1:5199) already owns {_dataDir}. Stop it before starting the dashboard, serve or poll.",
+            $"Error: Tiger serve (PID 1234, http://127.0.0.1:5199) already owns {_dataDir}. Stop it before starting dashboard or running dashboard reset.",
             console.Output.Trim());
     }
 }
