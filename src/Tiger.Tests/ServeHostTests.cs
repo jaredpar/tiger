@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Spectre.Console.Testing;
 using System.Net;
 using System.Net.Sockets;
+using System.Text.Json;
 using Xunit;
 
 namespace Tiger.Tests;
@@ -302,5 +303,83 @@ public class ServeHostTests : IDisposable
         reacquired!.Dispose();
         using var portProbe = new TcpListener(IPAddress.Loopback, port);
         portProbe.Start();
+    }
+
+    [Fact]
+    public async Task HeadlessRuntime_DiscoversIngestsAndAnalyzesWithoutPageRequests()
+    {
+        _context.Config.PollIntervalSeconds = 1;
+        _context.Config.Sources = [new() { Organization = "fixture", Project = "public" }];
+        var analyzed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var evaluated = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var app = ServeHost.Build(ServeHost.DefaultPort, _ =>
+        {
+            var runtime = new TigerRuntime(_context,
+                clientFactory: new AzdoClientFactory((org, project) => AzdoClient.Create(new DiscoveryHandler(), org, project)));
+            runtime.Analysis.AnalyzerOverride = (org, id, _, full, _) =>
+            {
+                Assert.False(full);
+                runtime.Database.UpdateBuildAnalysis(org, id, "complete", diagnosisSummary: "Controlled diagnosis");
+                analyzed.TrySetResult();
+                return Task.CompletedTask;
+            };
+            runtime.Health.EvaluatorOverride = (_, _) =>
+            {
+                evaluated.TrySetResult();
+                return Task.FromResult(("# Transcript", "# State"));
+            };
+            return runtime;
+        }, web => web.UseTestServer());
+        await app.StartAsync();
+        await analyzed.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        var runtime = app.Services.GetRequiredService<TigerRuntime>();
+        await runtime.Health.RequestEvaluationAsync("owner/fixture", "fixture-CI");
+        await evaluated.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal("""
+            20:complete
+            """, runtime.Database.WithCommand(command =>
+        {
+            command.CommandText = "SELECT build_id || ':' || ingestion_status FROM builds";
+            return command.ExecuteScalar() as string;
+        }));
+        Assert.Equal("complete:Controlled diagnosis",
+            $"{runtime.Database.GetBuildAnalysis("fixture", 20)!.Status}:{runtime.Database.GetBuildAnalysis("fixture", 20)!.DiagnosisSummary}");
+        Assert.Equal("True,True,True,True,True,True",
+            string.Join(",", runtime.KnownIssues.IsRunning, runtime.Ingestion.IsRunning, runtime.Analysis.IsRunning,
+                runtime.Poller.IsRunning, runtime.Health.IsRunning, runtime.Retention.IsRunning));
+        Assert.Equal("ready\n", await CreateClient(app).GetStringAsync("/ready"));
+
+        await app.StopAsync();
+
+        Assert.Equal("False,False,False,False,False,False",
+            string.Join(",", runtime.KnownIssues.IsRunning, runtime.Ingestion.IsRunning, runtime.Analysis.IsRunning,
+                runtime.Poller.IsRunning, runtime.Health.IsRunning, runtime.Retention.IsRunning));
+        using var database = File.Open(_context.DatabasePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+    }
+
+    private sealed class DiscoveryHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            var json = path.EndsWith("/builds", StringComparison.Ordinal)
+                ? JsonSerializer.Serialize(new
+                {
+                    value = new[]
+                    {
+                        new
+                        {
+                            id = 20, buildNumber = "discovered", status = "completed", result = "failed",
+                            sourceBranch = "refs/heads/main", finishTime = DateTime.UtcNow,
+                            uri = "https://dev.azure.com/fixture/public/_build/results?buildId=20",
+                            definition = new { id = 1, name = "fixture-CI" },
+                            repository = new { id = "owner/fixture", type = "GitHub" },
+                        },
+                    },
+                })
+                : path.EndsWith("/timeline", StringComparison.Ordinal) ? """{"records":[]}""" : """{"value":[]}""";
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json) });
+        }
     }
 }

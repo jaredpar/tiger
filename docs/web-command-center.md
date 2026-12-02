@@ -27,7 +27,13 @@ It does not silently replace the older backlog in `todo.md`.
 Implement one reviewed item at a time; stop for human review and do not commit
 without explicit approval.
 
-Implementation will proceed through the checkpoints below, using one fresh
+The original review protocol below records the CP00 plan. The user subsequently
+authorized the remaining checkpoints one at a time in fresh nested sessions,
+with a commit after passing tests and meeting requirements; clarifying decisions
+still require their answer. CP14's external-integration decision and final
+evidence are recorded in [CP14 parity evidence](#cp14-parity-evidence).
+
+Implementation was organized through the checkpoints below, using one fresh
 subagent for each checkpoint. The coordinator validates its result and presents
 the checkpoint for human review before the next checkpoint starts. Approval of
 this overall plan does not waive individual checkpoint reviews or authorize
@@ -51,8 +57,8 @@ longer match parts of the source.
 | Agent list, detail, logs and task submission | [src/Tiger/Commands/AgentBrowser.cs](../src/Tiger/Commands/AgentBrowser.cs) `:22`, `:108`, `:231`; [src/Tiger/Commands/AgentTaskPage.cs](../src/Tiger/Commands/AgentTaskPage.cs) `:9` |
 | Configuration display and mutations | [src/Tiger/Commands/ConfigEditor.cs](../src/Tiger/Commands/ConfigEditor.cs) `:26`, `:76`, `:116` |
 
-Important distinctions:
-- No `serve` command or running web UI exists in the current routing.
+Important distinctions at the CP00 baseline (all migration work is now complete):
+- No `serve` command or running web UI existed in the baseline routing.
 - The default dashboard starts seven background services. `poll start` is a
   smaller composition and is not the parity baseline.
 - Health is a report/state/run browser, not the interactive chat described in the
@@ -159,8 +165,10 @@ component family; later checkpoints extend and reuse it rather than duplicating 
 
 ## Screen and action worksheet
 
-All rows are pending. IDs are stable work-item references, not a requirement to
-build one route or component per row. Shared workflows should be implemented once.
+All rows have implementation and final evidence in
+[CP14 parity evidence](#cp14-parity-evidence). IDs are stable work-item references,
+not a requirement to build one route or component per row. Shared workflows are
+implemented once.
 
 | ID | Console surface and current behavior | Proposed web equivalent / parity acceptance |
 |---|---|---|
@@ -1215,6 +1223,133 @@ Baseline implemented in CP04 and reused by every later checkpoint:
   manually by the coordinator. No Playwright or browser-automation dependency
   for now.
 
+## CP14 parity evidence
+
+**Accepted with the explicitly approved controlled-integration limitation below.**
+CP00-CP13 were already Accepted before this audit. No deferred features, schema
+changes or CLI subcommand changes were added.
+
+### Scope, decision and reproducible evidence
+
+All verification used isolated synthetic `TIGER_HOME` directories. The user's
+normal config/database were not opened, changed or deleted. Controlled Kestrel
+fixtures exercised the real host, pages, forms and operation workers; a separate
+fixture ran all seven real services with controlled AzDO HTTP, `gh`, analyzer and
+health-evaluator responses. The production executable was separately exercised
+for headless startup, startup errors, console navigation and Ctrl+C shutdown.
+Scratch fixtures/evidence remain session artifacts, not application code or a
+new test/tool dependency. All preview processes were stopped; ports 5294-5296
+were released.
+
+**User-approved exception:** the user answered **true** to "Allow simulated
+external services for the final checks" after this explanation:
+
+> The final checks can safely simulate GitHub and AI replies while testing Tiger's
+> actual browser controls and background workers. That proves Tiger's behavior,
+> but not whether your real accounts can run AI analyses or create GitHub tasks.
+> Is that enough to finish CP14, with this limitation recorded? I will not create
+> real GitHub tasks or public gists.
+
+This approves controlled responses, not a claim that live integrations passed.
+Real AzDO ingestion/access, GitHub credentials/permissions and task/gist creation,
+and real model execution/output remain **unverified**. No real GitHub task or
+public gist was created. No other local gate was waived.
+
+**Required regression command:** `dotnet test --nologo -bl:{{}}` (PowerShell
+binlog spelling): **560 passed, 0 failed, 0 skipped**, up from the 558-test
+CP13 baseline. Existing console rendering, domain, web request-protection and
+full-value page/action tests all remain in that run.
+
+**Defects closed:**
+- `KnownIssueService` previously captured repositories before its infinite loop,
+  ignoring web configuration changes forever. Each pass now snapshots the current
+  list; an active pass finishes its original snapshot and the next pass sees
+  replacement/deduplicated sources. New
+  `KnownIssueServiceTests.RefreshPass_UsesUpdatedConfigurationWithoutChangingAnActivePass`
+  checks both passes, duplicate repositories and an empty configuration.
+- Wide failure-history tables overflowed the narrow browser document.
+  `.data-table` now contains horizontal overflow. The rebuilt embedded stylesheet
+  was exercised at a 353px viewport: document width 338px; table client width
+  290px with 534px of horizontally scrollable content.
+- Added
+  `ServeHostTests.HeadlessRuntime_DiscoversIngestsAndAnalyzesWithoutPageRequests`.
+  The actual composed poller discovers build 20, ingestion completes it,
+  automatic analysis saves the complete diagnosis and health evaluates without
+  any page request. Readiness, service liveness, shutdown and exclusive database
+  access afterward are asserted. An optional internal client-factory injection
+  supplies controlled HTTP without changing production defaults.
+
+### Complete worksheet audit
+
+Test classes below are in `src/Tiger.Tests`; the browser observations used the
+running Kestrel UI, not rendered-component names as a proxy for behavior.
+
+| ID | Concrete delivered behavior and evidence |
+|---|---|
+| NAV-1 | Navigated all seven areas; actual back/forward/reload retained investigation URLs. `WebShellTests.Landing_RendersShellWithNavigationToAllSevenAreas` and return-path tests cover shared navigation. Services continued independently of the page. |
+| BLD-1 | Build list showed separate outcome/ingestion state and scoped detail links. `BuildPagesTests.List_ShowsResultAndIngestionSeparately` and `Prioritization_EnqueuesIncompleteBuildsOncePerCooldown` cover displayed state and bounded priority signaling. |
+| BLD-2 | Browser `repo:fixture` filter survived build/failure/analysis navigation; no-match recovery was explicit. `BuildPagesTests` covers canonical field forms/help/clear; existing filter tests cover operators and saved console format. |
+| BLD-3 | Build 10 showed identity, source/branch, tests/jobs/Helix/analysis and 2-of-4 navigation. `BuildPagesTests.Detail_CompleteBuild_ShowsFailuresAndListNavigation` and missing-list-context cases cover the complete view. |
+| BLD-4 | Build 10 linked run 100/result 1 into the selected occurrence with the original build/list context. `TestFailurePagesTests.Detail_UsesSameExperienceForLatestAndSelectedOccurrence` covers both modes. |
+| BLD-5 | Browser rendered both cached job messages with all-severity/wrap-off controls. `DiagnosticsPagesTests.Jobs_GroupRecordsAndFilterSeverityWithoutTruncatingMessages` and `Jobs_RealTenIssueLimitAndExpansionKeepAllDisplayState` cover severity, full messages and actual cap expansion. |
+| BLD-6 | Build/failure navigation exposed the synthetic deadletter item, exit 123, console and cached file links. `DiagnosticsPagesTests.Helix_RealFifteenItemLimitExpandsAndDeduplicatesWithinTheSource` covers the real web cap and expansion. |
+| BLD-7 | Browser queued build 11 normally and build 10 force-full, showing running/queued, failed and complete states. `AnalysisPagesTests.BuildDetail_EmbedsAnalysisSummary` and queue/service-stopped tests cover existing, absent and unavailable actions. |
+| TST-1 | Global list aggregated one exact `Fixture.Fails<T>` row with two failing builds; detail identified latest cached scope. `TestFailurePagesTests` covers distinct organization/build counting and real name/history windows. |
+| TST-2 | Browser inclusion/exclusion expression resolved that same row; default Helix exclusion and round-trip semantics are asserted by `Queries_FilterAndCountDistinctSourceBuilds` and `List_RendersAggregateIdentityAndDefaultHelixExclusion`. |
+| TST-3 | Compared complete latest and selected-current error text in the browser; older occurrence retained `old failure` instead of silently substituting latest. Full error/stack, branches, counts and deadletter data were visible. Existing contextual detail/wrap tests assert complete output. |
+| TST-4 | Shared history linked both builds with origin/filter return context. `TestFailurePagesTests.Navigation_PreservesOccurrenceOriginWrapAndFilteredReturnThroughBuildDetail` covers the full round trip; narrow browser overflow was fixed and rechecked. |
+| HLX-1 | Compared the full shared diagnostic text in embedded failure and dedicated Helix views, apart from the contextual detail link. `DiagnosticsPagesTests.Helix_ExplicitFileStatesExitCodesAndUnsafeConsoleFallback` and missing-metadata cases cover unavailable files/metadata and unsafe links. |
+| ANL-1 | Analysis list linked the same build analysis with saved status/diagnosis; production empty directory showed No analyses yet. `AnalysisPagesTests.List_ShowsRecentAnalysesLinkedToSharedDetail` asserts the complete recent list. |
+| ANL-2 | Build and standalone paths showed the same diagnosis and build context. `AnalysisPagesTests.Detail_KnownIssue_LinksNewAndOldFormatsAndKeepsPlainLines` and `Detail_LegacyTruncatedDiagnosis_IsRecoveredFromTranscript` verify known-issue links/full legacy recovery. |
+| ANL-3 | Separate normal/full confirmation, duplicate joining and failure/recovery were exercised; successful full request retained `full=True`. Both entry paths reach the shared composer; no work is queued by ordinary page loads. |
+| ANL-4 | Browser showed the 10,000-character transcript notice and downloaded the complete file ending in `TAIL`. Moving the synthetic transcript produced 404 Transcript not available. `AnalysisPagesTests` also covers missing/outside-root downloads. |
+| HLT-1 | Browser opened filesystem-discovered repository/pipeline reports; production empty directory showed No health reports yet. `HealthPagesTests.Index_Current_History_AndHistoricalSource_HaveCompleteViews` verifies full views. |
+| HLT-2 | Running evaluation retained the old report; duplicate request joined the same operation. Failure preserved the report and recovery saved the controlled healthy Markdown. `HealthPagesTests` covers manual/scheduled joining in both directions. |
+| HLT-3 | Browser preview warned public/anyone-readable and showed the exact snapshot. Cancel invoked publisher zero times; confirm/replay invoked it once and returned the controlled URL. Injected permission failure remained Failed on replay, without republishing. |
+| HLT-4 | Stable historical link returned exact saved source and rendered history; missing timestamp returned 404. `HealthPagesTests.Empty_MissingState_RetainedAwayRun_AndUnknownReport_AreExplicit` covers retained-away files. |
+| AGT-1 | Controlled live list showed Tiger tracking separately from GitHub task state; missing `gh` and authentication failure were explicit errors (not empty results). `AgentPagesTests.List_RefreshesEveryState_AndQueriesTigerTrackingSeparately` covers state refresh. |
+| AGT-2 | Task detail displayed Tiger origin and a client-side PR link with `_blank`/`noopener noreferrer`. `AgentPagesTests.Detail_Refreshes_LinksPrInClient_AndRejectsUnsafePrUrls` covers complete refreshed detail and unsafe URLs. |
+| AGT-3 | Browser rendered safe task logs and exact source; raw script nodes and `javascript:` links were absent. `AgentPagesTests.Logs_RenderSafely_Refresh_Source_FullContent_AndDisplayCap` covers capped/full content and explicit failures. |
+| AGT-4 | Both browser composers were compared against the entire final prompt. Empty analysis instructions worked; empty test instructions failed native/server validation (400). Cancel did not submit; successful analysis/test submissions tracked two sessions; replay while blocked did not duplicate. Failed submission stayed failed and did not add tracking. `AgentComposerTests` covers complete prompts, tampering, disconnect and tracking failures. |
+| CFG-1 | Browser showed actual synthetic path, read-only interval/window, type/repository controls and all-repositories semantics. `ConfigurationPagesTests.Index_ShowsSettingsSourcesRepositoriesAndAllRepositories` asserts full output. |
+| CFG-2 | Browser added/deleted a source, added/removed a repository and changed type; independent disk read verified persisted JSON. Seven real mutation signals were counted; a separate all-worker host actually backfilled the added source. Stale/duplicate 409, invalid 400 with retained draft, cancel/no signal and last-repository warning were exercised. Tests cover external-edit/save conflicts and copy-on-write isolation. |
+| OPS-1 | Observed actual worker logs, 500-entry bound, Problems filter, pause/latest and retained scroll anchor (0px displacement after another poll). Stopping the server displayed disconnected/retrying without discarding history; restarting cleared disconnection and explicitly identified new process history. `StatusPageTests` covers sequence gaps, eviction and lifecycle independence. |
+| RUN-1 | Console and serve use the same seven-service `TigerRuntime`; actual all-worker fixture and `TigerRuntimeTests.StartAsync_ComposesSevenServicesOnceAndStartsInOrder` verify composition. |
+| RUN-2 | Actual poller -> ingestion -> automatic analysis completed build 20 without page requests, both in the controlled running host and the new headless integration test. Existing wiring/retry/priority tests remain passing. |
+| RUN-3 | Actual initial/config-triggered backfill, known-issue issue 99 caching, scheduled health activity and removal of an out-of-window seeded build were observed. New known-issue regression proves the next pass sees edited sources; existing health/retention/ingestion tests cover scheduling and readiness behavior. |
+| RUN-4 | Production second owner exited 1 naming the current PID/URL; loopback listeners were verified. `TigerOwnershipLockTests` and `ServeHostTests` cover exclusive ownership, busy port and resource release. |
+| RUN-5 | Production serve started with closed/piped stdin and no browser. Invalid JSON and schema v1 exited 1 without prompting; JSON content and database hash were unchanged. Direct Ctrl+C printed Tiger serve stopped, removed owner metadata and released listener; all controlled fixtures stopped cleanly. Runtime tests cover partial-start and stop/dispose failures. |
+| RUN-6 | Gated analysis, health, task and gist work survived navigation; duplicate POSTs joined active work or retained single-use results. Injected failures stayed truthful. Host tests and operation tests cover request disconnect/shutdown. Process-local tracking loss on restart is an explicit limitation, not durable execution/retry. |
+
+### Acceptance journeys and shared ownership
+
+| Journey | Observed result |
+|---|---|
+| 1. Headless/console lifecycle | Production no-stdin start/readiness and all-real-worker controlled discovery/ingestion/triage/maintenance; services continued while pages were elsewhere. Direct production Ctrl+C and fixture shutdown released ownership/ports/database. Console Builds/empty state/Escape/Q still worked. |
+| 2. Investigation/navigation | Filtered Builds -> build 10 -> selected failure -> related builds/Helix -> analysis -> transcript; back/forward and deep-link reload preserved context. Latest and historical occurrence data remained distinct. |
+| 3. Long work and repeats | Analysis running/queued/failure/full-success and health running/failure/success were observed; old health state remained during work. Duplicate clicks joined active work; navigation did not cancel it. |
+| 4. Reviewed tasks | Exact complete analysis/test prompts, optional/required instructions, cancel, one submission per confirmation, local tracking and explicit auth failure were exercised with controlled `gh`. |
+| 5. Health/public gist | Current/history source/rendered views, public snapshot review, cancel/no publication, one confirmed publication/URL and permission failure/replay were exercised with a controlled publisher. |
+| 6. Configuration | Source/repo/type edits persisted; actual added-source backfill completed. Duplicate/stale/invalid/cancel and last-repository-to-all semantics passed. |
+| 7. Failures/absence | Production empty cache; browser no-match/incomplete/expired build/missing transcript; controlled missing tool/authentication; actual dropped server/reconnect. Remaining per-file and cap boundaries are covered by complete-output endpoint tests. |
+
+Reuse was checked in source and through these differing contexts, not just by
+route existence: `BuildTable` serves list/history; `BuildDetail` owns all build
+detail entry paths; `FailureDetail` serves latest/selected occurrences;
+`HelixDetail` serves embedded/dedicated diagnostics; `AnalysisDetail` owns
+embedded/standalone diagnosis and recovery; `AgentTaskComposer` serves both
+instruction rules and exact-prompt workflows; `DocumentView`/`MarkdownView` serve
+health, analysis and agent documents; `FilterEditor` and `StateNotice` provide
+shared controls/feedback. Domain queries/actions and the console prompt builder
+are reused too. No additional entry-point-specific copy or new exception was
+introduced.
+
+Structured `azdo`/`helix` command implementations are unchanged; their production
+help still exposes the existing command families, and the full CLI/console tests
+passed. Live external CLI calls were deliberately not made under the approved
+controlled-integration boundary. README and architecture now describe delivered
+operation/support behavior instead of unfinished shell placeholders.
+
 ## Checkpoint status
 
 | Checkpoint | Status |
@@ -1233,7 +1368,7 @@ Baseline implemented in CP04 and reused by every later checkpoint:
 | CP11 - Browse agent tasks | Accepted |
 | CP12 - Submit reviewed tasks | Accepted |
 | CP13 - Manage configuration | Accepted |
-| CP14 - Verify complete parity | Pending |
+| CP14 - Verify complete parity | Accepted |
 
 ## Stages and executable checkpoints
 

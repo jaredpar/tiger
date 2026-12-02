@@ -71,7 +71,8 @@ public sealed class TigerRuntime : IAsyncDisposable
         TigerContext context,
         Func<ServiceLifecycle, ServiceLifecycle>? lifecycleHook = null,
         Action<Action>? databaseDisposeHook = null,
-        ServiceLog? serviceLog = null)
+        ServiceLog? serviceLog = null,
+        AzdoClientFactory? clientFactory = null)
     {
         Context = context;
         Database = context.GetDatabase();
@@ -79,7 +80,7 @@ public sealed class TigerRuntime : IAsyncDisposable
             ? Database.Dispose
             : () => databaseDisposeHook(Database.Dispose);
         ServiceLog = serviceLog ?? new ServiceLog();
-        ClientFactory = new AzdoClientFactory(context.AzureCredential);
+        ClientFactory = clientFactory ?? new AzdoClientFactory(context.AzureCredential);
 
         var config = context.Config;
         KnownIssues = new KnownIssueService(config, Database, ServiceLog);

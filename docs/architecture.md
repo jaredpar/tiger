@@ -2,11 +2,13 @@
 
 This file captures architecture decisions so work can resume across sessions/machines.
 
-> **Planned: `tiger serve` web command center.** A migration to a headless,
-> localhost web command center is planned. Its approved worksheet, screen/runtime
-> inventory and executable checkpoints live in
-> [web-command-center.md](web-command-center.md). Parts of this file are historical;
-> for that migration the running source is the parity source of truth.
+> **Implemented: `tiger serve` web command center.** The console and headless,
+> localhost web entry points share one runtime. The approved worksheet, complete
+> parity audit and controlled-integration limitation live in
+> [web-command-center.md](web-command-center.md#cp14-parity-evidence).
+> [README.md](../README.md#headless-serve) has run/support instructions.
+> Parts of this file describe older goals (including MCP/reporting commands);
+> they are not claims of delivered command-center features.
 >
 > Foundation decisions (CP01), detailed in
 > [web-command-center.md § Foundation design](web-command-center.md#foundation-design-cp01):
@@ -31,22 +33,34 @@ This file captures architecture decisions so work can resume across sessions/mac
 
 ## What Tiger Is
 
-A unified CLI tool (`tiger.exe`) for managing CI/CD infrastructure. It:
+A unified tool (`tiger.exe`) for managing CI/CD investigations. It:
 1. Polls Azure DevOps pipelines for completed builds
 2. Stores build/test results in a local SQLite database
-3. Detects flaky tests and takes action (PR comments, issues, fix PRs via GitHub)
-4. Generates reports (top failures, infra flakiness, trends)
-5. Serves MCP tools over HTTP for a copilot console experience
+3. Analyzes failures and matches known issues
+4. Evaluates and stores repository/pipeline health reports
+5. Provides console/web investigation, reviewed GitHub task submission and structured AzDO/Helix CLI commands
 
 ## Single Process Model
 
-Everything runs in one process:
-- **CLI commands** — `tiger status`, `tiger report ...`, `tiger mcp serve`
-- **Background poller** — `BackgroundService` that polls AzDO on interval
-- **HTTP/MCP server** — Kestrel serving MCP tools, always running
+Each invocation selects a mode:
+- **Console** (`tiger`, no arguments): Spectre dashboard and the shared runtime.
+- **Web** (`tiger serve`): Kestrel/Razor static SSR and the same runtime, without
+  terminal input or a browser requirement.
+- **Poller** (`tiger poll start`): the existing smaller polling composition.
+- **Query/action CLI** (`tiger azdo`, `tiger helix`, `tiger status`, etc.):
+  runs the requested command and exits; no always-running HTTP/MCP server.
 
-When you run `tiger`, the process starts the poller + HTTP server and keeps running.
-CLI commands like `tiger report` query the SQLite DB and exit.
+`TigerRuntime` composes known issues, ingestion, analysis, polling, health,
+retention and backfill once. Discovery feeds ingestion, and completed ingestion
+notifies analysis. Its owned lifetime stops/disposes all seven services and the
+database, including on partial startup failure. Web work is process-owned rather
+than request-owned; operation/review registries and Status history are not durable.
+Only one console/web/poller service owner can use a data directory at a time.
+
+Web configuration edits save before publishing a copy-on-write source list and
+requesting backfill. An active pass keeps its snapshot; subsequent passes see the
+new list, including periodic known-issue refresh. Externally edited configuration
+is not merged or hot-reloaded; the web refuses to overwrite it until restart.
 
 ### Ingestion Queue Status
 
@@ -73,22 +87,22 @@ completion of the detailed data fetch is called "ingested".
 | Tool command | lowercase | `tiger` |
 | Solution | PascalCase | `Tiger.slnx` |
 
-## Directory Layout (Target)
+## Command-Center Directory Layout
 
 ```
 Tiger.slnx
 src/
-  Tiger/              — Single project: CLI + HTTP host + MCP tools (OutputType=Exe, PackAsTool)
+  Tiger/              — Single executable project: CLI + console + HTTP host
     Program.cs        — Entry point, CLI routing
     AzdoClient.cs     — HTTP client for AzDO REST API
     HelixClient.cs    — HTTP client for Helix API
     TigerUtils.cs     — Context/credential helpers
     TigerRuntime.cs   — Composition root/lifetime owner for the background services
-    Mcp/              — MCP tool definitions
-    Commands/         — CLI command handlers (future)
-    Poller/           — BackgroundService for AzDO polling (future)
-    Database/         — SQLite schema, migrations, query helpers (future)
-    Config/           — Configuration model + loading (future)
+    Commands/         — CLI handlers and Spectre console browsers
+    Web/              — Host, routes, shared Razor views and embedded CSS/Status JS
+    TigerDatabase.cs  — SQLite schema and query helpers
+    TigerConfig.cs    — Configuration model and loading
+    Build*.cs         — Polling, ingestion, analysis, backfill and retention services
   Tiger.Tests/        — xUnit test project
 ```
 
@@ -156,7 +170,7 @@ consumers use `AzdoClient` directly. Cached data is queried directly from SQLite
 - `ModelContextProtocol` for MCP server
 - Kestrel (ASP.NET) for HTTP transport
 - `Azure.Identity` for AzDO auth
-- Planned for `tiger serve` (CP01): ASP.NET Core shared framework (Razor Components
+- `tiger serve`: ASP.NET Core shared framework (Razor Components
   static SSR, minimal APIs); tests use `Microsoft.AspNetCore.TestHost`
 - `Markdig` renders analysis diagnoses, transcripts and health reports in `tiger serve`
   (raw HTML disabled). Health's shared `DocumentView` adds source/rendered toggles
