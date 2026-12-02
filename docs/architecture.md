@@ -66,6 +66,11 @@ five seconds through `/status/entries?after={seq}` and retains 500 in-memory ent
 other pages refresh manually. Review/operation registries are process-local, not
 durable across restart.
 
+Analysis transcripts preview the first 10,000 characters as Markdown by default.
+For truncated transcripts, **Show all** loads the entire transcript inline without
+a size cap or additional confirmation. The full-transcript download remains
+available in both views; both retain the analysis log directory access restriction.
+
 Request protections remain Host allowlisting, same-origin mutations, antiforgery,
 no CORS and CSP. This is a local single-user application using server credentials,
 not a remotely authenticated service. Never expose it through a proxy/tunnel.
