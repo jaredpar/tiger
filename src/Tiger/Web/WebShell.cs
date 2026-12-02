@@ -34,20 +34,7 @@ internal static class WebShell
         endpoints.MapHealth();
         endpoints.MapAgents();
         endpoints.MapAgentComposer();
-
-        foreach (var area in WebAreas.All.Where(area => area != WebAreas.Status && area != WebAreas.Builds && area != WebAreas.Tests && area != WebAreas.Analysis && area != WebAreas.Health && area != WebAreas.Agents))
-        {
-            // Unfinished areas answer their index and every deep link beneath it with the same
-            // explicit unavailable state; owning checkpoints replace these routes.
-            endpoints.MapMethods($"{area.Path}/{{**rest}}", PageMethods, (HttpContext context, string? rest, [FromQuery(Name = NavigationContext.FromParameter)] string? from) =>
-                Page<UnavailablePage>(StatusCodes.Status200OK, new()
-                {
-                    [nameof(UnavailablePage.Area)] = area,
-                    [nameof(UnavailablePage.RequestedPath)] = string.IsNullOrEmpty(rest) ? null : context.Request.Path.Value,
-                    [nameof(UnavailablePage.Detail)] = string.IsNullOrEmpty(rest) ? null : rest,
-                    [nameof(UnavailablePage.Context)] = NavigationContext.Parse(from),
-                }));
-        }
+        endpoints.MapConfiguration();
 
         endpoints.MapMethods("/{**path}", PageMethods, (HttpContext context) => NotFound(context.Request.Path.Value ?? "/"))
             .Add(builder => ((RouteEndpointBuilder)builder).Order = int.MaxValue);

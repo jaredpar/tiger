@@ -1,0 +1,143 @@
+<ShellLayout Title="@Title" CurrentArea="WebAreas.Configuration" Breadcrumbs="@Crumbs">
+    @if (Notice is not null)
+    {
+        <section class="notice" role="status"><h2>Configuration change</h2><p>@Notice</p></section>
+    }
+    @if (Error is not null)
+    {
+        <StateNotice Kind="StateKind.Error" Heading="Configuration notice"><p>@Error</p></StateNotice>
+    }
+    @if (Removal is not null)
+    {
+        var name = $"{Removal.Source.Organization}/{Removal.Source.Project}";
+        @if (Removal.Repository is null)
+        {
+            <h2>Delete source @name?</h2>
+            <p>Tiger stops polling and backfilling builds from @name, including its @RepositorySummary(Removal.Source). Builds, tests and analyses already cached for it are kept until retention removes them.</p>
+        }
+        else
+        {
+            <h2>Remove @Removal.Repository from @name?</h2>
+            @if (Removal.Source.Repositories.Count == 1)
+            {
+                <p><strong>This is the last repository, so @name will monitor all repositories afterward.</strong> Polling and backfill will then include builds from every repository in the project.</p>
+            }
+            else
+            {
+                <p>Tiger stops polling and backfilling builds for @Removal.Repository in @name. Builds already cached for it are kept until retention removes them.</p>
+            }
+        }
+        <p>Confirming saves config.json immediately, applies to the running services on their next pass and requests a full-window backfill. Canceling changes nothing.</p>
+        <form method="post" action="@(Removal.Repository is null ? "/config/sources/delete" : "/config/repositories/remove")">
+            <input type="hidden" name="@TokenField" value="@Token">
+            <input type="hidden" name="revision" value="@Removal.Revision">
+            <input type="hidden" name="organization" value="@Removal.Source.Organization">
+            <input type="hidden" name="project" value="@Removal.Source.Project">
+            @if (Removal.Repository is not null)
+            {
+                <input type="hidden" name="repository" value="@Removal.Repository">
+            }
+            <button type="submit">@(Removal.Repository is null ? "Delete source" : "Remove repository")</button>
+            <a href="/config">Cancel</a>
+        </form>
+    }
+    else if (Config is not null && Sources is not null)
+    {
+        <table class="data-table">
+            <tbody>
+                <tr><th scope="row">Config file</th><td class="mono wrap">@ConfigPath</td></tr>
+                <tr><th scope="row">Poll interval</th><td>@(Config.PollIntervalSeconds)s</td></tr>
+                <tr><th scope="row">Ingestion window</th><td>@Config.BackfillDays days</td></tr>
+            </tbody>
+        </table>
+        <p class="secondary">Poll interval and ingestion window are read-only here: edit config.json and restart <code>tiger serve</code> to change them. Source changes are saved to config.json immediately, used by the running poller and backfill on their next pass, and request a full-window backfill.</p>
+        <h2>Sources</h2>
+        @if (Sources.Count == 0)
+        {
+            <StateNotice Kind="StateKind.Empty" Heading="No sources configured"><p>Tiger polls no builds until you add a source.</p></StateNotice>
+        }
+        @foreach (var source in Sources)
+        {
+            var draft = DraftFor(source);
+            <section class="config-source">
+                <h3>@source.Organization / @source.Project <span class="secondary">(@source.RepositoryType)</span></h3>
+                @if (source.Repositories.Count == 0)
+                {
+                    <p>All repositories. Adding a repository limits this source to the listed repositories.</p>
+                }
+                else
+                {
+                    <ul>
+                        @foreach (var repository in source.Repositories)
+                        {
+                            <li><span class="mono">@repository</span> <a href="@ConfigurationWeb.RemoveRepositoryPath(source, repository, Revision)">Remove</a></li>
+                        }
+                    </ul>
+                }
+                <div class="filter-fields">
+                    <form method="post" action="/config/repositories">
+                        <input type="hidden" name="@TokenField" value="@Token">
+                        <input type="hidden" name="revision" value="@Revision">
+                        <input type="hidden" name="organization" value="@source.Organization">
+                        <input type="hidden" name="project" value="@source.Project">
+                        <label>@ConfigEditing.RepositoryPrompt(source.RepositoryType) <input name="repository" required maxlength="@ConfigurationOperations.MaxLength" value="@(draft?.Form == ConfigurationWeb.AddRepositoryForm ? draft.Value : null)"></label>
+                        <button type="submit">Add repository</button>
+                    </form>
+                    <form method="post" action="/config/repository-type">
+                        <input type="hidden" name="@TokenField" value="@Token">
+                        <input type="hidden" name="revision" value="@Revision">
+                        <input type="hidden" name="organization" value="@source.Organization">
+                        <input type="hidden" name="project" value="@source.Project">
+                        <label>Repository type <TypeSelect Selected="@(draft?.Form == ConfigurationWeb.RepositoryTypeForm ? draft.Value : source.RepositoryType)" /></label>
+                        <button type="submit">Set type</button>
+                    </form>
+                </div>
+                <p><a href="@ConfigurationWeb.DeleteSourcePath(source, Revision)">Delete source</a></p>
+            </section>
+        }
+        <h2>Add source</h2>
+        var added = Draft?.Form == ConfigurationWeb.AddSourceForm ? Draft : null;
+        <div class="filter-fields">
+            <form method="post" action="/config/sources">
+                <input type="hidden" name="@TokenField" value="@Token">
+                <input type="hidden" name="revision" value="@Revision">
+                <label>Organization <input name="organization" required maxlength="@ConfigurationOperations.MaxLength" placeholder="dnceng-public" value="@added?.Organization"></label>
+                <label>Project <input name="project" required maxlength="@ConfigurationOperations.MaxLength" placeholder="public" value="@added?.Project"></label>
+                <label>Repository type <TypeSelect Selected="@(added?.Value ?? AzdoRepositoryTypes.GitHub)" /></label>
+                <button type="submit">Add source</button>
+            </form>
+        </div>
+        <p class="secondary">A new source monitors all repositories until you add one.</p>
+    }
+</ShellLayout>
+
+@code {
+    [Parameter] public string? ConfigPath { get; set; }
+    [Parameter] public TigerConfig? Config { get; set; }
+    [Parameter] public IReadOnlyList<AzdoSource>? Sources { get; set; }
+    [Parameter] public string Revision { get; set; } = "";
+    [Parameter] public string? Notice { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public ConfigDraft? Draft { get; set; }
+    [Parameter] public ConfigRemoval? Removal { get; set; }
+    [Parameter] public string TokenField { get; set; } = "";
+    [Parameter] public string? Token { get; set; }
+
+    private string Title => Removal is null ? "Configuration"
+        : Removal.Repository is null ? "Delete source" : "Remove repository";
+
+    private IReadOnlyList<Breadcrumb> Crumbs => Removal is null
+        ? [new("Tiger", "/"), new("Configuration")]
+        : [new("Tiger", "/"), new("Configuration", "/config"), new(Title)];
+
+    private ConfigDraft? DraftFor(AzdoSource source) =>
+        Draft is not null && source.Organization.Equals(Draft.Organization, StringComparison.OrdinalIgnoreCase)
+            && source.Project.Equals(Draft.Project, StringComparison.OrdinalIgnoreCase) ? Draft : null;
+
+    private static string RepositorySummary(AzdoSource source) => source.Repositories.Count switch
+    {
+        0 => "builds from all repositories",
+        1 => "1 configured repository",
+        var count => $"{count} configured repositories",
+    };
+}

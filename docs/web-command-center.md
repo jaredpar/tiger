@@ -1080,6 +1080,55 @@ worksheet.
   tracking do. No schema/CLI subcommand changes, external task cancellation,
   configuration changes or CP13 work.
 
+### CP13 implementation notes
+
+- **Decisions (user-approved defaults):** stale edits are detected with a
+  whole-config revision token (first 16 hex characters of the SHA-256 of the
+  serialized config) carried by every form and removal link; a mismatch returns
+  409 with the current configuration and keeps typed input. Saves are refused
+  (409) when config.json on disk no longer matches the server's in-memory
+  config (for example edited by hand or by the console dashboard) or cannot be
+  read, so external edits are never overwritten; the user restarts `tiger serve`
+  to load them. Every removal (repository or source) needs a confirmation page;
+  removing a source's last repository warns that it will monitor all
+  repositories. Every successful change requests a full-window backfill
+  immediately. Validation is strict: values are trimmed; empty, overlong (256),
+  control characters, `/` or `\` in organization/project are rejected; GitHub
+  repositories must be `owner/name`; TfsGit takes a name or ID; duplicates are
+  case-insensitive; types are GitHub or TfsGit.
+- **Shared component:** `ConfigEditing` holds the copy-on-write edit rules
+  (add/delete source, add/remove repository, set type, outcomes) used by both
+  `ConfigEditor` (console behavior unchanged) and the web
+  `ConfigurationOperations`, which serializes edits with a lock, validates,
+  checks revision and disk state, saves config.json, publishes the new source
+  list to the running services (they read `config.Sources` on their next pass)
+  and calls `BuildBackfillService` to request backfill.
+- **Web:** `/config` (CFG-1) shows config path, poll interval and ingestion
+  window (read-only for parity), and each source with type, repositories or
+  explicit all-repositories text, plus add-repository/set-type/add-source forms.
+  `/config/delete-source` and `/config/remove-repository` are confirmation pages
+  (Cancel changes nothing); protected POSTs (antiforgery + same-origin) apply the
+  change and redirect (PRG) to `/config?change=id`, whose process-local notice
+  (bounded to 32) reports what was saved or "Nothing was changed" (no save or
+  backfill). Invalid input re-renders with 400 and retained drafts; conflicts
+  return 409; unknown confirmation targets 404; other `/config/...` paths are
+  Not Found. The unavailable-area placeholder is removed since every area now
+  exists.
+- **Verification:** `ConfigurationPagesTests` covers display, all-repositories
+  semantics, add/remove/type/delete flows with persisted config.json and runtime
+  backfill request counts, duplicate/missing/stale/bad-type/external-edit/
+  unreadable-file conflicts, invalid input with retained drafts, confirmations
+  and cancellation, unchanged-type no-op, and copy-on-write isolation; existing
+  return-path tests moved to Build filter help. Browser-checked port 5282 with
+  an isolated `TIGER_HOME`: added a repository, followed a stale removal link
+  (409, nothing removed), confirmed a removal, set the type to TfsGit and
+  rejected an invalid organization; each persisted change was verified in the
+  test config.json. The user's real config and database were not touched.
+- **Exclusions/limitations:** poll interval and ingestion window are not
+  editable. Concurrent console and web edits are not merged; the web refuses to
+  save after external edits until restart. Cached builds from removed sources or
+  repositories are kept until retention. No schema/CLI subcommand changes.
+
 ### Navigation and view-context contract
 
 - Each experience has **one canonical, bookmarkable identity route** (for example
@@ -1183,7 +1232,7 @@ Baseline implemented in CP04 and reused by every later checkpoint:
 | CP10 - Add health workflows | Accepted |
 | CP11 - Browse agent tasks | Accepted |
 | CP12 - Submit reviewed tasks | Accepted |
-| CP13 - Manage configuration | Pending |
+| CP13 - Manage configuration | Accepted |
 | CP14 - Verify complete parity | Pending |
 
 ## Stages and executable checkpoints

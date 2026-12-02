@@ -1,0 +1,12 @@
+<select name="repositoryType">
+    @foreach (var type in Types)
+    {
+        <option value="@type" selected="@type.Equals(Selected, StringComparison.OrdinalIgnoreCase)">@type</option>
+    }
+</select>
+
+@code {
+    private static readonly string[] Types = [AzdoRepositoryTypes.GitHub, AzdoRepositoryTypes.TfsGit];
+
+    [Parameter] public string? Selected { get; set; }
+}

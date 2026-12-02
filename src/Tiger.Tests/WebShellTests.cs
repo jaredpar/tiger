@@ -145,61 +145,14 @@ public class WebShellTests : IDisposable
     }
 
     [Fact]
-    public async Task AreaIndex_IsExplicitlyUnavailable()
-    {
-        await using var app = await StartAsync();
-
-        var response = await CreateClient(app).GetAsync("/config");
-
-        Assert.Equal(Expected("""
-            200 text/html; charset=utf-8
-            Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
-            X-Content-Type-Options: nosniff
-            Referrer-Policy: same-origin
-
-            <!DOCTYPE html>
-            <html lang="en"><head><meta charset="utf-8">
-                <meta name="viewport" content="width=device-width, initial-scale=1">
-                <title>Configuration - Tiger</title>
-                <link rel="stylesheet" href="/tiger.css" /></head>
-            <body><header class="shell-header"><a class="brand" href="/">TIGER</a>
-                    <nav class="areas" aria-label="Areas"><ul><li><a href="/builds">Builds</a></li><li><a href="/tests">Tests</a></li><li><a href="/health">Health</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/agents">Agents</a></li><li><a href="/config" aria-current="page">Configuration</a></li><li><a href="/status">Status</a></li></ul></nav></header>
-                <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li aria-current="page">Configuration</li></ol></nav>
-                    <h1>Configuration</h1>
-                    <section class="state state-unavailable"><h2>Not available yet</h2>
-                <p>Configuration is not available in the web command center yet.</p><p>The console dashboard still provides it: stop <code>tiger serve</code>, then run <code>tiger</code>.</p></section></main></body></html>
-            """), await DescribeAsync(response));
-    }
-
-    [Fact]
-    public async Task UnfinishedAreaAndDeepLinks_AreUnavailable()
-    {
-        await using var app = await StartAsync();
-        var client = CreateClient(app);
-        var results = new List<string>();
-
-        foreach (var path in new[] { "/config", "/config/org/proj/123", "/CONFIG/" })
-        {
-            var response = await client.GetAsync(path);
-            results.Add($"{path} {(int)response.StatusCode}");
-        }
-
-        Assert.Equal(Expected("""
-            /config 200
-            /config/org/proj/123 200
-            /CONFIG/ 200
-            """), string.Join("\n", results));
-    }
-
-    [Fact]
-    public async Task DeepLink_EncodesUntrustedTextAndIgnoresUnsafeReturnPath()
+    public async Task UnknownConfigDeepLink_IsNotFoundWithEncodedPath()
     {
         await using var app = await StartAsync();
 
         var response = await CreateClient(app).GetAsync("/config/%3Cscript%3Ealert(1)%3C%2Fscript%3E?from=//evil.example/");
 
         Assert.Equal(Expected("""
-            200 text/html; charset=utf-8
+            404 text/html; charset=utf-8
             Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
             X-Content-Type-Options: nosniff
             Referrer-Policy: same-origin
@@ -207,14 +160,15 @@ public class WebShellTests : IDisposable
             <!DOCTYPE html>
             <html lang="en"><head><meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1">
-                <title>Configuration - Tiger</title>
+                <title>Not found - Tiger</title>
                 <link rel="stylesheet" href="/tiger.css" /></head>
             <body><header class="shell-header"><a class="brand" href="/">TIGER</a>
-                    <nav class="areas" aria-label="Areas"><ul><li><a href="/builds">Builds</a></li><li><a href="/tests">Tests</a></li><li><a href="/health">Health</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/agents">Agents</a></li><li><a href="/config" aria-current="page">Configuration</a></li><li><a href="/status">Status</a></li></ul></nav></header>
-                <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/config">Configuration</a></li><li aria-current="page">&lt;script&gt;alert(1)&lt;%2Fscript&gt;</li></ol></nav>
-                    <h1>Configuration</h1>
-                    <section class="state state-unavailable"><h2>Not available yet</h2>
-                <p>Configuration is not available in the web command center yet.</p><p>The requested page <code>/config/&lt;script&gt;alert(1)&lt;%2Fscript&gt;</code> cannot be shown until it is.</p><p>The console dashboard still provides it: stop <code>tiger serve</code>, then run <code>tiger</code>.</p></section></main></body></html>
+                    <nav class="areas" aria-label="Areas"><ul><li><a href="/builds">Builds</a></li><li><a href="/tests">Tests</a></li><li><a href="/health">Health</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/agents">Agents</a></li><li><a href="/config">Configuration</a></li><li><a href="/status">Status</a></li></ul></nav></header>
+                <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li aria-current="page">Not found</li></ol></nav>
+                    <h1>Not found</h1>
+                    <section class="state state-not-found"><h2>Page not found</h2>
+                <p>There is no page at <code>/config/&lt;script&gt;alert(1)&lt;%2Fscript&gt;</code>.</p>
+                    <p><a href="/">Go to the command center</a></p></section></main></body></html>
             """), await DescribeAsync(response));
     }
 
@@ -223,7 +177,7 @@ public class WebShellTests : IDisposable
     {
         await using var app = await StartAsync();
 
-        var response = await CreateClient(app).GetAsync("/config/x/y?from=/tests?q=%22%3E%3Cscript%3E");
+        var response = await CreateClient(app).GetAsync("/builds/help?from=/tests?q=%22%3E%3Cscript%3E");
 
         Assert.Equal(Expected("""
             200 text/html; charset=utf-8
@@ -234,14 +188,34 @@ public class WebShellTests : IDisposable
             <!DOCTYPE html>
             <html lang="en"><head><meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1">
-                <title>Configuration - Tiger</title>
+                <title>Build filter help - Tiger</title>
                 <link rel="stylesheet" href="/tiger.css" /></head>
             <body><header class="shell-header"><a class="brand" href="/">TIGER</a>
-                    <nav class="areas" aria-label="Areas"><ul><li><a href="/builds">Builds</a></li><li><a href="/tests">Tests</a></li><li><a href="/health">Health</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/agents">Agents</a></li><li><a href="/config" aria-current="page">Configuration</a></li><li><a href="/status">Status</a></li></ul></nav></header>
-                <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/tests?q=&quot;&gt;&lt;script&gt;">Tests</a></li><li><a href="/config">Configuration</a></li><li aria-current="page">x/y</li></ol></nav>
-                    <h1>Configuration</h1>
-                    <section class="state state-unavailable"><h2>Not available yet</h2>
-                <p>Configuration is not available in the web command center yet.</p><p>The requested page <code>/config/x/y</code> cannot be shown until it is.</p><p>The console dashboard still provides it: stop <code>tiger serve</code>, then run <code>tiger</code>.</p></section></main></body></html>
+                    <nav class="areas" aria-label="Areas"><ul><li><a href="/builds" aria-current="page">Builds</a></li><li><a href="/tests">Tests</a></li><li><a href="/health">Health</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/agents">Agents</a></li><li><a href="/config">Configuration</a></li><li><a href="/status">Status</a></li></ul></nav></header>
+                <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/tests?q=&quot;&gt;&lt;script&gt;">Tests</a></li><li><a href="/builds">Builds</a></li><li aria-current="page">Filter help</li></ol></nav>
+                    <h1>Build filter help</h1>
+                    <section class="help"><h2>Filter expression</h2>
+                    <p>Type terms such as <code>repo:roslyn def:ci</code> into the Filter box. Terms are separated by spaces and combine with AND.</p>
+
+                    <h2>Matching</h2>
+                    <p>By default a value matches anywhere in the field (contains). Use <code>*</code> as a wildcard:</p>
+                    <ul><li><code>ros</code> matches <code>dotnet/roslyn</code>, <code>roslyn-CI</code> and so on.</li>
+                        <li><code>dotnet/*</code> matches <code>dotnet/roslyn</code> and <code>dotnet/runtime</code>.</li>
+                        <li><code>*-CI</code> matches pipeline names ending in <code>-CI</code>.</li></ul>
+                    <p>Append <code>!</code> for an exact match: <code>dotnet/roslyn!</code> matches exactly <code>dotnet/roslyn</code>.</p>
+
+                    <h2>Fields</h2>
+                    <table class="data-table"><thead><tr><th scope="col">Prefix</th><th scope="col">Matches</th></tr></thead>
+                        <tbody><tr><td><code>repo:</code></td><td>Repository name</td></tr>
+                            <tr><td><code>def:</code></td><td>Definition (pipeline) name</td></tr>
+                            <tr><td><code>id:</code></td><td>Build ID</td></tr>
+                            <tr><td><code>result:</code></td><td>Outcome: <code>failed</code>, <code>succeeded</code>, <code>partiallySucceeded</code></td></tr>
+                            <tr><td><code>kind:</code></td><td>Build kind: <code>pr</code> or <code>ci</code></td></tr>
+                            <tr><td><code>branch:</code></td><td>Source branch</td></tr>
+                            <tr><td><code>pr:</code></td><td>Pull request number</td></tr></tbody></table>
+                    <p>Terms with an unknown prefix, and non-numeric <code>pr:</code> values, are ignored and listed above the results.</p>
+                    <p>The filter is part of the page address, so a filtered list can be bookmarked or shared. It does not change the console dashboard's saved filter.</p></section>
+                <p><a href="/tests?q=&quot;&gt;&lt;script&gt;">Back to builds</a></p></main></body></html>
             """), await DescribeAsync(response));
     }
 
@@ -250,7 +224,7 @@ public class WebShellTests : IDisposable
     {
         await using var app = await StartAsync();
 
-        var response = await CreateClient(app).GetAsync("/config/org/proj/123?from=%2Fconfig%3Fq%3Dmain");
+        var response = await CreateClient(app).GetAsync("/builds/help?from=%2Fbuilds%3Fq%3Dmain");
 
         Assert.Equal(Expected("""
             200 text/html; charset=utf-8
@@ -261,14 +235,34 @@ public class WebShellTests : IDisposable
             <!DOCTYPE html>
             <html lang="en"><head><meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1">
-                <title>Configuration - Tiger</title>
+                <title>Build filter help - Tiger</title>
                 <link rel="stylesheet" href="/tiger.css" /></head>
             <body><header class="shell-header"><a class="brand" href="/">TIGER</a>
-                    <nav class="areas" aria-label="Areas"><ul><li><a href="/builds">Builds</a></li><li><a href="/tests">Tests</a></li><li><a href="/health">Health</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/agents">Agents</a></li><li><a href="/config" aria-current="page">Configuration</a></li><li><a href="/status">Status</a></li></ul></nav></header>
-                <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/config?q=main">Configuration</a></li><li aria-current="page">org/proj/123</li></ol></nav>
-                    <h1>Configuration</h1>
-                    <section class="state state-unavailable"><h2>Not available yet</h2>
-                <p>Configuration is not available in the web command center yet.</p><p>The requested page <code>/config/org/proj/123</code> cannot be shown until it is.</p><p>The console dashboard still provides it: stop <code>tiger serve</code>, then run <code>tiger</code>.</p></section></main></body></html>
+                    <nav class="areas" aria-label="Areas"><ul><li><a href="/builds" aria-current="page">Builds</a></li><li><a href="/tests">Tests</a></li><li><a href="/health">Health</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/agents">Agents</a></li><li><a href="/config">Configuration</a></li><li><a href="/status">Status</a></li></ul></nav></header>
+                <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/builds?q=main">Builds</a></li><li aria-current="page">Filter help</li></ol></nav>
+                    <h1>Build filter help</h1>
+                    <section class="help"><h2>Filter expression</h2>
+                    <p>Type terms such as <code>repo:roslyn def:ci</code> into the Filter box. Terms are separated by spaces and combine with AND.</p>
+
+                    <h2>Matching</h2>
+                    <p>By default a value matches anywhere in the field (contains). Use <code>*</code> as a wildcard:</p>
+                    <ul><li><code>ros</code> matches <code>dotnet/roslyn</code>, <code>roslyn-CI</code> and so on.</li>
+                        <li><code>dotnet/*</code> matches <code>dotnet/roslyn</code> and <code>dotnet/runtime</code>.</li>
+                        <li><code>*-CI</code> matches pipeline names ending in <code>-CI</code>.</li></ul>
+                    <p>Append <code>!</code> for an exact match: <code>dotnet/roslyn!</code> matches exactly <code>dotnet/roslyn</code>.</p>
+
+                    <h2>Fields</h2>
+                    <table class="data-table"><thead><tr><th scope="col">Prefix</th><th scope="col">Matches</th></tr></thead>
+                        <tbody><tr><td><code>repo:</code></td><td>Repository name</td></tr>
+                            <tr><td><code>def:</code></td><td>Definition (pipeline) name</td></tr>
+                            <tr><td><code>id:</code></td><td>Build ID</td></tr>
+                            <tr><td><code>result:</code></td><td>Outcome: <code>failed</code>, <code>succeeded</code>, <code>partiallySucceeded</code></td></tr>
+                            <tr><td><code>kind:</code></td><td>Build kind: <code>pr</code> or <code>ci</code></td></tr>
+                            <tr><td><code>branch:</code></td><td>Source branch</td></tr>
+                            <tr><td><code>pr:</code></td><td>Pull request number</td></tr></tbody></table>
+                    <p>Terms with an unknown prefix, and non-numeric <code>pr:</code> values, are ignored and listed above the results.</p>
+                    <p>The filter is part of the page address, so a filtered list can be bookmarked or shared. It does not change the console dashboard's saved filter.</p></section>
+                <p><a href="/builds?q=main">Back to builds</a></p></main></body></html>
             """), await DescribeAsync(response));
     }
 
