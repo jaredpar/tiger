@@ -18,7 +18,7 @@ public class AzdoSettings : CommandSettings
 
     public AzdoClient CreateClient()
     {
-        var credential = TigerUtils.CreateCredential();
+        var credential = TigerEnvironment.CreateCredential();
         return AzdoClient.Create(credential, Organization, Project);
     }
 }

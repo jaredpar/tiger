@@ -1,5 +1,7 @@
 <Solution>
   <Project Path="src\Tiger\Tiger.csproj" />
+  <Project Path="src\Tiger.Core\Tiger.Core.csproj" />
+  <Project Path="src\Tiger.Dashboard\Tiger.Dashboard.csproj" />
   <Folder Name="/src/">
     <Project Path="src/Scratch/Scratch.csproj" />
   </Folder>

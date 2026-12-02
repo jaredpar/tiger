@@ -3,8 +3,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Tiger.Commands;
-using Tiger.Web;
+using Tiger.Dashboard.Web;
 using Xunit;
 
 namespace Tiger.Tests;
@@ -17,7 +16,7 @@ public class TestFailurePagesTests : IDisposable
     public TestFailurePagesTests()
     {
         Directory.CreateDirectory(_directory);
-        _context = new TigerContext(_directory, TigerUtils.CreateCredential(), null, new TigerConfig { Sources = [] });
+        _context = new TigerContext(_directory, TigerEnvironment.CreateCredential(), null, new TigerConfig { Sources = [] });
     }
 
     public void Dispose()
@@ -128,7 +127,7 @@ public class TestFailurePagesTests : IDisposable
         const string name = "Foo/<T> & test";
         var latest = TestQueries.GetOccurrence(db, name)!;
         var old = TestQueries.GetOccurrence(db, name, new("alpha", "public", 100, 1))!;
-        var info = BrowserUI.LoadTestDetail(db, null, null, name, old.Identity)!;
+        var info = Investigation.LoadTestDetail(db, null, null, name, old.Identity)!;
         Assert.Equal("""
             latest:beta/private/10/100/1:new error
             selected:alpha/public/10/100/1:old <error>

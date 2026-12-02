@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Tiger.Web;
+using Tiger.Dashboard.Web;
 using Xunit;
 
 namespace Tiger.Tests;
@@ -45,7 +45,7 @@ public partial class ConfigurationPagesTests : IDisposable
             config.Save(_directory);
         }
 
-        var context = new TigerContext(_directory, TigerUtils.CreateCredential(), null, config);
+        var context = new TigerContext(_directory, TigerEnvironment.CreateCredential(), null, config);
         var app = ServeHost.Build(ServeHost.DefaultPort,
             _ => new TigerRuntime(context, lifecycle => lifecycle with { Start = () => { } }),
             web => web.UseTestServer());
@@ -109,7 +109,7 @@ public partial class ConfigurationPagesTests : IDisposable
             <tr><th scope="row">Poll interval</th><td>120s</td></tr>
             <tr><th scope="row">Ingestion window</th><td>7 days</td></tr></tbody>
             </table>
-            <p class="secondary">Poll interval and ingestion window are read-only here: edit config.json and restart <code>tiger serve</code> to change them. Source changes are saved to config.json immediately, used by the running poller and backfill on their next pass, and request a full-window backfill.</p>
+            <p class="secondary">Poll interval and ingestion window are read-only here: edit config.json and restart <code>dashboard</code> to change them. Source changes are saved to config.json immediately, used by the running poller and backfill on their next pass, and request a full-window backfill.</p>
             <h2>Sources</h2>
             <section class="config-source">
             <h3>dnceng-public / public <span class="secondary">(GitHub)</span></h3>
@@ -193,7 +193,7 @@ public partial class ConfigurationPagesTests : IDisposable
             <tr><th scope="row">Poll interval</th><td>300s</td></tr>
             <tr><th scope="row">Ingestion window</th><td>14 days</td></tr></tbody>
             </table>
-            <p class="secondary">Poll interval and ingestion window are read-only here: edit config.json and restart <code>tiger serve</code> to change them. Source changes are saved to config.json immediately, used by the running poller and backfill on their next pass, and request a full-window backfill.</p>
+            <p class="secondary">Poll interval and ingestion window are read-only here: edit config.json and restart <code>dashboard</code> to change them. Source changes are saved to config.json immediately, used by the running poller and backfill on their next pass, and request a full-window backfill.</p>
             <h2>Sources</h2>
             <section class="state state-empty">
             <h2>No sources configured</h2>
@@ -287,7 +287,7 @@ public partial class ConfigurationPagesTests : IDisposable
             <tr><th scope="row">Poll interval</th><td>120s</td></tr>
             <tr><th scope="row">Ingestion window</th><td>7 days</td></tr></tbody>
             </table>
-            <p class="secondary">Poll interval and ingestion window are read-only here: edit config.json and restart <code>tiger serve</code> to change them. Source changes are saved to config.json immediately, used by the running poller and backfill on their next pass, and request a full-window backfill.</p>
+            <p class="secondary">Poll interval and ingestion window are read-only here: edit config.json and restart <code>dashboard</code> to change them. Source changes are saved to config.json immediately, used by the running poller and backfill on their next pass, and request a full-window backfill.</p>
             <h2>Sources</h2>
             <section class="config-source">
             <h3>dnceng-public / public <span class="secondary">(GitHub)</span></h3>
@@ -377,7 +377,7 @@ public partial class ConfigurationPagesTests : IDisposable
             <tr><th scope="row">Poll interval</th><td>120s</td></tr>
             <tr><th scope="row">Ingestion window</th><td>7 days</td></tr></tbody>
             </table>
-            <p class="secondary">Poll interval and ingestion window are read-only here: edit config.json and restart <code>tiger serve</code> to change them. Source changes are saved to config.json immediately, used by the running poller and backfill on their next pass, and request a full-window backfill.</p>
+            <p class="secondary">Poll interval and ingestion window are read-only here: edit config.json and restart <code>dashboard</code> to change them. Source changes are saved to config.json immediately, used by the running poller and backfill on their next pass, and request a full-window backfill.</p>
             <h2>Sources</h2>
             <section class="config-source">
             <h3>dnceng-public / public <span class="secondary">(GitHub)</span></h3>
@@ -468,7 +468,7 @@ public partial class ConfigurationPagesTests : IDisposable
             <tr><th scope="row">Poll interval</th><td>300s</td></tr>
             <tr><th scope="row">Ingestion window</th><td>14 days</td></tr></tbody>
             </table>
-            <p class="secondary">Poll interval and ingestion window are read-only here: edit config.json and restart <code>tiger serve</code> to change them. Source changes are saved to config.json immediately, used by the running poller and backfill on their next pass, and request a full-window backfill.</p>
+            <p class="secondary">Poll interval and ingestion window are read-only here: edit config.json and restart <code>dashboard</code> to change them. Source changes are saved to config.json immediately, used by the running poller and backfill on their next pass, and request a full-window backfill.</p>
             <h2>Sources</h2>
             <section class="state state-empty">
             <h2>No sources configured</h2>
@@ -526,8 +526,8 @@ public partial class ConfigurationPagesTests : IDisposable
             missing source: 409 Source nope/nope is no longer configured. Nothing was saved.
             stale: 409 The configuration changed (for example in another tab) after this form was loaded. Nothing was saved. Review the current configuration below and submit again.
             bad type: 400 Repository type must be GitHub or TfsGit.
-            external edit: 409 config.json was changed outside this server (for example by editing it or by the console dashboard). Nothing was saved, so those edits are not overwritten. Restart tiger serve to load the file, then make the change again.
-            unreadable: 409 config.json could not be read: &#x27;n&#x27; is an invalid start of a property name. Expected a &#x27;&quot;&#x27;. Path: $ | LineNumber: 0 | BytePositionInLine: 2. Nothing was saved. Fix the file and restart tiger serve.
+            external edit: 409 config.json was changed outside this server (for example by editing it or by the another process). Nothing was saved, so those edits are not overwritten. Restart dashboard to load the file, then make the change again.
+            unreadable: 409 config.json could not be read: &#x27;n&#x27; is an invalid start of a property name. Expected a &#x27;&quot;&#x27;. Path: $ | LineNumber: 0 | BytePositionInLine: 2. Nothing was saved. Fix the file and restart dashboard.
             """), string.Join("\n", results));
         Assert.Equal("{ not json", File.ReadAllText(ConfigPath));
         Assert.NotEqual(before, edited);
@@ -559,7 +559,7 @@ public partial class ConfigurationPagesTests : IDisposable
             <tr><th scope="row">Poll interval</th><td>120s</td></tr>
             <tr><th scope="row">Ingestion window</th><td>7 days</td></tr></tbody>
             </table>
-            <p class="secondary">Poll interval and ingestion window are read-only here: edit config.json and restart <code>tiger serve</code> to change them. Source changes are saved to config.json immediately, used by the running poller and backfill on their next pass, and request a full-window backfill.</p>
+            <p class="secondary">Poll interval and ingestion window are read-only here: edit config.json and restart <code>dashboard</code> to change them. Source changes are saved to config.json immediately, used by the running poller and backfill on their next pass, and request a full-window backfill.</p>
             <h2>Sources</h2>
             <section class="config-source">
             <h3>dnceng-public / public <span class="secondary">(GitHub)</span></h3>

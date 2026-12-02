@@ -1,6 +1,6 @@
 # Tiger
 
-Tiger manages CI/CD investigations through an interactive console, a local web command center and structured CLI commands. It polls Azure DevOps pipelines, caches build/test results in SQLite, analyzes failures and produces health reports.
+Tiger provides two separate applications: a live-service CLI (`tiger`) for AzDO/Helix queries and actions, and a local web dashboard (`dashboard`) for cached investigations, polling, analysis, health reports and GitHub agent tasks. Both use a minimal `Tiger.Core` library. The terminal dashboard has been removed.
 
 See `docs/architecture.md` for full design details and `docs/todo.md` for the work plan.
 
@@ -21,7 +21,7 @@ dotnet build Tiger.slnx
 
 Use the launcher in the repository root as the primary local entry point.
 Every invocation fetches from GitHub (`origin`), fast-forwards the current branch
-to `origin/main`, builds Tiger, and runs it with all supplied arguments.
+to `origin/main`, builds the selected application, and runs it with all supplied arguments.
 If updating or building fails, the launcher stops without running Tiger.
 
 From Command Prompt:
@@ -42,18 +42,21 @@ From Bash (Linux/macOS or Git Bash):
 ./tiger.sh azdo --help
 ```
 
-Omit arguments to open the interactive dashboard. Both launchers resolve the
-repository from their own location and return Tiger's exit code.
+Omit CLI arguments to show help. Start the web dashboard with `dashboard.cmd`
+(or `.\dashboard.cmd` in PowerShell) or `./dashboard.sh` in Bash. Add `--port 5200`
+to change its port. All launchers resolve the repository from their own location
+and return the application's exit code.
 
 To run directly without automatically updating from GitHub:
 
 ```
-dotnet run --project src/Tiger
+dotnet run --project src/Tiger -- azdo --help
+dotnet run --project src/Tiger.Dashboard -- --port 5199
 ```
 
-### Headless serve
+### Web dashboard
 
-`tiger serve` runs the background services without the interactive dashboard and
+`dashboard` runs the web UI and all background services and
 never reads stdin. It listens on `http://127.0.0.1:5199` only (never on other
 interfaces); use `--port <n>` to choose another port. If the port is busy it
 exits with an error instead of picking another one. `GET /ready` returns
@@ -67,7 +70,7 @@ Filters and investigation context travel in URLs, so deep links, reload and
 browser back/forward work. List windows and display limits are labeled; these
 pages do not imply a complete live pipeline/Helix browser.
 
-The same seven background services run in the console and web modes. Closing
+The dashboard owns all seven background services. Closing
 the browser does not stop discovery, ingestion, automatic analysis, health,
 known-issue refresh, retention or backfill. Only Status updates automatically
 (every five seconds); reload other pages to see new data or operation results.
@@ -109,34 +112,54 @@ editing `config.json` outside the web interface. Removed sources' cached data
 remains until retention.
 
 ```
-tiger serve
-tiger serve --port 5200
+dashboard
+dashboard --port 5200
 ```
 
 This is a **local, single-user interface using the server process's credentials**,
 not a remotely authenticated service. Do not expose it through a proxy/tunnel.
 Requests require a `Host` of `127.0.0.1:<port>` or `localhost:<port>`; mutations
 also require same-origin requests and antiforgery tokens. No credentials are
-edited or returned by the web UI. The console remains supported: stop `serve`
-before running `tiger` against the same directory. `tiger azdo` and `tiger helix`
-retain their structured JSON interfaces; retry/download/database-deletion
-commands are not new web actions.
+edited or returned by the web UI. `tiger azdo` and `tiger helix` run independently
+of dashboard configuration, database schema and ownership locks. They retain their
+existing output interfaces; retry/download commands are not new web actions.
 
-Unlike the dashboard, `serve` does not prompt: an invalid `config.json` or an
-outdated database schema makes it exit with code 1 and leaves all data in place.
-Fix invalid JSON at the printed path. Rebuilding an outdated database through
-interactive `tiger` is destructive and requires confirmation; back up data first.
+Dashboard startup never prompts: an invalid `config.json` or outdated database
+schema makes it exit with code 1 and leaves all data in place. Fix invalid JSON at
+the printed path. Back up an outdated database before explicitly resetting it.
+
+### Resetting the dashboard database
+
+`dashboard reset` is the dashboard's **only subcommand**. It deletes `tiger.db`,
+`tiger.db-wal` and `tiger.db-shm` without prompting; the next normal dashboard
+startup recreates the database. Configuration, reports, analysis logs, agent-task
+files and credentials are preserved, even if they refer to old database entries.
+It works with invalid configuration or an outdated schema and succeeds if the
+database is already absent. It refuses while another process owns the data
+directory and reports filesystem failures with a nonzero exit code.
+
+Run `dashboard.cmd reset` on Windows or `./dashboard.sh reset` in Bash (these
+launchers update and build first). To run without updating:
+
+```
+dotnet run --project src/Tiger.Dashboard -- reset
+```
+
+The former `config`, `status`, `poll`, `db` and `health` command groups are removed.
+Use existing dashboard pages or edit `config.json` while the dashboard is stopped;
+new management pages are outside this change. The live CLI never opens SQLite,
+including `azdo download-dumps --run-id`, which now resolves runs through live AzDO.
 
 ### Web troubleshooting
 
 | Symptom | Action |
 |---|---|
 | Port already in use | Stop the intended listener or choose `--port`; Tiger never silently chooses another port. |
-| Another Tiger process owns the data directory | Stop that dashboard/serve/poller normally, or use a separate `TIGER_HOME`. The lock, not a leftover owner JSON file, is authoritative. |
+| Another Tiger process owns the data directory | Stop the owning dashboard (or older Tiger process) normally, or use a separate `TIGER_HOME`. The lock, not a leftover owner JSON file, is authoritative. |
 | Tool, authentication or permission error | Install/sign in to `gh` for GitHub workflows; verify Azure credentials and required access for ingestion. Read the page error and Status. An error is not an empty successful result. |
 | Missing build/report/transcript/files | Refresh the originating page. Retention or external cleanup can remove cached data and files behind an open tab; Tiger cannot reconstruct a missing file from its link. |
 | Queued/running work seems unchanged | Reload its result page; only Status polls. A previous report stays visible during health evaluation. |
-| Status says disconnected | Check that `tiger serve` is still running at the same port. Status retries every five seconds and identifies a restarted process; other pages need reload. |
+| Status says disconnected | Check that `dashboard` is still running at the same port. Status retries every five seconds and identifies a restarted process; other pages need reload. |
 | Configuration conflict | Review the current values before resubmitting. For external file edits, restart to load them first. Invalid drafts are retained and nothing is saved. |
 
 ### Data directory and ownership
@@ -145,11 +168,10 @@ Tiger keeps its configuration, database and artifacts in `~/.tiger`. Set the
 `TIGER_HOME` environment variable to use a different directory for every command
 (it is created if missing).
 
-Only one process may run the background services for a data directory. The
-dashboard, `tiger serve` and `tiger poll start` hold an exclusive lock on
-`tiger.lock` in the data directory and describe themselves in `tiger.owner.json`.
-A second owner exits with an error naming the running process. Query commands
-(`azdo`, `helix`, `status`, `config`, `db`, `health`) do not take the lock.
+Only one dashboard process may own a data directory. Server startup and reset
+hold an exclusive `tiger.lock` and describe themselves in `tiger.owner.json`.
+A second owner exits with an error naming the running process. The protocol is
+compatible with older Tiger service owners. Live CLI commands do not take this lock.
 
 ## Waiting for Azure DevOps pipelines and jobs
 

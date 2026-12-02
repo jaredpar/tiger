@@ -1,0 +1,56 @@
+<section class="helix-detail" aria-label="Helix work-item diagnostics">
+    @if (Model.IsDeadletter)
+    {
+        <StateNotice Kind="StateKind.Error" Heading="Helix dead letter">
+            <p>Infrastructure failure, not a real test failure.</p>
+        </StateNotice>
+    }
+    @if (!Model.IsCached)
+    {
+        <p class="secondary">No cached Helix metadata available for this work item. It may not have been ingested or may have expired.</p>
+    }
+    <dl class="fields">
+        <dt>Job</dt><dd class="wrap">@(string.IsNullOrWhiteSpace(Model.Job) ? "Not available" : Model.Job)</dd>
+        <dt>Work item</dt><dd class="wrap">@(string.IsNullOrWhiteSpace(Model.WorkItem) ? "Not available" : Model.WorkItem)</dd>
+        <dt>State</dt><dd>@(Model.State ?? "Not available")</dd>
+        <dt>Exit code</dt><dd class="@(Model.ExitCode is null ? "secondary" : Model.ExitCode == 0 ? "result-succeeded" : "error-text")">@(Model.ExitCode?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "Not available")</dd>
+    </dl>
+    <HelixConsoleLink Job="@Model.Job" WorkItem="@Model.WorkItem" CachedUri="@Model.ConsoleUri" />
+    @if (!string.IsNullOrWhiteSpace(Model.Job) && !string.IsNullOrWhiteSpace(Model.WorkItem) && ShowDetailLink)
+    {
+        <p><a href="@DiagnosticsWeb.HelixUrl(Model.Job, Model.WorkItem, Context)">Work-item detail and files</a></p>
+    }
+    <h4>Cached files</h4>
+    @if (Model.FilesError is not null)
+    {
+        <p class="error-text">@Model.FilesError</p>
+    }
+    else if (Model.Files.Count == 0)
+    {
+        <p class="secondary">No cached files available. This does not imply the work item produced no files.</p>
+    }
+    else
+    {
+        <ul class="helix-files">
+            @foreach (var file in Model.Files)
+            {
+                <li class="wrap">
+                    @if (DiagnosticsWeb.SafeExternalUrl(file.Uri) is { } url)
+                    {
+                        <a href="@url" target="_blank" rel="noopener noreferrer">@(file.Name ?? "Unnamed file")</a>
+                    }
+                    else
+                    {
+                        <span>@(file.Name ?? "Unnamed file") (link not available: missing or invalid URL)</span>
+                    }
+                </li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public required Tiger.Dashboard.HelixDetail Model { get; set; }
+    [Parameter] public NavigationContext Context { get; set; } = new(null);
+    [Parameter] public bool ShowDetailLink { get; set; }
+}

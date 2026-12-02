@@ -1,5 +1,15 @@
 # Tiger web command center: migration worksheet
 
+> **Historical migration record:** the CP00–CP14 migration below is complete.
+> The subsequent application split replaced `tiger serve` with the independent
+> `dashboard` executable and removed the terminal UI and old management commands.
+> Only `dashboard reset` remains as a dashboard subcommand; no replacement management
+> pages were added. Live commands remain under `tiger`. See the current
+> [README](../README.md) and [architecture](architecture.md) for supported entry points.
+> Console file paths, line numbers and parity requirements below describe the
+> historical baseline, not the current source layout or supported console features.
+
+
 ## Goal and confirmed boundaries
 
 Add `tiger serve`: a long-running, headless command center that runs the dashboard's

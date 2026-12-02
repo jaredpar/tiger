@@ -15,6 +15,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Tiger\Tiger.csproj" />
+    <ProjectReference Include="..\Tiger.Core\Tiger.Core.csproj" />
+    <ProjectReference Include="..\Tiger.Dashboard\Tiger.Dashboard.csproj" />
+    <Using Include="Tiger.Core" />
+    <Using Include="Tiger.Dashboard" />
   </ItemGroup>
 
 </Project>

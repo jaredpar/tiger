@@ -1,9 +1,8 @@
-﻿using Tiger;
+using Tiger.Core;
 
 // Build 1430795 from dnceng-public/public
 // https://dev.azure.com/dnceng-public/public/_build/results?buildId=1430795
-var context = TigerUtils.CreateContext();
-var client = AzdoClient.Create(context.AzureCredential, "dnceng-public", "public");
+var client = AzdoClient.Create(TigerEnvironment.CreateCredential(), "dnceng-public", "public");
 
 Console.WriteLine("Fetching test failures for build 1430795...");
 var failures = await client.GetTestFailuresAsync(1430795);

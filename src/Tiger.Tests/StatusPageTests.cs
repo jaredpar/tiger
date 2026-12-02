@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
-using Tiger.Web;
+using Tiger.Dashboard.Web;
 using Xunit;
 using static Tiger.Tests.WebShellTests;
 
@@ -8,7 +8,7 @@ namespace Tiger.Tests;
 
 /// <summary>
 /// The CP05 Status page (OPS-1) and its polling endpoint, hosted in memory through the same
-/// <see cref="ServeHost.Build"/> pipeline as <c>tiger serve</c> with a deterministic service log.
+/// <see cref="ServeHost.Build"/> pipeline as <c>dashboard</c> with a deterministic service log.
 /// </summary>
 public class StatusPageTests : IDisposable
 {
@@ -23,7 +23,7 @@ public class StatusPageTests : IDisposable
     {
         _dataDir = Path.Combine(Path.GetTempPath(), $"tiger-status-test-{Guid.NewGuid()}");
         Directory.CreateDirectory(_dataDir);
-        _context = new TigerContext(_dataDir, TigerUtils.CreateCredential(), helixToken: null, new TigerConfig { Sources = [] });
+        _context = new TigerContext(_dataDir, TigerEnvironment.CreateCredential(), helixToken: null, new TigerConfig { Sources = [] });
         _log = new ServiceLog(_time, "log-1");
     }
 
@@ -88,7 +88,7 @@ public class StatusPageTests : IDisposable
                     <nav class="areas" aria-label="Areas"><ul><li><a href="/builds">Builds</a></li><li><a href="/tests">Tests</a></li><li><a href="/health">Health</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/agents">Agents</a></li><li><a href="/config">Configuration</a></li><li><a href="/status" aria-current="page">Status</a></li></ul></nav></header>
                 <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li aria-current="page">Status</li></ol></nav>
                     <h1>Status</h1>
-                    <p>Service log of this <code>tiger serve</code> process. History is kept in memory only: the last 500 entries, cleared when the process exits.</p>
+                    <p>Service log of this <code>dashboard</code> process. History is kept in memory only: the last 500 entries, cleared when the process exits.</p>
                     <nav class="log-filter" aria-label="Severity filter"><span>Show:</span>
                         <a href="/status" data-filter="all" aria-current="page">All</a>
                         <a href="/status?filter=problems" data-filter="problems">Warnings and errors</a></nav>
@@ -124,7 +124,7 @@ public class StatusPageTests : IDisposable
                     <nav class="areas" aria-label="Areas"><ul><li><a href="/builds">Builds</a></li><li><a href="/tests">Tests</a></li><li><a href="/health">Health</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/agents">Agents</a></li><li><a href="/config">Configuration</a></li><li><a href="/status" aria-current="page">Status</a></li></ul></nav></header>
                 <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li aria-current="page">Status</li></ol></nav>
                     <h1>Status</h1>
-                    <p>Service log of this <code>tiger serve</code> process. History is kept in memory only: the last 500 entries, cleared when the process exits.</p>
+                    <p>Service log of this <code>dashboard</code> process. History is kept in memory only: the last 500 entries, cleared when the process exits.</p>
                     <nav class="log-filter" aria-label="Severity filter"><span>Show:</span>
                         <a href="/status" data-filter="all">All</a>
                         <a href="/status?filter=problems" data-filter="problems" aria-current="page">Warnings and errors</a></nav>
@@ -159,7 +159,7 @@ public class StatusPageTests : IDisposable
                     <nav class="areas" aria-label="Areas"><ul><li><a href="/builds">Builds</a></li><li><a href="/tests">Tests</a></li><li><a href="/health">Health</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/agents">Agents</a></li><li><a href="/config">Configuration</a></li><li><a href="/status" aria-current="page">Status</a></li></ul></nav></header>
                 <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li aria-current="page">Status</li></ol></nav>
                     <h1>Status</h1>
-                    <p>Service log of this <code>tiger serve</code> process. History is kept in memory only: the last 500 entries, cleared when the process exits.</p>
+                    <p>Service log of this <code>dashboard</code> process. History is kept in memory only: the last 500 entries, cleared when the process exits.</p>
                     <nav class="log-filter" aria-label="Severity filter"><span>Show:</span>
                         <a href="/status" data-filter="all">All</a>
                         <a href="/status?filter=problems" data-filter="problems" aria-current="page">Warnings and errors</a></nav>
@@ -287,7 +287,7 @@ public class StatusPageTests : IDisposable
     public async Task Script_IsServedFromEmbeddedResource()
     {
         await using var app = await StartAsync();
-        using var resource = typeof(ServeHost).Assembly.GetManifestResourceStream("Tiger.Web.status.js")!;
+        using var resource = typeof(ServeHost).Assembly.GetManifestResourceStream("Tiger.Dashboard.Web.status.js")!;
         using var reader = new StreamReader(resource);
 
         Assert.Equal(Expected($"""

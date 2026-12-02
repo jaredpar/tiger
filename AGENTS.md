@@ -18,7 +18,7 @@ Rules:
 
 Read `docs/architecture.md` for full context on:
 - Project structure and naming conventions
-- Single-process architecture (CLI + poller + MCP/HTTP server)
+- Separate live CLI and web dashboard with a minimal shared core
 - SQLite schema design (multi-org aware)
 - Configuration format
 - Authentication approach
@@ -42,14 +42,14 @@ AzDO and Helix data.
 ## CLI Subcommand Conventions
 
 - The `tiger azdo` and `tiger helix` subcommands are designed for **agent consumption**, not human use. They must produce **structured JSON output** (via `JsonSerializer.Serialize` with `JsonOptions.Indented`). Do not use Spectre.Console tables, color markup, or interactive prompts in these commands.
-- The interactive dashboard (`tiger dashboard`) is for human use and uses Spectre.Console for rich UI.
+- The web dashboard is the separate `dashboard` application. Its only subcommand is `reset`; all other interaction belongs in web pages. There is no terminal dashboard.
 
 ## Conventions
 
 - Projects/namespaces use PascalCase: `Tiger`, `Tiger.Core`
 - User-facing artifacts use lowercase: `tiger.exe`, `~/.tiger/`
 - Target framework: `net10.0`
-- All SQLite tables are keyed by `(organization, project)` for multi-org support
+- Build-scoped SQLite data uses `(organization, build_id)`; polling watermarks use `(organization, project)`
 - GitHub operations use the user's `gh` CLI auth
 - AzDO auth uses `DefaultAzureCredential`
 
@@ -73,117 +73,24 @@ full behavior is visible and regressions are caught precisely.
 
 This applies to **all** test classes — not just UI rendering tests.
 
-### UI Rendering Tests
+### Web UI Tests
 
-Tests that validate UI rendering **must** render through `IAnsiConsole` (using `TestConsole`
-with `.EmitAnsiSequences()`) and assert against the actual console output. Do not use
-intermediate buffers or capture mechanisms — test what is actually rendered.
+Web rendering tests use TestServer/HtmlRenderer and compare complete expected HTML.
+Keep existing request-protection, operation-lifetime and exact-output tests intact.
+Do not reintroduce terminal rendering, panel navigation or Spectre menu tests.
 
-Use a **single raw string literal** for the expected value, written in **Spectre markup form**
-so the formatting intent is visible at a glance (`[bold]`, `[red]`, `[dim]`, etc.). The helper
-`MarkupToAnsi()` converts this readable markup to the ANSI-encoded string that TestConsole
-produces, enabling exact comparison.
+## Application Boundaries
 
-Use `StripChrome()` to remove terminal chrome (clear screen, cursor hide/show) and normalize
-non-deterministic OSC hyperlink IDs. Use `ReplaceLineEndings("\n")` since TestConsole uses
-`\n` internally when emitting ANSI sequences.
-
-```csharp
-var console = new TestConsole().EmitAnsiSequences().Width(80).Height(30);
-var renderer = new PanelRenderer(console);
-
-var content = new List<string>
-{
-    PanelRenderer.FormatField("Status", "Complete"),
-    "Build failed due to missing package",
-};
-renderer.RenderDetailPanel(["Analysis", "Build #123"], null, content, "[blue]Esc[/] Back");
-
-var actual = PanelRendererTests.StripChrome(console.Output).ReplaceLineEndings("\n").Trim();
-var expected = """
-    [dim]╔══════════════════════════════════════════════════════════════════════════════╗[/]
-    [dim]║[/] [bold orange1]TIGER[/] [dim]>[/] Analysis > Build #123                                                [dim]║[/]
-    [dim]╠══════════════════════════════════════════════════════════════════════════════╣[/]
-    [dim]║[/] [bold]Status:[/] Complete                                                             [dim]║[/]
-    [dim]║[/] Build failed due to missing package                                          [dim]║[/]
-    [dim]║[/]                                                                              [dim]║[/]
-    [dim]╠══════════════════════════════════════════════════════════════════════════════╣[/]
-    [dim]║[/] [blue]Esc[/] Back                                                                     [dim]║[/]
-    [dim]╚══════════════════════════════════════════════════════════════════════════════╝[/]
-    """;
-Assert.Equal(PanelRendererTests.MarkupToAnsi(expected.ReplaceLineEndings("\n").Trim()), actual);
-```
-
-**Markup conventions in expected strings:**
-- Border lines (`╔═╗`, `╠═╣`, `╚═╝`): wrap entire line with `[dim]...[/]`
-- Content lines: `[dim]║[/] content padding [dim]║[/]`
-- Empty lines: `[dim]║[/]` + spaces + `[dim]║[/]`
-- Title pane: `[dim]║[/] [bold orange1]TIGER[/] [dim]>[/] Breadcrumbs padding [dim]║[/]`
-- Command pane hotkeys: `[dim]║[/] [blue]Esc[/] Back padding [dim]║[/]`
-- Content markup stays as-is: `[bold]Label:[/]`, `[red]X[/]`, `[bold underline]Section[/]`
-
-Do **not** use `Assert.Contains` for UI tests — always compare the full expected output.
-The raw string literal shows exactly what formatting and layout the UI produces.
-
-## UI Conventions
-
-### Terminology
-
-The dashboard UI is a three-pane grid layout:
-
-```
-+---------------------------------------------------------------+
-| TIGER > Builds > Build #123                                   |  <- Title Pane
-+---------------------------------------------------------------+
-|                                                               |
-|  Status: Failed                                               |
-|  Branch: main                                                 |  <- Content Pane
-|  Duration: 5m 32s                                             |
-|                                                               |
-+---------------------------------------------------------------+
-| [B]uilds  [T]ests  [H]ealth  [Esc] Back                       |  <- Command Pane
-+---------------------------------------------------------------+
-```
-
-- **Title pane**: The top row showing the `TIGER ▸ Section ▸ Subsection` breadcrumb trail.
-- **Content pane**: The middle area displaying list selections or detail views.
-- **Command pane**: The bottom row showing hotkey commands and navigation actions.
-
-Use these terms when referring to UI regions in issues, code comments, and discussions.
-
-### Panel Layout
-
-All screens use `PanelLayout` for a consistent "command and control" look:
-- **Title pane**: `TIGER ▸ Section ▸ Subsection` breadcrumb trail
-- **Content pane**: List selection or detail view
-- **Command pane**: Bottom bar with hotkey commands, focusable via Tab
-
-### Command Pane (`CommandBarItem`)
-
-The command pane is the standard way to expose actions on any screen. It uses `List<CommandBarItem>` where each item has a label, hotkey, and return value.
-
-- **Hotkey display**: Bracket style — `[B]uilds  [T]ests  [H]ealth` — with the bracketed letter rendered in blue.
-- **Focus model**: Tab toggles focus between the content pane and the command pane. When the command pane is focused, ←→ moves the highlight and Enter executes. Hotkey letters work regardless of focus.
-- **Focused item**: Shown as `[bold white on blue] Label [/]` (inverted highlight).
-- **Main menu**: Uses `PanelLayout.ShowMainMenu(commands)` — displays Figlet ASCII art + TIGER branding in the content pane, navigation only via command pane.
-- **List screens**: Use `PanelLayout.SelectInPanel(..., commands)` — list in content pane + Tab-focusable command pane.
-- **Detail screens**: Use `PanelLayout.RenderDetailPanel(...)` with a static hotkey string footer (detail views handle their own key loops).
-
-### Hotkey Conventions
-
-- Hotkeys use the `[X]` bracket format in labels (e.g., `[E]dit filter`, `[R]efresh`)
-- The bracket letter is highlighted in blue via Spectre markup: `[blue][[X]][/]`
-- Escape always means "go back" or "cancel"
-- Tab always switches focus to the command pane (on list screens)
-
-### All menu locations (update all when changing the format convention):
-  - `DashboardCommand.cs` — main menu (ShowMainMenu)
-  - `BuildBrowser.cs` — build list command bar, empty-list detail, filter menu, filter help, build detail, test failures, timeline issues
-  - `TestBrowser.cs` — test list command bar, empty-list detail, filter menu, test detail
-  - `AnalysisBrowser.cs` — analysis list command bar, analysis detail menu, full log menu
-  - `AgentBrowser.cs` — agent list command bar, agent detail menu
-  - `HealthCommand.cs` — health list command bar, runs list command bar, state page menu, run detail
-  - `ConfigEditor.cs` — config menu (still uses `BrowserUI.SelectWithEscape`)
+- `src/Tiger`: live AzDO/Helix CLI only; references `Tiger.Core`, not dashboard or SQLite.
+- `src/Tiger.Core`: shared live clients, API models, authentication and JSON helpers.
+- `src/Tiger.Dashboard`: web UI, SQLite, configuration, background services, GitHub integrations and reset.
+- Dashboard defaults to serving the web UI. `dashboard reset` deletes only the database
+  and SQLite sidecars under the exclusive data-directory lock. Preserve config/reports/logs.
+- Startup/help/reset must never prompt. Help/reset must work despite invalid configuration
+  or an outdated schema. Normal startup never automatically deletes data.
+- Root `tiger.cmd/sh` and `dashboard.cmd/sh` update, build and run their respective apps.
+- Agent skills have one source under `src/Tiger/skills` and invoke `tiger` by name. The dashboard
+  references the CLI project so `tiger` is deployed side by side and on PATH for its agents.
 
 ### Code Style
 
@@ -192,5 +99,5 @@ The command pane is the standard way to expose actions on any screen. It uses `L
 - **Regular expressions** must use `[GeneratedRegex]` source generators instead of `new Regex(...)` or
   `Regex.Match(...)`. This provides compile-time validation, better performance, and avoids runtime
   compilation. The containing class must be `partial` to support the generated code.
-- **Branch names** displayed in the UI must be simplified using `BrowserUI.SimplifyBranch()` to strip
+- **Branch names** displayed in the UI must be simplified using `Investigation.SimplifyBranch()` to strip
   `refs/heads/` and `refs/pull/` prefixes (e.g. `refs/heads/main` → `main`).

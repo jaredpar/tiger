@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
-    <ProjectReference Include="..\Tiger\Tiger.csproj" />
+    <ProjectReference Include="..\Tiger.Core\Tiger.Core.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

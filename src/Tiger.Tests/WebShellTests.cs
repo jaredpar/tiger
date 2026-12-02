@@ -4,14 +4,14 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Tiger.Web;
+using Tiger.Dashboard.Web;
 using Xunit;
 
 namespace Tiger.Tests;
 
 /// <summary>
 /// The CP04 web shell and its browser request protections, hosted in memory through the same
-/// <see cref="ServeHost.Build"/> pipeline as <c>tiger serve</c>.
+/// <see cref="ServeHost.Build"/> pipeline as <c>dashboard</c>.
 /// </summary>
 public class WebShellTests : IDisposable
 {
@@ -24,7 +24,7 @@ public class WebShellTests : IDisposable
     {
         _dataDir = Path.Combine(Path.GetTempPath(), $"tiger-web-test-{Guid.NewGuid()}");
         Directory.CreateDirectory(_dataDir);
-        _context = new TigerContext(_dataDir, TigerUtils.CreateCredential(), helixToken: null, new TigerConfig { Sources = [] });
+        _context = new TigerContext(_dataDir, TigerEnvironment.CreateCredential(), helixToken: null, new TigerConfig { Sources = [] });
     }
 
     public void Dispose()
@@ -139,7 +139,7 @@ public class WebShellTests : IDisposable
                     <nav class="areas" aria-label="Areas"><ul><li><a href="/builds">Builds</a></li><li><a href="/tests">Tests</a></li><li><a href="/health">Health</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/agents">Agents</a></li><li><a href="/config">Configuration</a></li><li><a href="/status">Status</a></li></ul></nav></header>
                 <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li aria-current="page">Tiger</li></ol></nav>
                     <h1>Command center</h1>
-                    <p>Background services (build polling, ingestion, analysis, health and retention) run in this <code>tiger serve</code> process. Closing this page does not stop them.</p>
+                    <p>Background services (build polling, ingestion, analysis, health and retention) run in this <code>dashboard</code> process. Closing this page does not stop them.</p>
                 <ul class="area-list"><li><a href="/builds">Builds</a> <span>Recent builds, failures and ingestion state.</span></li><li><a href="/tests">Tests</a> <span>Failing tests across builds.</span></li><li><a href="/health">Health</a> <span>State-of-the-build health reports.</span></li><li><a href="/analysis">Analysis</a> <span>Automated build failure analyses.</span></li><li><a href="/agents">Agents</a> <span>Copilot agent tasks.</span></li><li><a href="/config">Configuration</a> <span>Pipeline sources and polling settings.</span></li><li><a href="/status">Status</a> <span>Live background service log.</span></li></ul></main></body></html>
             """), await DescribeAsync(response));
     }
@@ -214,7 +214,7 @@ public class WebShellTests : IDisposable
                             <tr><td><code>branch:</code></td><td>Source branch</td></tr>
                             <tr><td><code>pr:</code></td><td>Pull request number</td></tr></tbody></table>
                     <p>Terms with an unknown prefix, and non-numeric <code>pr:</code> values, are ignored and listed above the results.</p>
-                    <p>The filter is part of the page address, so a filtered list can be bookmarked or shared. It does not change the console dashboard's saved filter.</p></section>
+                    <p>The filter is part of the page address, so a filtered list can be bookmarked or shared. It does not change the another process's saved filter.</p></section>
                 <p><a href="/tests?q=&quot;&gt;&lt;script&gt;">Back to builds</a></p></main></body></html>
             """), await DescribeAsync(response));
     }
@@ -261,7 +261,7 @@ public class WebShellTests : IDisposable
                             <tr><td><code>branch:</code></td><td>Source branch</td></tr>
                             <tr><td><code>pr:</code></td><td>Pull request number</td></tr></tbody></table>
                     <p>Terms with an unknown prefix, and non-numeric <code>pr:</code> values, are ignored and listed above the results.</p>
-                    <p>The filter is part of the page address, so a filtered list can be bookmarked or shared. It does not change the console dashboard's saved filter.</p></section>
+                    <p>The filter is part of the page address, so a filtered list can be bookmarked or shared. It does not change the another process's saved filter.</p></section>
                 <p><a href="/builds?q=main">Back to builds</a></p></main></body></html>
             """), await DescribeAsync(response));
     }
@@ -357,7 +357,7 @@ public class WebShellTests : IDisposable
     public async Task Stylesheet_IsServedFromEmbeddedResource()
     {
         await using var app = await StartAsync();
-        using var resource = typeof(ServeHost).Assembly.GetManifestResourceStream("Tiger.Web.tiger.css")!;
+        using var resource = typeof(ServeHost).Assembly.GetManifestResourceStream("Tiger.Dashboard.Web.tiger.css")!;
         using var reader = new StreamReader(resource);
 
         var response = await CreateClient(app).GetAsync("/tiger.css");
