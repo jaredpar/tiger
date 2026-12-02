@@ -242,7 +242,7 @@ public partial class AnalysisPagesTests : IDisposable
             200
             <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/analysis">Analysis</a></li><li aria-current="page">#1</li></ol></nav>
                     <h1>Analysis #1</h1>
-                    <nav class="list-nav" aria-label="Analysis navigation"><a href="/analysis">Back to analyses</a></nav><section class="analysis" aria-labelledby="analysis-summary-heading"><h2 id="analysis-summary-heading" class="visually-hidden">Analysis summary</h2><dl class="fields"><dt>Status</dt>
+                    <section class="analysis" aria-labelledby="analysis-summary-heading"><h2 id="analysis-summary-heading" class="visually-hidden">Analysis summary</h2><dl class="fields"><dt>Status</dt>
                     <dd><span class="result result-succeeded">Complete</span> <span class="secondary">Analysis completed.</span></dd><dt>Organization / project</dt>
                         <dd>dnceng / public</dd>
                         <dt>Build</dt>
@@ -290,7 +290,7 @@ public partial class AnalysisPagesTests : IDisposable
             200
             <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/builds/dnceng/public/1">Builds</a></li><li><a href="/analysis">Analysis</a></li><li aria-current="page">#1</li></ol></nav>
                     <h1>Analysis #1</h1>
-                    <nav class="list-nav" aria-label="Analysis navigation"><a href="/builds/dnceng/public/1">Back to build</a></nav><section class="analysis" aria-labelledby="analysis-summary-heading"><h2 id="analysis-summary-heading" class="visually-hidden">Analysis summary</h2><dl class="fields"><dt>Status</dt>
+                    <section class="analysis" aria-labelledby="analysis-summary-heading"><h2 id="analysis-summary-heading" class="visually-hidden">Analysis summary</h2><dl class="fields"><dt>Status</dt>
                     <dd><span class="result result-succeeded">Complete</span> <span class="secondary">Analysis completed.</span></dd><dt>Organization / project</dt>
                         <dd>dnceng / public</dd>
                         <dt>Build</dt>
@@ -369,7 +369,7 @@ public partial class AnalysisPagesTests : IDisposable
             200
             <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/analysis">Analysis</a></li><li aria-current="page">#2</li></ol></nav>
                     <h1>Analysis #2</h1>
-                    <nav class="list-nav" aria-label="Analysis navigation"><a href="/analysis">Back to analyses</a></nav><section class="analysis" aria-labelledby="analysis-summary-heading"><h2 id="analysis-summary-heading" class="visually-hidden">Analysis summary</h2><dl class="fields"><dt>Status</dt>
+                    <section class="analysis" aria-labelledby="analysis-summary-heading"><h2 id="analysis-summary-heading" class="visually-hidden">Analysis summary</h2><dl class="fields"><dt>Status</dt>
                     <dd><span class="result result-succeeded">Known issue</span> <span class="secondary">Analysis completed: the failure matches known issues, so no AI diagnosis was run.</span></dd><dt>Organization / project</dt>
                         <dd>dnceng / public</dd>
                         <dt>Build</dt>
@@ -396,7 +396,7 @@ public partial class AnalysisPagesTests : IDisposable
             200
             <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/analysis">Analysis</a></li><li aria-current="page">#3</li></ol></nav>
                     <h1>Analysis #3</h1>
-                    <nav class="list-nav" aria-label="Analysis navigation"><a href="/analysis">Back to analyses</a></nav><section class="analysis" aria-labelledby="analysis-summary-heading"><h2 id="analysis-summary-heading" class="visually-hidden">Analysis summary</h2><dl class="fields"><dt>Status</dt>
+                    <section class="analysis" aria-labelledby="analysis-summary-heading"><h2 id="analysis-summary-heading" class="visually-hidden">Analysis summary</h2><dl class="fields"><dt>Status</dt>
                     <dd><span class="result result-succeeded">Complete</span> <span class="secondary">Analysis completed.</span></dd><dt>Organization / project</dt>
                         <dd>dnceng / public</dd>
                         <dt>Build</dt>
@@ -429,7 +429,7 @@ public partial class AnalysisPagesTests : IDisposable
                 200
                 <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/analysis">Analysis</a></li><li aria-current="page">#4</li></ol></nav>
                         <h1>Analysis #4</h1>
-                        <nav class="list-nav" aria-label="Analysis navigation"><a href="/analysis">Back to analyses</a></nav><section class="analysis" aria-labelledby="analysis-summary-heading"><h2 id="analysis-summary-heading" class="visually-hidden">Analysis summary</h2><dl class="fields"><dt>Status</dt>
+                        <section class="analysis" aria-labelledby="analysis-summary-heading"><h2 id="analysis-summary-heading" class="visually-hidden">Analysis summary</h2><dl class="fields"><dt>Status</dt>
                         <dd><span class="result result-failed">Failed</span> <span class="secondary">Analysis failed. The error is shown below.</span></dd><dt>Organization / project</dt>
                             <dd>dnceng / public</dd>
                             <dt>Build</dt>
@@ -449,7 +449,7 @@ public partial class AnalysisPagesTests : IDisposable
                 200
                 <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/analysis">Analysis</a></li><li aria-current="page">#5</li></ol></nav>
                         <h1>Analysis #5</h1>
-                        <nav class="list-nav" aria-label="Analysis navigation"><a href="/analysis">Back to analyses</a></nav><section class="analysis" aria-labelledby="analysis-summary-heading"><h2 id="analysis-summary-heading" class="visually-hidden">Analysis summary</h2><dl class="fields"><dt>Status</dt>
+                        <section class="analysis" aria-labelledby="analysis-summary-heading"><h2 id="analysis-summary-heading" class="visually-hidden">Analysis summary</h2><dl class="fields"><dt>Status</dt>
                         <dd><span class="result result-failed">Interrupted</span> <span class="secondary">Analysis did not finish: it was running when Tiger stopped. Re-run it to try again.</span></dd><dt>Organization / project</dt>
                             <dd>dnceng / public</dd>
                             <dt>Build</dt>
@@ -468,7 +468,7 @@ public partial class AnalysisPagesTests : IDisposable
                 200
                 <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/analysis">Analysis</a></li><li aria-current="page">#6</li></ol></nav>
                         <h1>Analysis #6</h1>
-                        <nav class="list-nav" aria-label="Analysis navigation"><a href="/analysis">Back to analyses</a></nav><section class="analysis" aria-labelledby="analysis-summary-heading"><h2 id="analysis-summary-heading" class="visually-hidden">Analysis summary</h2><dl class="fields"><dt>Status</dt>
+                        <section class="analysis" aria-labelledby="analysis-summary-heading"><h2 id="analysis-summary-heading" class="visually-hidden">Analysis summary</h2><dl class="fields"><dt>Status</dt>
                         <dd><span class="result">Not analyzed</span> <span class="secondary">This build has not been analyzed.</span></dd><dt>Organization / project</dt>
                             <dd>dnceng / public</dd>
                             <dt>Build</dt>
@@ -493,8 +493,7 @@ public partial class AnalysisPagesTests : IDisposable
             <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/analysis">Analysis</a></li><li aria-current="page">#404</li></ol></nav>
                     <h1>Analysis #404</h1>
                     <section class="state state-not-found"><h2>Build not found</h2>
-                <p>Build <code>404</code> in <code>dnceng/public</code> is not in Tiger&#x27;s cache, so its analysis cannot be shown. It may have been removed by retention, or it was never ingested.</p>
-                        <p><a href="/analysis">Back to analyses</a></p></section></main>
+                <p>Build <code>404</code> in <code>dnceng/public</code> is not in Tiger&#x27;s cache, so its analysis cannot be shown. It may have been removed by retention, or it was never ingested.</p></section></main>
             """), actual);
     }
 
@@ -507,8 +506,7 @@ public partial class AnalysisPagesTests : IDisposable
             200
             <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/analysis/dnceng/public/1">#1</a></li><li aria-current="page">Transcript</li></ol></nav>
                     <h1>Transcript #1</h1>
-                    <nav class="list-nav" aria-label="Transcript navigation"><a href="/analysis/dnceng/public/1">Back to analysis</a>
-                        <a href="/analysis/dnceng/public/1/log?download=1" download>Download full transcript</a></nav><div class="markdown"><h1>Analysis of build 1</h1>
+                    <nav class="list-nav" aria-label="Transcript navigation"><a href="/analysis/dnceng/public/1/log?download=1" download>Download full transcript</a></nav><div class="markdown"><h1>Analysis of build 1</h1>
             <p>Short <em>transcript</em>.</p>
             </div></main>
             """), actual);
@@ -523,8 +521,7 @@ public partial class AnalysisPagesTests : IDisposable
             200
             <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/analysis/dnceng/public/7">#7</a></li><li aria-current="page">Transcript</li></ol></nav>
                     <h1>Transcript #7</h1>
-                    <nav class="list-nav" aria-label="Transcript navigation"><a href="/analysis/dnceng/public/7">Back to analysis</a>
-                        <a href="/analysis/dnceng/public/7/log?download=1" download>Download full transcript</a></nav><p class="notice" role="status">This transcript is 9.8 KB; only the first 10,000 characters are shown. Download it to read the rest.</p><div class="markdown"><p>{a x 10000}</p>
+                    <nav class="list-nav" aria-label="Transcript navigation"><a href="/analysis/dnceng/public/7/log?download=1" download>Download full transcript</a></nav><p class="notice" role="status">This transcript is 9.8 KB; only the first 10,000 characters are shown. Download it to read the rest.</p><div class="markdown"><p>{a x 10000}</p>
             </div></main>
             """),
             actual.Replace(new string('a', AnalysisQueries.LogDisplayLimit), "{a x 10000}"));
@@ -546,32 +543,28 @@ public partial class AnalysisPagesTests : IDisposable
                 <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/analysis/dnceng/public/4">#4</a></li><li aria-current="page">Transcript</li></ol></nav>
                         <h1>Transcript #4</h1>
                         <section class="state state-not-found"><h2>Transcript not available</h2>
-                    <p>No transcript was saved for this analysis.</p>
-                            <p><a href="/analysis/dnceng/public/4">Back to analysis</a></p></section></main>
+                    <p>No transcript was saved for this analysis.</p></section></main>
                 """,
             "outside" => """
                 404
                 <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/analysis/dnceng/public/8">#8</a></li><li aria-current="page">Transcript</li></ol></nav>
                         <h1>Transcript #8</h1>
                         <section class="state state-not-found"><h2>Transcript not available</h2>
-                    <p>The transcript is not in Tiger&#x27;s analysis log directory, so it is not served.</p>
-                            <p><a href="/analysis/dnceng/public/8">Back to analysis</a></p></section></main>
+                    <p>The transcript is not in Tiger&#x27;s analysis log directory, so it is not served.</p></section></main>
                 """,
             "missing" => """
                 404
                 <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/analysis/dnceng/public/9">#9</a></li><li aria-current="page">Transcript</li></ol></nav>
                         <h1>Transcript #9</h1>
                         <section class="state state-not-found"><h2>Transcript not available</h2>
-                    <p>The transcript file no longer exists. It may have been deleted.</p>
-                            <p><a href="/analysis/dnceng/public/9">Back to analysis</a></p></section></main>
+                    <p>The transcript file no longer exists. It may have been deleted.</p></section></main>
                 """,
             "no-analysis" => """
                 404
                 <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/analysis/dnceng/public/6">#6</a></li><li aria-current="page">Transcript</li></ol></nav>
                         <h1>Transcript #6</h1>
                         <section class="state state-not-found"><h2>No analysis</h2>
-                    <p>Build #6 has not been analyzed, so there is no transcript.</p>
-                            <p><a href="/analysis/dnceng/public/6">Back to analysis</a></p></section></main>
+                    <p>Build #6 has not been analyzed, so there is no transcript.</p></section></main>
                 """,
             _ => throw new ArgumentOutOfRangeException(nameof(name)),
         };
@@ -651,8 +644,7 @@ public partial class AnalysisPagesTests : IDisposable
             <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/analysis/dnceng/public/1">#1</a></li><li aria-current="page">Queue</li></ol></nav>
                     <h1>Re-run analysis #1</h1>
                     <section class="state state-error"><h2>Unknown analysis mode</h2>
-                <p>Choose <a href="/analysis/dnceng/public/1/queue?mode=normal">Analysis</a> or <a href="/analysis/dnceng/public/1/queue?mode=full">Force full analysis</a>.</p>
-                        <p><a href="/analysis/dnceng/public/1">Back to analysis</a></p></section></main>
+                <p>Choose <a href="/analysis/dnceng/public/1/queue?mode=normal">Analysis</a> or <a href="/analysis/dnceng/public/1/queue?mode=full">Force full analysis</a>.</p></section></main>
             """), actual);
     }
 
@@ -670,8 +662,7 @@ public partial class AnalysisPagesTests : IDisposable
             <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/analysis/dnceng/public/6">#6</a></li><li aria-current="page">Queue</li></ol></nav>
                     <h1>Queue analysis #6</h1>
                     <section class="state state-unavailable"><h2>Analysis cannot be queued</h2>
-                <p>The analysis service is not running, so analysis cannot be queued.</p>
-                        <p><a href="/analysis/dnceng/public/6">Back to analysis</a></p></section></main>
+                <p>The analysis service is not running, so analysis cannot be queued.</p></section></main>
             """), actual);
         Assert.Equal(AnalysisWorkState.None, runtime.Analysis.GetWorkState("dnceng", 6));
         Assert.Null(runtime.Database.GetBuildAnalysis("dnceng", 6));

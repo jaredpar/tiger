@@ -1,8 +1,4 @@
 <ShellLayout Title="Helix work item" CurrentArea="@Area" Breadcrumbs="@Context.BreadcrumbsFor(Area, "Helix work item")">
-    @if (Context.ReturnPath is not null)
-    {
-        <p><a href="@Context.ReturnPath">Back to originating view</a></p>
-    }
     @if (Model is null)
     {
         <StateNotice Kind="StateKind.NotReady" Heading="Helix not available yet">

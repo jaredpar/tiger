@@ -4,7 +4,6 @@
     <p>Test names support comma-separated inclusions (OR) and exclusions (AND NOT). <code>test:Foo,!Bar,!Baz</code> includes Foo but excludes Bar and Baz; <code>test:!Flaky</code> excludes Flaky with no inclusion restriction. <code>test:Foo!</code> matches exactly Foo.</p>
     <p>Example: <code>test:Serialization,!Flaky repo:roslyn def:*-CI kind:ci helix:off</code>. Unknown terms and invalid PR numbers are ignored and listed. Clear restores the default Helix exclusion.</p>
     <p>The filter is stored only in the URL, never in the console's saved filter. The top 50 distinct names are ranked by matching failing builds across all sources. Detail and its latest 30 related builds are unfiltered, across all sources.</p>
-    <p><a href="@(Context.ReturnPath ?? TestsWeb.ListPath)">Back to tests</a></p>
 </ShellLayout>
 
 @code {

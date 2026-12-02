@@ -1,8 +1,4 @@
 <ShellLayout Title="Job timeline issues" CurrentArea="WebAreas.Builds" Breadcrumbs="@Model.Context.BreadcrumbsFor(WebAreas.Builds, "Jobs")">
-    @if (Model.Context.ReturnPath is not null)
-    {
-        <p><a href="@Model.Context.ReturnPath">Back to build</a></p>
-    }
     @if (!Ready)
     {
         <StateNotice Kind="StateKind.NotReady" Heading="Jobs not available yet">

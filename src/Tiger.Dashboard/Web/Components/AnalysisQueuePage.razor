@@ -12,21 +12,18 @@
     {
         <StateNotice Kind="StateKind.NotFound" Heading="Build not found">
             <p>Build <code>@Identity.BuildId</code> in <code>@Identity.Organization/@Identity.Project</code> is not in Tiger's cache, so it cannot be analyzed.</p>
-            <p><a href="@CancelHref">Back to analysis</a></p>
         </StateNotice>
     }
     else if (Full is null)
     {
         <StateNotice Kind="StateKind.Error" Heading="Unknown analysis mode">
             <p>Choose <a href="@ModeHref(false)">Analysis</a> or <a href="@ModeHref(true)">Force full analysis</a>.</p>
-            <p><a href="@CancelHref">Back to analysis</a></p>
         </StateNotice>
     }
     else if (Model.QueueUnavailable is not null)
     {
         <StateNotice Kind="StateKind.Unavailable" Heading="Analysis cannot be queued">
             <p>@Model.QueueUnavailable</p>
-            <p><a href="@CancelHref">Back to analysis</a></p>
         </StateNotice>
     }
     else

@@ -169,6 +169,23 @@ public class TestFailurePagesTests : IDisposable
     }
 
     [Fact]
+    public async Task Help_RendersContextBreadcrumbWithoutReturnLink()
+    {
+        await using var app = await StartAsync();
+        var actual = await MainAsync(WebShellTests.CreateClient(app), "/tests/help?from=%2Ftests%3Ffilter%3Dtest%253AFoo");
+        Assert.Equal("""
+            200
+            <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/tests?filter=test%3AFoo">Tests</a></li><li aria-current="page">Filter help</li></ol></nav>
+                    <h1>Test filter help</h1>
+                    <p>Filters combine with AND. Use <code>test:</code>, <code>repo:</code>, <code>def:</code>, <code>kind:</code> (pr or ci), <code>pr:</code> (number), and <code>helix:</code> (on or off, default off). Separate fields with spaces; values cannot contain spaces.</p>
+                <p>Matching is case-insensitive substring matching by default. Use <code>*</code> as a wildcard or append <code>!</code> for exact matching. SQLite LIKE also recognizes <code>%</code> and <code>_</code> wildcards. Exact matching is case-sensitive.</p>
+                <p>Test names support comma-separated inclusions (OR) and exclusions (AND NOT). <code>test:Foo,!Bar,!Baz</code> includes Foo but excludes Bar and Baz; <code>test:!Flaky</code> excludes Flaky with no inclusion restriction. <code>test:Foo!</code> matches exactly Foo.</p>
+                <p>Example: <code>test:Serialization,!Flaky repo:roslyn def:*-CI kind:ci helix:off</code>. Unknown terms and invalid PR numbers are ignored and listed. Clear restores the default Helix exclusion.</p>
+                <p>The filter is stored only in the URL, never in the console's saved filter. The top 50 distinct names are ranked by matching failing builds across all sources. Detail and its latest 30 related builds are unfiltered, across all sources.</p></main>
+            """.ReplaceLineEndings("\n"), actual);
+    }
+
+    [Fact]
     public async Task List_RendersAggregateIdentityAndDefaultHelixExclusion()
     {
         await using var app = await StartAsync();
@@ -220,7 +237,6 @@ public class TestFailurePagesTests : IDisposable
             : "/tests/failure?name=Foo%2F%3CT%3E%20%26%20test&amp;from=%2Ftests%3Ffilter%3Dtest%253AFoo&amp;wrap=off";
         var error = selected ? "old &lt;error&gt;&#xA;full second line" : "new error";
         var stack = selected ? "old stack" : "new stack";
-        var back = selected ? "/builds/alpha/public/10" : "/tests?filter=test%3AFoo";
         Assert.Equal($$"""
             200
             <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li>{{originCrumb}}<li aria-current="page">Foo/&lt;T&gt; &amp; test</li></ol></nav>
@@ -257,7 +273,7 @@ public class TestFailurePagesTests : IDisposable
                             <td>main</td>
                             <td><time datetime="2026-11-30T10:00:00Z">2026-11-30 10:00</time></td>
                             <td><span class="ingestion ingestion-complete">Ingested</span></td></tr></tbody></table>
-                <p><a href="/agents/compose/test/{{(selected ? "alpha/public" : "beta/private")}}/100/1?name=Foo%2F%3CT%3E%20%26%20test&amp;from={{returnContext}}">Create agent task</a></p></section><p><a href="{{back}}">Return to origin</a></p></main>
+                <p><a href="/agents/compose/test/{{(selected ? "alpha/public" : "beta/private")}}/100/1?name=Foo%2F%3CT%3E%20%26%20test&amp;from={{returnContext}}">Create agent task</a></p></section></main>
             """.ReplaceLineEndings("\n"), actual);
     }
 
@@ -299,7 +315,7 @@ public class TestFailurePagesTests : IDisposable
                             <td>main</td>
                             <td><time datetime="2026-11-30T10:00:00Z">2026-11-30 10:00</time></td>
                             <td><span class="ingestion ingestion-complete">Ingested</span></td></tr></tbody></table>
-                <p><a href="/agents/compose/test/alpha/public/100/5?name=Helix.WorkItem&amp;from=%2Ftests%2Ffailure%3Fname%3DHelix.WorkItem%26wrap%3Doff">Create agent task</a></p></section><p><a href="/tests">Return to tests</a></p></main>
+                <p><a href="/agents/compose/test/alpha/public/100/5?name=Helix.WorkItem&amp;from=%2Ftests%2Ffailure%3Fname%3DHelix.WorkItem%26wrap%3Doff">Create agent task</a></p></section></main>
             """.ReplaceLineEndings("\n"), actual);
     }
 
@@ -314,7 +330,7 @@ public class TestFailurePagesTests : IDisposable
             <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/tests">Tests</a></li><li aria-current="page">FooBar</li></ol></nav>
                     <h1>Test failure</h1>
                     <section class="state state-not-found"><h2>Failure not found</h2>
-                <p>This failure or occurrence is not in Tiger's cache. It may have been removed by retention, or it was never ingested. An expired occurrence is never replaced with a newer failure.</p></section><p><a href="/tests">Return to tests</a></p></main>
+                <p>This failure or occurrence is not in Tiger's cache. It may have been removed by retention, or it was never ingested. An expired occurrence is never replaced with a newer failure.</p></section></main>
             """.ReplaceLineEndings("\n"), actual);
     }
 
@@ -386,7 +402,7 @@ public class TestFailurePagesTests : IDisposable
         var unwrappedUrl = Link(latest, "Disable wrapping");
         var unwrapped = Document(await MainAsync(client, unwrappedUrl));
         var build = Document(await MainAsync(client, unwrapped.Descendants("a").First(a => a.Value == "#10").Attribute("href")!.Value));
-        var returnUrl = Link(build, "Back to failure");
+        var returnUrl = Link(build, "Tests");
         Assert.Equal(unwrappedUrl, returnUrl);
         var returned = Document(await MainAsync(client, returnUrl));
         Assert.Equal("""
@@ -400,7 +416,7 @@ public class TestFailurePagesTests : IDisposable
                 string.Join("\n", returned.Descendants("pre").Select(e => e.Value)),
                 string.Join("\n", returned.Descendants("pre").Select(e => (string?)e.Attribute("class")))));
         var restored = Document(await MainAsync(client, Link(returned, "Originating occurrence")));
-        Assert.Equal("/builds/alpha/public/10?from=%2Fbuilds%3Ffilter%3Drepo%253Aparser", Link(restored, "Return to origin"));
+        Assert.Equal("/builds/alpha/public/10?from=%2Fbuilds%3Ffilter%3Drepo%253Aparser", Link(restored, "Builds"));
     }
 
     [Fact]
@@ -429,7 +445,7 @@ public class TestFailurePagesTests : IDisposable
                 <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/tests">Tests</a></li><li aria-current="page">Foo</li></ol></nav>
                         <h1>Test failure</h1>
                         <section class="state state-not-ready"><h2>Tests not available yet</h2>
-                    <p>Tiger is still starting its background services. Reload this page in a moment.</p></section><p><a href="/tests">Return to tests</a></p></main>
+                    <p>Tiger is still starting its background services. Reload this page in a moment.</p></section></main>
                 """.ReplaceLineEndings("\n"),
                 await MainAsync(client, "/tests") + "\n" + await MainAsync(client, "/tests/failure?name=Foo"));
         }

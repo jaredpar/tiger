@@ -84,7 +84,7 @@ public class DiagnosticsPagesTests : IDisposable
         var client = WebShellTests.CreateClient(app);
         var (status, page) = await ReadAsync(client, "/builds/alpha/public/10/jobs?from=%2Fbuilds%2Falpha%2Fpublic%2F10");
         Assert.Equal(200, status);
-        Assert.Equal("/builds/alpha/public/10", Link(page, "Back to build"));
+        Assert.Equal("/builds/alpha/public/10", Link(page, "Builds"));
         Assert.Equal(Html("""
             <section aria-label="Grouped timeline issues">
               <nav class="list-nav" aria-label="Timeline display">
@@ -181,12 +181,11 @@ public class DiagnosticsPagesTests : IDisposable
         var (_, failure) = await ReadAsync(client, failureUrl);
         var (_, fromFailure) = await ReadAsync(client, Link(failure, "Work-item detail and files"));
         Assert.Equal(200, status);
-        Assert.Equal(buildUrl, Link(fromBuild, "Back to originating view"));
+        Assert.Equal(buildUrl, Link(fromBuild, "Builds"));
         // The failure model canonicalizes its query parameter order.
         Assert.Equal("/tests/failure/alpha/public/100/5?name=Helix.WorkItem&from=%2Fbuilds%2Falpha%2Fpublic%2F10&wrap=off",
-            Link(fromFailure, "Back to originating view"));
-        var detail = Html(Section(fromBuild, "Helix work-item diagnostics").ToString());
-        Assert.Equal(Html("""
+            Link(fromFailure, "Tests"));
+        var detail = Html("""
             <section class="helix-detail" aria-label="Helix work-item diagnostics">
               <section class="state state-error"><h2>Helix dead letter</h2>
                 <p>Infrastructure failure, not a real test failure.</p></section>
@@ -200,8 +199,17 @@ public class DiagnosticsPagesTests : IDisposable
               <h4>Cached files</h4>
               <ul class="helix-files"><li class="wrap"><a href="https://example.com/log" target="_blank" rel="noopener noreferrer">console.log</a></li></ul>
             </section>
-            """), detail);
-        Assert.Equal(detail, Html(Section(fromFailure, "Helix work-item diagnostics").ToString()));
+            """);
+        Assert.Equal(Html($"""
+            <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol>
+              <li><a href="/">Tiger</a></li><li><a href="{buildUrl}">Builds</a></li><li aria-current="page">Helix work item</li>
+            </ol></nav><h1>Helix work item</h1>{detail}</main>
+            """), Html(fromBuild.ToString()));
+        Assert.Equal(Html($"""
+            <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol>
+              <li><a href="/">Tiger</a></li><li><a href="/tests/failure/alpha/public/100/5?name=Helix.WorkItem&amp;from=%2Fbuilds%2Falpha%2Fpublic%2F10&amp;wrap=off">Tests</a></li><li aria-current="page">Helix work item</li>
+            </ol></nav><h1>Helix work item</h1>{detail}</main>
+            """), Html(fromFailure.ToString()));
         var embedded = new XElement(Section(failure, "Helix work-item diagnostics"));
         embedded.Elements("p").Single(e => e.Value == "Work-item detail and files").Remove();
         Assert.Equal(detail, Html(embedded.ToString()));
@@ -235,7 +243,11 @@ public class DiagnosticsPagesTests : IDisposable
         });
         var (status, page) = await ReadAsync(WebShellTests.CreateClient(app), "/helix/work-item?job=job&item=wi&from=https%3A%2F%2Fevil.example");
         Assert.Equal(200, status);
-        Assert.Equal("", string.Join(",", page.Descendants("a").Where(a => a.Value == "Back to originating view").Select(a => a.Attribute("href")!.Value)));
+        Assert.Equal(Html("""
+            <nav class="breadcrumbs" aria-label="Breadcrumb"><ol>
+              <li><a href="/">Tiger</a></li><li><a href="/builds">Builds</a></li><li aria-current="page">Helix work item</li>
+            </ol></nav>
+            """), Html(page.Descendants("nav").Single(e => (string?)e.Attribute("class") == "breadcrumbs").ToString()));
         var exitClass = exitCode is null ? "secondary" : exitCode == 0 ? "result-succeeded" : "error-text";
         Assert.Equal(Html($"""
             <section class="helix-detail" aria-label="Helix work-item diagnostics">
@@ -326,7 +338,7 @@ public class DiagnosticsPagesTests : IDisposable
             """.ReplaceLineEndings("\n"), string.Join("\n", new[] { capped, expanded }.Select(main =>
                 string.Join(",", main.Descendants("a").Where(a => a.Attribute("href")!.Value.StartsWith("/helix/", StringComparison.Ordinal)).Select(a => a.Value)))));
         var (_, detail) = await ReadAsync(client, Link(expanded, "wi16"));
-        Assert.Equal("/builds/beta/private/10?helix=all", Link(detail, "Back to originating view"));
+        Assert.Equal("/builds/beta/private/10?helix=all", Link(detail, "Builds"));
         Assert.Equal("/builds/beta/private/10", Link(expanded, "Show first 15 work items"));
     }
 
@@ -342,6 +354,23 @@ public class DiagnosticsPagesTests : IDisposable
         var kind = expectedStatus == 404 ? "not-found" : "not-ready";
         Assert.Equal(Html($"""<section class="state state-{kind}"><h2>{heading}</h2><p>{message}</p></section>"""),
             Html(main.Descendants("section").Single().ToString()));
+    }
+
+    [Fact]
+    public async Task Jobs_MissingBuildPreservesOriginBreadcrumbWithoutBackLink()
+    {
+        await using var app = await StartAsync();
+        var (status, page) = await ReadAsync(WebShellTests.CreateClient(app),
+            "/builds/alpha/wrong/10/jobs?from=%2Fbuilds%2Falpha%2Fpublic%2F10");
+        Assert.Equal(404, status);
+        Assert.Equal(Html("""
+            <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol>
+              <li><a href="/">Tiger</a></li><li><a href="/builds/alpha/public/10">Builds</a></li><li aria-current="page">Jobs</li>
+            </ol></nav><h1>Job timeline issues</h1>
+              <section class="state state-not-found"><h2>Build not found</h2>
+                <p>This build is not in Tiger's cache. It may have been removed by retention, or it was never ingested.</p>
+              </section></main>
+            """), Html(page.ToString()));
     }
 
     [Fact]

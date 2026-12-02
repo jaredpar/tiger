@@ -1154,7 +1154,7 @@ worksheet.
   **query parameters** (for example `?from=build:{org}/{project}/{id}&filter=...`),
   so normal back/forward, reload and deep links work.
 - The route's page component resolves identity and data, parses context into a
-  small typed context record, derives breadcrumbs and return links from it, and
+  small typed context record, derives breadcrumbs from it, and
   passes data plus context as explicit parameters to the **shared component**
   that owns the experience (see [Shared component ownership](#shared-component-ownership)).
   Shared components never branch on route names or the caller's identity.
