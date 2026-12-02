@@ -165,8 +165,9 @@ internal static class AnalysisWeb
         var build = runtime is null ? null : BuildQueries.GetBuild(runtime.Database, organization, project, buildId);
         var analysis = build is null ? null : runtime!.Database.GetBuildAnalysis(organization, buildId);
         var download = context.Request.Query["download"] == "1";
+        var showAll = context.Request.Query["all"] == "1";
         var log = analysis is null ? null
-            : AnalysisQueries.ReadLog(analysis.LogPath, download ? 0 : AnalysisQueries.LogDisplayLimit, LogDirectory(runtime!));
+            : AnalysisQueries.ReadLog(analysis.LogPath, download ? 0 : showAll ? null : AnalysisQueries.LogDisplayLimit, LogDirectory(runtime!));
         if (download && log is { State: AnalysisLogState.Available })
         {
             var name = $"tiger-analysis-{organization}-{project}-{buildId.ToString(CultureInfo.InvariantCulture)}.md";

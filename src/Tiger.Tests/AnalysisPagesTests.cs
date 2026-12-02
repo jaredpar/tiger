@@ -512,30 +512,77 @@ public partial class AnalysisPagesTests : IDisposable
             """), actual);
     }
 
-    [Fact]
-    public async Task Log_Large_IsCappedWithNotice()
+    [Theory]
+    [InlineData("")]
+    [InlineData("?all=0")]
+    [InlineData("?all=true")]
+    public async Task Log_Large_IsCappedWithNotice(string query)
     {
         await using var app = await StartAsync();
-        var actual = await GetMainAsync(WebShellTests.CreateClient(app), "/analysis/dnceng/public/7/log");
+        var actual = await GetMainAsync(WebShellTests.CreateClient(app), "/analysis/dnceng/public/7/log" + query);
         Assert.Equal(Expected("""
             200
             <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/analysis/dnceng/public/7">#7</a></li><li aria-current="page">Transcript</li></ol></nav>
                     <h1>Transcript #7</h1>
-                    <nav class="list-nav" aria-label="Transcript navigation"><a href="/analysis/dnceng/public/7/log?download=1" download>Download full transcript</a></nav><p class="notice" role="status">This transcript is 9.8 KB; only the first 10,000 characters are shown. Download it to read the rest.</p><div class="markdown"><p>{a x 10000}</p>
+                    <nav class="list-nav" aria-label="Transcript navigation"><a href="/analysis/dnceng/public/7/log?download=1" download>Download full transcript</a><a href="/analysis/dnceng/public/7/log?all=1">Show all</a></nav><p class="notice" role="status">This transcript is 9.8 KB; only the first 10,000 characters are shown. Select Show all to read the entire transcript inline, or download it.</p><div class="markdown"><p>{a x 10000}</p>
             </div></main>
             """),
             actual.Replace(new string('a', AnalysisQueries.LogDisplayLimit), "{a x 10000}"));
     }
 
     [Theory]
-    [InlineData(4, "none")]
-    [InlineData(8, "outside")]
-    [InlineData(9, "missing")]
-    [InlineData(6, "no-analysis")]
-    public async Task Log_Unavailable_IsExplicitNotFound(int buildId, string name)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Log_Large_PreservesContextWhenShowingAll(bool showAll)
     {
         await using var app = await StartAsync();
-        var actual = await GetMainAsync(WebShellTests.CreateClient(app), $"/analysis/dnceng/public/{buildId}/log");
+        var actual = await GetMainAsync(WebShellTests.CreateClient(app),
+            "/analysis/dnceng/public/7/log?from=%2Fanalysis%3Ffilter%3Dfailed" + (showAll ? "&all=1" : ""));
+        var content = new string('a', AnalysisQueries.LogDisplayLimit) + (showAll ? "TAIL" : "");
+        var showAllLink = showAll ? "" : """<a href="/analysis/dnceng/public/7/log?all=1&amp;from=%2Fanalysis%3Ffilter%3Dfailed">Show all</a>""";
+        var notice = showAll ? "" : """<p class="notice" role="status">This transcript is 9.8 KB; only the first 10,000 characters are shown. Select Show all to read the entire transcript inline, or download it.</p>""";
+        Assert.Equal(Expected($"""
+            200
+            <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/analysis?filter=failed">#7</a></li><li aria-current="page">Transcript</li></ol></nav>
+                    <h1>Transcript #7</h1>
+                    <nav class="list-nav" aria-label="Transcript navigation"><a href="/analysis/dnceng/public/7/log?download=1" download>Download full transcript</a>{showAllLink}</nav>{notice}<div class="markdown"><p>{content}</p>
+            </div></main>
+            """), actual);
+    }
+
+    [Theory]
+    [InlineData(10_000)]
+    [InlineData(1_000_000)]
+    public async Task Log_ShowAll_RendersCompleteMarkdown(int prefixLength)
+    {
+        await using var app = await StartAsync();
+        var prefix = new string('a', prefixLength);
+        File.WriteAllText(Path.Combine(LogDirectory, "7.md"), prefix + "\n\n**TAIL**\n\n<script>alert(1)</script>");
+        var actual = await GetMainAsync(WebShellTests.CreateClient(app), "/analysis/dnceng/public/7/log?all=1");
+        Assert.Equal(Expected($"""
+            200
+            <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/analysis/dnceng/public/7">#7</a></li><li aria-current="page">Transcript</li></ol></nav>
+                    <h1>Transcript #7</h1>
+                    <nav class="list-nav" aria-label="Transcript navigation"><a href="/analysis/dnceng/public/7/log?download=1" download>Download full transcript</a></nav><div class="markdown"><p>{prefix}</p>
+            <p><strong>TAIL</strong></p>
+            <p>&lt;script&gt;alert(1)&lt;/script&gt;</p>
+            </div></main>
+            """), actual);
+    }
+
+    [Theory]
+    [InlineData(4, "none", "")]
+    [InlineData(8, "outside", "")]
+    [InlineData(9, "missing", "")]
+    [InlineData(6, "no-analysis", "")]
+    [InlineData(4, "none", "?all=1")]
+    [InlineData(8, "outside", "?all=1")]
+    [InlineData(9, "missing", "?all=1")]
+    [InlineData(6, "no-analysis", "?all=1")]
+    public async Task Log_Unavailable_IsExplicitNotFound(int buildId, string name, string query)
+    {
+        await using var app = await StartAsync();
+        var actual = await GetMainAsync(WebShellTests.CreateClient(app), $"/analysis/dnceng/public/{buildId}/log" + query);
         var expected = name switch
         {
             "none" => """
@@ -571,11 +618,13 @@ public partial class AnalysisPagesTests : IDisposable
         Assert.Equal(Expected(expected), actual);
     }
 
-    [Fact]
-    public async Task Log_Download_ReturnsWholeFileAsAttachment()
+    [Theory]
+    [InlineData("")]
+    [InlineData("&all=1")]
+    public async Task Log_Download_ReturnsWholeFileAsAttachment(string query)
     {
         await using var app = await StartAsync();
-        var response = await WebShellTests.CreateClient(app).GetAsync("/analysis/dnceng/public/7/log?download=1");
+        var response = await WebShellTests.CreateClient(app).GetAsync("/analysis/dnceng/public/7/log?download=1" + query);
         var body = await response.Content.ReadAsStringAsync();
         var actual = string.Join("\n",
             $"{(int)response.StatusCode} {response.Content.Headers.ContentType}",
