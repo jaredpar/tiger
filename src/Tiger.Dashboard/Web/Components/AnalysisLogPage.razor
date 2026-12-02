@@ -1,5 +1,5 @@
-@* ANL-4: the analysis transcript. Shows the first AnalysisQueries.LogDisplayLimit characters
-   rendered as Markdown and offers the whole file as a download. Only logs inside Tiger's analysis
+@* ANL-4: the analysis transcript. Previews the first AnalysisQueries.LogDisplayLimit characters
+   as Markdown, with opt-in full rendering and download. Only logs inside Tiger's analysis
    log directory are served; every other state says why the transcript is not shown. *@
 <ShellLayout Title="@Title" CurrentArea="WebAreas.Analysis" Breadcrumbs="@Crumbs">
     @if (!Ready)
@@ -34,10 +34,14 @@
         <nav class="list-nav" aria-label="Transcript navigation">
             <a href="@BackHref">Back to analysis</a>
             <a href="@DownloadHref" download>Download full transcript</a>
+            @if (Log.IsTruncated)
+            {
+                <a href="@ShowAllHref">Show all</a>
+            }
         </nav>
         @if (Log.IsTruncated)
         {
-            <p class="notice" role="status">This transcript is @FormatSize(Log.SizeBytes); only the first @AnalysisQueries.LogDisplayLimit.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) characters are shown. Download it to read the rest.</p>
+            <p class="notice" role="status">This transcript is @FormatSize(Log.SizeBytes); only the first @AnalysisQueries.LogDisplayLimit.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) characters are shown. Select Show all to read the entire transcript inline, or download it.</p>
         }
         <MarkdownView Source="@Log.Content" />
     }
@@ -69,6 +73,8 @@
     private string BackHref => Context.ReturnPath ?? DetailPath;
 
     private string DownloadHref => DetailPath + "/log?download=1";
+
+    private string ShowAllHref => BuildsWeb.WithContext(DetailPath + "/log?all=1", Context);
 
     private IReadOnlyList<Breadcrumb> Crumbs =>
     [
