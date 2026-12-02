@@ -139,6 +139,12 @@ public sealed class ApplicationTests : IDisposable
         process.StartInfo.Environment[TigerEnvironment.TigerHomeVariable] = _directory;
         process.StartInfo.Environment["NO_COLOR"] = "1";
         process.StartInfo.Environment["COLUMNS"] = "80";
+        process.StartInfo.Environment["TERM"] = "dumb";
+        // Spectre enables ANSI decorations (e.g. bold defaults) when it detects a CI host.
+        foreach (var variable in new[] { "CI", "GITHUB_ACTIONS", "TF_BUILD", "GITLAB_CI", "TRAVIS", "APPVEYOR", "JENKINS_URL", "TEAMCITY_VERSION", "bamboo_buildNumber", "BITBUCKET_BUILD_NUMBER", "CONTINUOUS_INTEGRATION" })
+        {
+            process.StartInfo.Environment.Remove(variable);
+        }
         process.Start();
         process.StandardInput.Close();
         var output = process.StandardOutput.ReadToEndAsync();
