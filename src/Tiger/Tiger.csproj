@@ -1,4 +1,6 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<!-- The Razor SDK (not Microsoft.NET.Sdk.Web) compiles the web shell's .razor components without
+     web SDK conventions such as appsettings.json or launchSettings-driven URLs. -->
+<Project Sdk="Microsoft.NET.Sdk.Razor">
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -7,22 +9,43 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>tiger</ToolCommandName>
     <PackageId>tiger</PackageId>
+    <!-- Browser assets are embedded resources served by known endpoints, so they work identically
+         under `dotnet run` and the packed global tool. Static web assets and scoped CSS bundles are
+         not used. -->
+    <ScopedCssEnabled>false</ScopedCssEnabled>
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
   </PropertyGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Tiger.Tests" />
   </ItemGroup>
 
+  <!-- ASP.NET Core shared framework for the in-process `tiger serve` host. A FrameworkReference
+       (rather than Microsoft.NET.Sdk.Web) avoids web SDK conventions such as appsettings.json and
+       launchSettings-driven URLs that could widen the loopback-only binding. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Web\tiger.css" LogicalName="Tiger.Web.tiger.css" />
+    <EmbeddedResource Include="Web\status.js" LogicalName="Tiger.Web.status.js" />
+    <EmbeddedResource Include="Web\agents.js" LogicalName="Tiger.Web.agents.js" />
+  </ItemGroup>
+
   <ItemGroup>
     <Content Include="skills\**\*.md" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The Razor SDK treats project .json files as content; keep the developer-only launch profile
+         out of build output and the tool package. -->
+    <Content Remove="Properties\launchSettings.json" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Azure.Identity" Version="1.21.0" />
     <PackageReference Include="GitHub.Copilot.SDK" Version="1.0.22" />
+    <PackageReference Include="Markdig" Version="1.6.0" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.13" />
     <PackageReference Include="ModelContextProtocol" Version="*-*" />
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="*" />
     <PackageReference Include="Spectre.Console.Cli" Version="0.57.2" />
   </ItemGroup>
 

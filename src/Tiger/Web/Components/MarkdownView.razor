@@ -1,0 +1,72 @@
+@* The shared Markdown viewer (first consumer ANL-2/ANL-4; reused by health reports and agent
+   output). Raw HTML in the source is disabled (rendered as text), only http(s), relative and
+   fragment link targets are kept (other links and external images keep only their text), and
+   external links open with noopener noreferrer. *@
+@using Markdig
+@using Markdig.Syntax
+@using Markdig.Syntax.Inlines
+@using Markdig.Renderers.Html
+<div class="markdown">@((MarkupString)Render(Source))</div>
+
+@code {
+    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
+        .UsePipeTables()
+        .UseAutoLinks()
+        .DisableHtml()
+        .Build();
+
+    [Parameter, EditorRequired]
+    public required string Source { get; set; }
+
+    public static string Render(string source)
+    {
+        var document = Markdown.Parse(source, Pipeline);
+        foreach (var link in document.Descendants<LinkInline>().ToList())
+        {
+            if (IsSafeLocal(link.Url))
+            {
+                continue;
+            }
+
+            if (!link.IsImage && DiagnosticsWeb.SafeExternalUrl(link.Url) is not null)
+            {
+                link.GetAttributes().AddProperty("rel", "noopener noreferrer");
+                link.GetAttributes().AddProperty("target", "_blank");
+                continue;
+            }
+
+            // Unsafe links and external images (blocked by the CSP) keep only their text. Children
+            // are moved with InsertAfter because Markdig's InsertBefore breaks the parent's child chain.
+            Inline anchor = link;
+            var child = link.FirstChild;
+            while (child is not null)
+            {
+                var next = child.NextSibling;
+                child.Remove();
+                anchor.InsertAfter(child);
+                anchor = child;
+                child = next;
+            }
+
+            link.Remove();
+        }
+
+        foreach (var link in document.Descendants<AutolinkInline>().ToList())
+        {
+            if (DiagnosticsWeb.SafeExternalUrl(link.Url) is null)
+            {
+                link.ReplaceBy(new LiteralInline(link.Url));
+            }
+            else
+            {
+                link.GetAttributes().AddProperty("rel", "noopener noreferrer");
+                link.GetAttributes().AddProperty("target", "_blank");
+            }
+        }
+
+        return document.ToHtml(Pipeline);
+    }
+
+    private static bool IsSafeLocal(string? url) =>
+        url is not null && (url.StartsWith('#') || NavigationContext.IsSafeLocalPath(url));
+}

@@ -22,53 +22,28 @@ public sealed class DashboardCommand : AsyncCommand
 
     public override async Task<int> ExecuteAsync(CommandContext context, CancellationToken ct)
     {
-        var tigerContext = TigerUtils.CreateContext();
-        var db = tigerContext.GetDatabase();
-        var config = tigerContext.Config;
-        var serviceLog = new ServiceLog();
-
-        // Ensure skills are registered for Copilot CLI
-        SkillsRegistration.EnsureSkillsRegistered();
-
-        var clientFactory = new AzdoClientFactory(tigerContext.AzureCredential);
+        // One service owner per data directory (RUN-4); taken before any service starts.
+        using var ownershipLock = TigerOwnershipLock.AcquireOrReport(
+            AnsiConsole.Console,
+            TigerUtils.GetConfigDirectory(),
+            TigerOwnerInfo.ForCurrentProcess(TigerOwnerInfo.DashboardMode));
+        if (ownershipLock is null)
+        {
+            return 1;
+        }
 
         // Start all background services unconditionally — they no-op if no sources configured
-        var ingestion = new BuildIngestionService(db, clientFactory, serviceLog);
-
-        var knownIssues = new KnownIssueService(config, db, serviceLog);
-        knownIssues.Start();
-
-        var analysisAgent = new BuildAnalysisService(db, clientFactory, knownIssues, serviceLog);
-        ingestion.OnBuildIngested += analysisAgent.OnBuildIngested;
-
-        ingestion.Start();
-        analysisAgent.Start();
-
-        var poller = new BuildPoller(config, db, clientFactory, serviceLog);
-        poller.OnNewBuilds = ingestion.InsertBuildsAsync;
-        poller.Start();
-
-        var healthAgent = new HealthAgentService(config, db, serviceLog);
-        healthAgent.Start();
-
-        var retention = new BuildRetentionService(config, db, serviceLog);
-        retention.Start();
-
-        var backfill = new BuildBackfillService(config, db, ingestion, clientFactory, serviceLog);
-        backfill.Start();
+        var runtime = TigerRuntime.Create();
+        await runtime.StartAsync();
 
         try
         {
-            await RunMenuLoopAsync(tigerContext, db, clientFactory, backfill, analysisAgent, ingestion, serviceLog, ct);
+            await RunMenuLoopAsync(runtime.Context, runtime.Database, runtime.ClientFactory, runtime.Backfill, runtime.Analysis, runtime.Ingestion, runtime.ServiceLog, ct);
         }
         finally
         {
             AnsiConsole.MarkupLine("[yellow]Stopping services...[/]");
-            await ingestion.StopAsync();
-            await poller.StopAsync();
-            await backfill.StopAsync();
-            await retention.StopAsync();
-            await analysisAgent.StopAsync();
+            await runtime.StopAsync();
         }
 
         return 0;

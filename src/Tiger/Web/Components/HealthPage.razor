@@ -1,0 +1,135 @@
+<ShellLayout Title="@Title" CurrentArea="WebAreas.Health" Breadcrumbs="@Crumbs">
+    @if (Error is not null)
+    {
+        <StateNotice Kind="StateKind.Error" Heading="Health notice"><p>@Error</p></StateNotice>
+    }
+    @if (Report is null)
+    {
+        @if (Reports is { Count: 0 })
+        {
+            <StateNotice Kind="StateKind.Empty" Heading="No health reports yet"><p>Reports appear here after the health agent saves an evaluation. It checks every 15 minutes.</p></StateNotice>
+        }
+        else if (Reports is not null && Error is null)
+        {
+            <ul>
+                @foreach (var report in Reports)
+                {
+                    <li><a href="@HealthWeb.PathFor(report)">@report.Label</a></li>
+                }
+            </ul>
+        }
+    }
+    else
+    {
+        <nav class="list-nav" aria-label="Health navigation">
+            <a href="/health">All health reports</a>
+            <a href="@DetailPath">Current report</a>
+            <a href="@(DetailPath + "/runs")">View runs</a>
+        </nav>
+        @if (Operation is not null)
+        {
+            <section class="notice" role="status">
+                <h2>@(Operation.Kind == "gist" ? "Public gist" : "Health evaluation"): @Operation.State</h2>
+                <p>@Operation.Message</p>
+                @if (Operation.ReusedOperationId is not null)
+                {
+                    <a href="@(DetailPath + "?operation=" + Operation.ReusedOperationId)">View existing publication</a>
+                }
+                @if (Operation.Url is not null)
+                {
+                    <a href="@Operation.Url" target="_blank" rel="noopener noreferrer">@Operation.Url</a>
+                }
+            </section>
+        }
+        @if (View == "runs")
+        {
+            @if (Runs is { Count: > 0 })
+            {
+                <ol>
+                    @foreach (var run in Runs)
+                    {
+                        <li><a href="@(DetailPath + "/runs/" + run)">@run.Replace("_", " ")</a></li>
+                    }
+                </ol>
+            }
+            else
+            {
+                <StateNotice Kind="StateKind.Empty" Heading="No saved runs"><p>No historical logs are available for this report.</p></StateNotice>
+            }
+        }
+        else if (Content is { State: AnalysisLogState.Available })
+        {
+            @if (View == "gist" && Operation is not null)
+            {
+                <h2>Publish public gist?</h2>
+                <p>This creates a public GitHub gist using your gh CLI account. Anyone can read it. Review the exact snapshot below, including any sensitive report content.</p>
+                <p>The previewed snapshot is published even if the current report changes. Leaving or canceling this page publishes nothing. Confirming once continues in the background if you leave.</p>
+                <form method="post" action="@(DetailPath + "/gist")">
+                    <input type="hidden" name="@TokenField" value="@Token">
+                    <input type="hidden" name="operation" value="@Operation.Id">
+                    <button type="submit">Publish public gist</button>
+                    <a href="@DetailPath">Cancel</a>
+                </form>
+            }
+            else if (Run is null)
+            {
+                @if (Unavailable is null)
+                {
+                    <form method="post" action="@(DetailPath + "/rerun")">
+                        <input type="hidden" name="@TokenField" value="@Token">
+                        <button type="submit">Re-run health evaluation</button>
+                    </form>
+                }
+                else
+                {
+                    <p class="notice">@Unavailable</p>
+                }
+                <p><a href="@(DetailPath + "/gist")">Publish public gist</a></p>
+            }
+            <p><a href="@(DocumentPath + "?download=1" + (View == "gist" ? "&operation=" + Operation?.Id : ""))">Read full report</a></p>
+            <DocumentView Content="@Content.Content" Path="@DocumentPath" Source="@Source" Truncated="@Content.IsTruncated"
+                          QuerySuffix="@(View == "gist" ? "&operation=" + Operation?.Id : Operation is null ? "" : "&operation=" + Operation.Id)" />
+        }
+        else if (View != "runs" && Error is null)
+        {
+            <StateNotice Kind="StateKind.NotFound" Heading="Report file not available">
+                <p>@MissingReason</p>
+            </StateNotice>
+            @if (Run is null && Unavailable is null)
+            {
+                <form method="post" action="@(DetailPath + "/rerun")">
+                    <input type="hidden" name="@TokenField" value="@Token">
+                    <button type="submit">Re-run health evaluation</button>
+                </form>
+            }
+        }
+    }
+</ShellLayout>
+
+@code {
+    [Parameter] public IReadOnlyList<HealthReport>? Reports { get; set; }
+    [Parameter] public HealthReport? Report { get; set; }
+    [Parameter] public string View { get; set; } = "";
+    [Parameter] public string? Run { get; set; }
+    [Parameter] public IReadOnlyList<string>? Runs { get; set; }
+    [Parameter] public AnalysisLogContent? Content { get; set; }
+    [Parameter] public bool Source { get; set; }
+    [Parameter] public HealthOperation? Operation { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public string? Unavailable { get; set; }
+    [Parameter] public string TokenField { get; set; } = "";
+    [Parameter] public string? Token { get; set; }
+    private string DetailPath => Report is null ? "/health" : HealthWeb.PathFor(Report);
+    private string DocumentPath => DetailPath + (View == "gist" ? "/gist" : Run is null ? "" : "/runs/" + Run);
+    private string Title => Report is null ? "Health" : $"{Report.Label}" + (View == "gist" ? " - Publish public gist" : View == "runs" ? " - Runs" : Run is null ? "" : $" - {Run}");
+    private IReadOnlyList<Breadcrumb> Crumbs => Report is null
+        ? [new("Tiger", "/"), new("Health")]
+        : [new("Tiger", "/"), new("Health", "/health"), new(Report.Label, DetailPath)];
+    private string MissingReason => Content?.State switch
+    {
+        AnalysisLogState.Unreadable => $"The report could not be read: {Content.Error}",
+        AnalysisLogState.OutsideLogDirectory => "This report points outside the health store and is not served.",
+        _ => Run is null ? "The current state file is missing. Historical runs may still be available."
+            : "This historical log is missing. It may have been removed by retention (only the latest 10 runs are kept).",
+    };
+}

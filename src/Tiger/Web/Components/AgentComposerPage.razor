@@ -1,0 +1,23 @@
+<ShellLayout Title="Create agent task" CurrentArea="WebAreas.Agents"
+             Breadcrumbs="@(new Breadcrumb[] { new("Tiger", "/"), new("Agents", "/agents"), new("Create agent task") })">
+    @if (Error is not null)
+    {
+        <StateNotice Kind="StateKind.Error" Heading="Task submission notice"><p>@Error</p></StateNotice>
+    }
+    @if (Draft is not null)
+    {
+        <AgentTaskComposer Draft="@Draft" Entry="@Entry" TokenField="@TokenField" Token="@Token"
+                           FormPath="@FormPath" Name="@Name" Instructions="@Instructions" />
+    }
+</ShellLayout>
+
+@code {
+    [Parameter] public AgentTaskDraft? Draft { get; set; }
+    [Parameter] public AgentSubmission? Entry { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public string TokenField { get; set; } = "";
+    [Parameter] public string? Token { get; set; }
+    [Parameter] public string? FormPath { get; set; }
+    [Parameter] public string Name { get; set; } = "";
+    [Parameter] public string Instructions { get; set; } = "";
+}

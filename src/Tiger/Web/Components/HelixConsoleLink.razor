@@ -1,0 +1,20 @@
+@if (!string.IsNullOrWhiteSpace(Job) && !string.IsNullOrWhiteSpace(WorkItem))
+{
+    <p><a href="@ConsoleUrl" target="_blank" rel="noopener noreferrer">Helix console log</a></p>
+    @if (CachedUri is not null && DiagnosticsWeb.SafeExternalUrl(CachedUri) is null)
+    {
+        <p class="error-text">Cached console URL is invalid; the standard Helix console endpoint is linked instead.</p>
+    }
+}
+else
+{
+    <p class="secondary">Work-item identity is missing; a console link is not available.</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public required string Job { get; set; }
+    [Parameter] public string? WorkItem { get; set; }
+    [Parameter] public string? CachedUri { get; set; }
+    private string? ConsoleUrl => DiagnosticsWeb.SafeExternalUrl(CachedUri) ??
+        (WorkItem is null ? null : HelixClient.GetConsoleUrl(Job, WorkItem));
+}

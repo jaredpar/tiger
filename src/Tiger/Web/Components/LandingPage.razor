@@ -1,0 +1,13 @@
+<ShellLayout Title="Command center" Breadcrumbs="@Crumbs">
+    <p>Background services (build polling, ingestion, analysis, health and retention) run in this <code>tiger serve</code> process. Closing this page does not stop them.</p>
+    <ul class="area-list">
+        @foreach (var area in WebAreas.All)
+        {
+            <li><a href="@area.Path">@area.Label</a> <span>@area.Description</span></li>
+        }
+    </ul>
+</ShellLayout>
+
+@code {
+    private static readonly IReadOnlyList<Breadcrumb> Crumbs = [new("Tiger")];
+}

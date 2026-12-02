@@ -1,0 +1,51 @@
+<section aria-label="Grouped timeline issues">
+    <nav class="list-nav" aria-label="Timeline display">
+        <a href="@Model.Url(errorsOnly: !Model.ErrorsOnly)">@(Model.ErrorsOnly ? "Show all severities" : "Errors only")</a>
+        <a href="@Model.Url(wrap: !Model.Wrap)">@(Model.Wrap ? "Disable wrapping" : "Enable wrapping")</a>
+        <a href="@Model.Url(expand: !Model.Expand)">@(Model.Expand ? "Show first 10 per job" : "Show all issues per job")</a>
+    </nav>
+    <p>@(Model.ErrorsOnly ? "Showing errors only." : "Showing all severities.") @Model.Issues.Count cached issues in total. Full messages are preserved; unwrapped messages scroll horizontally.</p>
+    @if (Model.Issues.Count == 0)
+    {
+        <p class="secondary">No timeline issues recorded for this build.</p>
+    }
+    else if (!VisibleIssues.Any())
+    {
+        <p class="secondary">No errors match the severity filter. Other cached issues are hidden; select Show all severities to see them.</p>
+    }
+    @foreach (var group in VisibleIssues.GroupBy(issue => issue.Job))
+    {
+        var all = Model.Issues.Where(issue => issue.Job == group.Key).ToList();
+        var matching = group.ToList();
+        var shown = Model.Expand ? matching : matching.Take(JobIssuesModel.IssueLimit).ToList();
+        <h2 class="wrap">@group.Key</h2>
+        <p>@all.Count(issue => issue.Type == "error") errors, @all.Count(issue => issue.Type == "warning") warnings; showing @shown.Count of @matching.Count matching issues (@(matching.Count - shown.Count) remaining).</p>
+        <ol class="job-issues">
+            @foreach (var issue in shown)
+            {
+                <li>
+                    <p class="wrap"><strong class="@(issue.Type == "error" ? "error-text" : "result-partial")">@issue.Type</strong>: @issue.Record</p>
+                    <pre class="@(Model.Wrap ? "diagnostic wrapped" : "diagnostic")">@issue.Message</pre>
+                    @if (DiagnosticsWeb.SafeExternalUrl(issue.LogUrl) is { } url)
+                    {
+                        <p><a href="@url" target="_blank" rel="noopener noreferrer">Task log</a></p>
+                    }
+                    else if (issue.LogUrl is not null)
+                    {
+                        <p class="error-text">Task log link is invalid.</p>
+                    }
+                </li>
+            }
+        </ol>
+        @if (shown.Count < matching.Count)
+        {
+            <p><a href="@Model.Url(expand: true)">Show all @matching.Count matching issues per job</a></p>
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public required JobIssuesModel Model { get; set; }
+    private IEnumerable<TimelineIssue> VisibleIssues => Model.ErrorsOnly
+        ? Model.Issues.Where(issue => issue.Type == "error") : Model.Issues;
+}

@@ -63,6 +63,12 @@ public sealed class BuildBackfillService : IDisposable
         _channel.Writer.TryWrite(BackfillMode.Full);
     }
 
+    /// <summary>
+    /// Backfill requests waiting for the background loop (including the initial one until it
+    /// starts). Requests coalesce, so this is not a count of future passes.
+    /// </summary>
+    internal int QueuedRequests => _channel.Reader.Count;
+
     public async Task StopAsync()
     {
         if (_cts is not null)

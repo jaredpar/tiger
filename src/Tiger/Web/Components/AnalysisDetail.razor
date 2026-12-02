@@ -1,0 +1,143 @@
+@* BLD-7 / ANL-2 / ANL-3: the shared analysis view. The Analysis detail page renders it standalone
+   (full diagnosis or linked known issues, transcript link); the build detail embeds it as a
+   summary. Every link and action carries Model.Context; queue actions go to a confirmation page,
+   never straight to a mutation. Absent data, queued/running work and stopped work are distinct. *@
+<section class="analysis" aria-labelledby="@HeadingId">
+    @if (Embedded)
+    {
+        <h3 id="@HeadingId">Analysis</h3>
+    }
+    else
+    {
+        <h2 id="@HeadingId" class="visually-hidden">Analysis summary</h2>
+    }
+    <dl class="fields">
+        <dt>Status</dt>
+        <dd><span class="@Model.Progress.StateClass">@Model.Progress.StateLabel</span> <span class="secondary">@Model.Progress.Message</span></dd>
+        @if (!Embedded)
+        {
+            <dt>Organization / project</dt>
+            <dd>@Build.Organization / @Build.Project</dd>
+            <dt>Build</dt>
+            <dd><a href="@BuildHref">#@Build.BuildId</a> <span class="secondary">@Build.BuildNumber</span></dd>
+            <dt>Pipeline</dt>
+            <dd>@Build.DefinitionName</dd>
+            <dt>Branch</dt>
+            <dd>@BuildDisplay.Branch(Build)</dd>
+        }
+        @if (Analysis is not null)
+        {
+            <dt>Category</dt>
+            <dd>@(Analysis.Category ?? "-")</dd>
+            @if (!Embedded)
+            {
+                <dt>Confidence</dt>
+                <dd>@(Analysis.Confidence ?? "-")</dd>
+            }
+            <dt>Started</dt>
+            <dd><TimeText Value="@Analysis.CreatedAt" TimeZone="Model.TimeZone" /></dd>
+            <dt>Completed</dt>
+            <dd><TimeText Value="@Analysis.CompletedAt" TimeZone="Model.TimeZone" /></dd>
+        }
+    </dl>
+
+    @if (Embedded)
+    {
+        @if (Model.HasResult && Model.Diagnosis is not null)
+        {
+            <p class="@(Model.Progress.State == AnalysisProgressState.Failed ? "error-text" : null)">@Model.Diagnosis</p>
+        }
+        <p><a href="@DetailHref">Open full analysis</a></p>
+    }
+    else if (Model.HasResult)
+    {
+        @if (Model.Progress.State == AnalysisProgressState.Failed)
+        {
+            <h2>Error</h2>
+            <p class="error-text wrap">@(Model.Diagnosis ?? "No error was recorded.")</p>
+        }
+        else if (Model.KnownIssues is { } issues)
+        {
+            <h2>Known issues</h2>
+            <ul class="known-issues">
+                @foreach (var issue in issues)
+                {
+                    <li>
+                        @if (DiagnosticsWeb.SafeExternalUrl(issue.Url) is { } url)
+                        {
+                            <a href="@url" rel="noopener noreferrer" target="_blank">@issue.Label</a>@(" ")
+                        }
+                        @issue.Text
+                    </li>
+                }
+            </ul>
+        }
+        else if (Model.Diagnosis is not null)
+        {
+            <h2>Diagnosis</h2>
+            <MarkdownView Source="@Model.Diagnosis" />
+        }
+        else
+        {
+            <p class="secondary">No diagnosis was recorded.</p>
+        }
+
+        <h2>Transcript</h2>
+        @if (Analysis!.LogPath is null)
+        {
+            <p class="secondary">No transcript was saved for this analysis.</p>
+        }
+        else
+        {
+            <p><a href="@LogHref">View transcript</a></p>
+        }
+    }
+
+    <div class="analysis-actions">
+        @if (Model.QueueUnavailable is not null)
+        {
+            <p class="secondary">@Model.QueueUnavailable</p>
+        }
+        else
+        {
+            <p>
+                <a class="button" href="@BuildsWeb.WithContext(AnalysisWeb.QueuePath(Build, full: false), Model.Context)">@NormalLabel</a>
+                <a class="button" href="@BuildsWeb.WithContext(AnalysisWeb.QueuePath(Build, full: true), Model.Context)">Force full analysis</a>
+            </p>
+            <p class="secondary">Force full analysis skips the known-issue check and always runs the AI diagnosis. Both ask for confirmation first.</p>
+            @if (Model.Progress.IsActive)
+            {
+                <p class="secondary">An analysis is already @(Model.Progress.State == AnalysisProgressState.Running ? "running" : "queued"); choosing an action shows it instead of queuing another.</p>
+            }
+        }
+    </div>
+    @if (!Embedded && !string.IsNullOrWhiteSpace(Analysis?.DiagnosisSummary))
+    {
+        <p><a href="@AgentComposerWeb.AnalysisPath(Build, DetailHref)">Create agent task</a></p>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public required AnalysisViewModel Model { get; set; }
+
+    /// <summary>
+    /// True for the build detail's summary; false for the Analysis detail page.
+    /// </summary>
+    [Parameter]
+    public bool Embedded { get; set; }
+
+    private BuildSummary Build => Model.Build;
+
+    private BuildAnalysisInfo? Analysis => Model.Analysis;
+
+    private string HeadingId => Embedded ? "analysis-heading" : "analysis-summary-heading";
+
+    private string NormalLabel => Analysis is null && !Model.Progress.IsActive ? "Queue analysis" : "Re-run analysis";
+
+    private string DetailHref => BuildsWeb.WithContext(AnalysisWeb.DetailPath(Build), Model.Context);
+
+    private string BuildHref => BuildsWeb.WithContext(BuildsWeb.DetailPath(Build), new(DetailHref));
+
+    private string LogHref => BuildsWeb.WithContext(AnalysisWeb.DetailPath(Build) + "/log", new(DetailHref));
+}

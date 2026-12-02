@@ -56,23 +56,9 @@ public sealed class KnownIssueService : IDisposable
 
     private async Task PollLoopAsync(CancellationToken ct)
     {
-        var repos = _config.Sources.SelectMany(s => s.Repositories).Distinct().ToList();
-
         while (!ct.IsCancellationRequested)
         {
-            foreach (var repo in repos)
-            {
-                if (ct.IsCancellationRequested)
-                    break;
-                try
-                {
-                    await RefreshKnownIssuesAsync(repo, ct);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    _log?.Error("KnownIssues", $"Failed to refresh {repo}: {ex.Message}");
-                }
-            }
+            await RefreshConfiguredRepositoriesAsync(RefreshKnownIssuesAsync, ct);
 
             try
             {
@@ -81,6 +67,23 @@ public sealed class KnownIssueService : IDisposable
             catch (OperationCanceledException)
             {
                 break;
+            }
+        }
+    }
+
+    internal async Task RefreshConfiguredRepositoriesAsync(Func<string, CancellationToken, Task> refresh, CancellationToken ct)
+    {
+        var repos = _config.Sources.SelectMany(s => s.Repositories).Distinct().ToList();
+        foreach (var repo in repos)
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                await refresh(repo, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _log?.Error("KnownIssues", $"Failed to refresh {repo}: {ex.Message}");
             }
         }
     }

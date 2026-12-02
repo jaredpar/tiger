@@ -1,0 +1,54 @@
+@* OPS-1: the live service log. The server renders the current history so the page works without
+   script; status.js then polls /status/entries and appends new entries to the log region only. *@
+<ShellLayout Title="Status" CurrentArea="WebAreas.Status" Breadcrumbs="@Crumbs" Script="@(Snapshot is null ? null : StatusLog.ScriptPath)">
+    @if (Snapshot is null)
+    {
+        <StateNotice Kind="StateKind.NotReady" Heading="Service log not available yet">
+            <p>Tiger is still starting its background services. Reload this page in a moment.</p>
+        </StateNotice>
+    }
+    else
+    {
+        <p>Service log of this <code>tiger serve</code> process. History is kept in memory only: the last @ServiceLog.MaxEntries entries, cleared when the process exits.</p>
+        <nav class="log-filter" aria-label="Severity filter">
+            <span>Show:</span>
+            <a href="@StatusLog.PagePath" data-filter="@StatusLog.AllFilter" aria-current="@(ProblemsOnly ? null : "page")">All</a>
+            <a href="@StatusLog.ProblemsPagePath" data-filter="@StatusLog.ProblemsFilter" aria-current="@(ProblemsOnly ? "page" : null)">Warnings and errors</a>
+        </nav>
+        <noscript><p>Reload this page to see new entries.</p></noscript>
+        <p id="log-live" class="log-live" hidden>Checking for new entries every 5 seconds.</p>
+        <StateNotice Kind="StateKind.Disconnected" Heading="Disconnected - retrying" id="log-disconnected" hidden>
+            <p>Tiger serve did not respond. Retrying every 5 seconds; the log continues from the last entry shown.</p>
+        </StateNotice>
+        <p id="log-notice" class="log-notice" hidden></p>
+        <p id="log-paused" class="log-paused" hidden>Paused: scrolled back, so new entries do not move the view. <button type="button" id="log-latest">Jump to latest</button></p>
+        <ol id="log" class="@(ProblemsOnly ? "log log-problems" : "log")" tabindex="0" aria-label="Service log entries" data-log-id="@Snapshot.InstanceId" data-after="@Snapshot.LatestSequence" data-filter="@(ProblemsOnly ? StatusLog.ProblemsFilter : StatusLog.AllFilter)" data-capacity="@ServiceLog.MaxEntries">
+            @foreach (var entry in Snapshot.Entries)
+            {
+                <li class="log-entry level-@StatusLog.LevelName(entry.Level)" data-seq="@entry.Sequence"><time datetime="@StatusLog.FormatTimestamp(entry)">@StatusLog.FormatTime(entry, TimeZone)</time> <span class="log-level">@entry.Level</span> <span class="log-service">@entry.Service</span> <span class="log-message">@entry.Message</span></li>
+            }
+        </ol>
+        <p id="log-empty" class="log-empty" hidden="@(Visible.Count > 0)" data-all="No log entries yet." data-problems="No warnings or errors yet.">@(ProblemsOnly ? "No warnings or errors yet." : "No log entries yet.")</p>
+    }
+</ShellLayout>
+
+@code {
+    private static readonly IReadOnlyList<Breadcrumb> Crumbs = [new("Tiger", "/"), new("Status")];
+
+    /// <summary>
+    /// The current history, or null while the runtime (and its service log) does not exist yet.
+    /// </summary>
+    [Parameter]
+    public ServiceLogSnapshot? Snapshot { get; set; }
+
+    [Parameter, EditorRequired]
+    public required TimeZoneInfo TimeZone { get; set; }
+
+    [Parameter]
+    public bool ProblemsOnly { get; set; }
+
+    // Every retained entry is rendered; the log-problems class hides Info and Success entries
+    // so the filter works without script and status.js can switch it in place.
+    private IReadOnlyList<ServiceLogEntry> Visible =>
+        Snapshot is null ? [] : ProblemsOnly ? Snapshot.Entries.Where(e => e.IsProblem).ToList() : Snapshot.Entries;
+}

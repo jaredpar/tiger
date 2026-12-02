@@ -2,24 +2,65 @@
 
 This file captures architecture decisions so work can resume across sessions/machines.
 
+> **Implemented: `tiger serve` web command center.** The console and headless,
+> localhost web entry points share one runtime. The approved worksheet, complete
+> parity audit and controlled-integration limitation live in
+> [web-command-center.md](web-command-center.md#cp14-parity-evidence).
+> [README.md](../README.md#headless-serve) has run/support instructions.
+> Parts of this file describe older goals (including MCP/reporting commands);
+> they are not claims of delivered command-center features.
+>
+> Foundation decisions (CP01), detailed in
+> [web-command-center.md § Foundation design](web-command-center.md#foundation-design-cp01):
+> - **Hosting:** in-process ASP.NET Core hosts Razor Components (static SSR) and
+>   minimal APIs. It binds `127.0.0.1` only, default port 5199, `--port` to
+>   override, and fails fast if the port is busy.
+> - **Ownership:** one service owner per data dir via an exclusive
+>   `~/.tiger/tiger.lock`, taken by the dashboard, `serve` and `poll start`.
+> - **Runtime:** a shared `TigerRuntime` owns all seven services; it is wrapped
+>   by one `IHostedService` for `serve`.
+> - **Headless startup:** `serve` never prompts and never deletes data.
+> - **Navigation:** canonical routes plus typed query-string context feed shared
+>   components.
+> - **Live updates:** only Status polls (every 5s, `/status/entries?after={seq}`
+>   returns new log entries as JSON for the same-origin `/status.js`); every
+>   other page refreshes manually. An in-memory operation registry with
+>   POST-redirect-GET handles request-independent work. SignalR is a possible
+>   later refinement.
+> - **Request protections:** Host allowlist, Origin check plus antiforgery on
+>   POSTs, no CORS, CSP.
+> - **Tests:** TestServer and `HtmlRenderer` with full-value assertions.
+
 ## What Tiger Is
 
-A unified CLI tool (`tiger.exe`) for managing CI/CD infrastructure. It:
+A unified tool (`tiger.exe`) for managing CI/CD investigations. It:
 1. Polls Azure DevOps pipelines for completed builds
 2. Stores build/test results in a local SQLite database
-3. Detects flaky tests and takes action (PR comments, issues, fix PRs via GitHub)
-4. Generates reports (top failures, infra flakiness, trends)
-5. Serves MCP tools over HTTP for a copilot console experience
+3. Analyzes failures and matches known issues
+4. Evaluates and stores repository/pipeline health reports
+5. Provides console/web investigation, reviewed GitHub task submission and structured AzDO/Helix CLI commands
 
 ## Single Process Model
 
-Everything runs in one process:
-- **CLI commands** — `tiger status`, `tiger report ...`, `tiger mcp serve`
-- **Background poller** — `BackgroundService` that polls AzDO on interval
-- **HTTP/MCP server** — Kestrel serving MCP tools, always running
+Each invocation selects a mode:
+- **Console** (`tiger`, no arguments): Spectre dashboard and the shared runtime.
+- **Web** (`tiger serve`): Kestrel/Razor static SSR and the same runtime, without
+  terminal input or a browser requirement.
+- **Poller** (`tiger poll start`): the existing smaller polling composition.
+- **Query/action CLI** (`tiger azdo`, `tiger helix`, `tiger status`, etc.):
+  runs the requested command and exits; no always-running HTTP/MCP server.
 
-When you run `tiger`, the process starts the poller + HTTP server and keeps running.
-CLI commands like `tiger report` query the SQLite DB and exit.
+`TigerRuntime` composes known issues, ingestion, analysis, polling, health,
+retention and backfill once. Discovery feeds ingestion, and completed ingestion
+notifies analysis. Its owned lifetime stops/disposes all seven services and the
+database, including on partial startup failure. Web work is process-owned rather
+than request-owned; operation/review registries and Status history are not durable.
+Only one console/web/poller service owner can use a data directory at a time.
+
+Web configuration edits save before publishing a copy-on-write source list and
+requesting backfill. An active pass keeps its snapshot; subsequent passes see the
+new list, including periodic known-issue refresh. Externally edited configuration
+is not merged or hot-reloaded; the web refuses to overwrite it until restart.
 
 ### Ingestion Queue Status
 
@@ -46,23 +87,34 @@ completion of the detailed data fetch is called "ingested".
 | Tool command | lowercase | `tiger` |
 | Solution | PascalCase | `Tiger.slnx` |
 
-## Directory Layout (Target)
+## Command-Center Directory Layout
 
 ```
 Tiger.slnx
 src/
-  Tiger/              — Single project: CLI + HTTP host + MCP tools (OutputType=Exe, PackAsTool)
+  Tiger/              — Single executable project: CLI + console + HTTP host
     Program.cs        — Entry point, CLI routing
     AzdoClient.cs     — HTTP client for AzDO REST API
     HelixClient.cs    — HTTP client for Helix API
     TigerUtils.cs     — Context/credential helpers
-    Mcp/              — MCP tool definitions
-    Commands/         — CLI command handlers (future)
-    Poller/           — BackgroundService for AzDO polling (future)
-    Database/         — SQLite schema, migrations, query helpers (future)
-    Config/           — Configuration model + loading (future)
+    TigerRuntime.cs   — Composition root/lifetime owner for the background services
+    Commands/         — CLI handlers and Spectre console browsers
+    Web/              — Host, routes, shared Razor views and embedded CSS/Status JS
+    TigerDatabase.cs  — SQLite schema and query helpers
+    TigerConfig.cs    — Configuration model and loading
+    Build*.cs         — Polling, ingestion, analysis, backfill and retention services
   Tiger.Tests/        — xUnit test project
 ```
+
+## Data Directory
+
+All Tiger data lives in one directory returned by `TigerUtils.GetConfigDirectory()`:
+`~/.tiger` by default, or the full path in the `TIGER_HOME` environment variable
+when it is set (applies to every command). It holds `config.json`, `tiger.db`,
+`health/`, `analysis-logs/` and the ownership files `tiger.lock` (held exclusively
+by the dashboard, `tiger serve` or `tiger poll start`) and `tiger.owner.json`
+(best-effort owner PID/mode/URL/start time). Paths below written as `~/.tiger`
+refer to this directory.
 
 ## Configuration (`~/.tiger/config.json`)
 
@@ -118,6 +170,16 @@ consumers use `AzdoClient` directly. Cached data is queried directly from SQLite
 - `ModelContextProtocol` for MCP server
 - Kestrel (ASP.NET) for HTTP transport
 - `Azure.Identity` for AzDO auth
+- `tiger serve`: ASP.NET Core shared framework (Razor Components
+  static SSR, minimal APIs); tests use `Microsoft.AspNetCore.TestHost`
+- `Markdig` renders analysis diagnoses, transcripts and health reports in `tiger serve`
+  (raw HTML disabled). Health's shared `DocumentView` adds source/rendered toggles
+  and is reused for live agent logs. Read-only agent pages invoke `gh agent-task`
+  asynchronously with bounded command timeouts; PR links open in the client browser.
+  A shared web task composer reuses the console's prompt builders for test and
+  analysis contexts, saves the exact reviewed prompt, and submits via host-owned,
+  single-use operations. Browser navigation/disconnect does not cancel accepted
+  submissions; returned sessions use existing SQLite agent-task tracking.
 
 ## Interactive Browser UI
 

@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Spectre.Console;
 
 namespace Tiger.Commands;
@@ -54,14 +53,9 @@ public sealed partial class AnalysisBrowser
                 var category = a.Category is not null ? $"[dim]({Markup.Escape(a.Category)})[/]" : "";
                 var label = $"{statusIcon} {Markup.Escape(a.DefinitionName)} #{a.BuildId} {category}";
 
-                if (a.DiagnosisSummary is not null)
+                if (AnalysisQueries.GetPreview(a.DiagnosisSummary) is { } preview)
                 {
-                    var firstLine = StripKnownBuildErrorPrefix(a.DiagnosisSummary.Split('\n')[0].Trim());
-                    if (firstLine.Length > 80)
-                    {
-                        firstLine = firstLine[..77] + "...";
-                    }
-                    label += $" [dim]— {Markup.Escape(firstLine)}[/]";
+                    label += $" [dim]— {Markup.Escape(preview)}[/]";
                 }
 
                 return label;
@@ -125,13 +119,11 @@ public sealed partial class AnalysisBrowser
                 if (analysis.Category == "known-issue")
                 {
                     detailLines.Add(PanelRenderer.FormatSectionTitle("Known Issues"));
-                    foreach (var line in analysis.DiagnosisSummary.Split('\n'))
+                    foreach (var line in AnalysisQueries.ParseKnownIssues(_db, analysis.DiagnosisSummary))
                     {
-                        var rendered = FormatKnownIssueLine(line.Trim());
-                        if (rendered is not null)
-                        {
-                            detailLines.Add(rendered);
-                        }
+                        detailLines.Add(line.Url is not null && line.Label is not null
+                            ? $"  {BrowserUI.FormatLink(line.Url, line.Label)} {Markup.Escape(line.Text)}"
+                            : $"  {Markup.Escape(line.Text)}");
                     }
                 }
                 else
@@ -227,50 +219,20 @@ public sealed partial class AnalysisBrowser
         [PanelRenderer.FormatSectionTitle("Diagnosis"),
          .. MarkdownRenderer.ToMarkupLines(GetDiagnosisSummary(analysis) ?? "", contentWidth)];
 
-    internal static string? GetDiagnosisSummary(BuildAnalysisInfo analysis)
-    {
-        var summary = analysis.DiagnosisSummary;
-
-        // Older analyses stored only the first 500 characters. Recover from the
-        // transcript, not the prompt (which also contains a Diagnosis heading).
-        if (summary is { Length: 503 } && summary.EndsWith("...", StringComparison.Ordinal)
-            && analysis.LogPath is not null && File.Exists(analysis.LogPath))
-        {
-            var log = File.ReadAllText(analysis.LogPath).ReplaceLineEndings("\n");
-            const string transcriptHeading = "\n## Transcript\n";
-            var transcriptIndex = log.IndexOf(transcriptHeading, StringComparison.Ordinal);
-            if (transcriptIndex >= 0)
-            {
-                var transcript = log[(transcriptIndex + transcriptHeading.Length)..];
-                var diagnosis = BuildAnalysisService.ParseResponse(transcript).DiagnosisSummary;
-                if (diagnosis is not null
-                    && diagnosis.StartsWith(summary[..500].ReplaceLineEndings("\n"), StringComparison.Ordinal))
-                {
-                    return diagnosis;
-                }
-            }
-        }
-
-        return summary;
-    }
+    internal static string? GetDiagnosisSummary(BuildAnalysisInfo analysis) => AnalysisQueries.GetDiagnosisSummary(analysis);
 
     private void ShowFullLog(BuildAnalysisInfo analysis)
     {
         _ui.TruncationEnabled = false;
         List<string> detailLines;
-        if (analysis.LogPath is null || !File.Exists(analysis.LogPath))
+        var log = AnalysisQueries.ReadLog(analysis.LogPath, AnalysisQueries.LogDisplayLimit);
+        if (log.State != AnalysisLogState.Available)
         {
             detailLines = ["[dim]No log file available.[/]"];
         }
         else
         {
-            var content = File.ReadAllText(analysis.LogPath);
-
-            if (content.Length > 10000)
-            {
-                content = content[..10000] + "\n\n... (truncated — see full file on disk)";
-            }
-
+            var content = log.IsTruncated ? log.Content + "\n\n... (truncated — see full file on disk)" : log.Content;
             detailLines = MarkdownRenderer.ToMarkupLines(content, _ui.ContentWidth);
         }
         _ui.RenderDetailPanel(
@@ -303,78 +265,6 @@ public sealed partial class AnalysisBrowser
         "failed" => "[red]Failed[/]",
         _ => Markup.Escape(status),
     };
-
-    // Matches new format: [repo#number](url): title
-    [GeneratedRegex(@"^\[(?<repo>[^\]]+)#(?<num>\d+)\]\((?<url>[^)]+)\):\s*(?<title>.+)$")]
-    private static partial Regex NewFormatRegex();
-
-    // Matches old format: #number: title  (or "Matches known issue(s): #number: title")
-    [GeneratedRegex(@"^(?:Matches known issue\(s\):\s*)?#(?<num>\d+):\s*(?<title>.+)$")]
-    private static partial Regex OldFormatRegex();
-
-    /// <summary>
-    /// Formats a single known-issue summary line as a clickable hyperlink.
-    /// Handles both the new markdown-link format and the old plain format.
-    /// For old-format entries, looks up the repository from the known_issues table.
-    /// </summary>
-    private string? FormatKnownIssueLine(string line)
-    {
-        if (string.IsNullOrWhiteSpace(line))
-        {
-            return null;
-        }
-
-        var match = NewFormatRegex().Match(line);
-        if (match.Success)
-        {
-            var url = match.Groups["url"].Value;
-            var repo = match.Groups["repo"].Value;
-            var num = match.Groups["num"].Value;
-            var title = StripKnownBuildErrorPrefix(match.Groups["title"].Value);
-            return $"  {BrowserUI.FormatLink(url, $"{repo}#{num}")} {Markup.Escape(title)}";
-        }
-
-        var oldMatch = OldFormatRegex().Match(line);
-        if (oldMatch.Success)
-        {
-            var num = oldMatch.Groups["num"].Value;
-            var title = StripKnownBuildErrorPrefix(oldMatch.Groups["title"].Value);
-            var issueNumber = int.Parse(num);
-
-            // Look up repository from known_issues table to construct a link
-            var repo = _db.WithCommand(cmd =>
-            {
-                cmd.CommandText = "SELECT repository FROM known_issues WHERE issue_number = @num LIMIT 1";
-                cmd.Parameters.AddWithValue("@num", issueNumber);
-                using var reader = cmd.ExecuteReader();
-                return reader.Read() ? reader.GetString(0) : null;
-            });
-
-            if (repo is not null)
-            {
-                var url = $"https://github.com/{repo}/issues/{issueNumber}";
-                return $"  {BrowserUI.FormatLink(url, $"{repo}#{num}")} {Markup.Escape(title)}";
-            }
-
-            return $"  #{num}: {Markup.Escape(title)}";
-        }
-
-        return $"  {Markup.Escape(StripKnownBuildErrorPrefix(line))}";
-    }
-
-    /// <summary>
-    /// Strips the "[Known Build Error]" prefix from issue titles.
-    /// </summary>
-    private static string StripKnownBuildErrorPrefix(string text)
-    {
-        const string prefix = "[Known Build Error]";
-        var trimmed = text.TrimStart();
-        if (trimmed.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-        {
-            return trimmed[prefix.Length..].TrimStart();
-        }
-        return text;
-    }
 
     private static BuildAnalysisInfo CreateQueuedAnalysis(BuildAnalysisInfo original) => new()
     {

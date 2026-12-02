@@ -1,0 +1,63 @@
+@* ANL-1: recent analyses. Each row opens the shared analysis detail with this list as context. *@
+<ShellLayout Title="Analysis" CurrentArea="WebAreas.Analysis" Breadcrumbs="@Crumbs">
+    @if (Model is null)
+    {
+        <StateNotice Kind="StateKind.NotReady" Heading="Analysis not available yet">
+            <p>Tiger is still starting its background services. Reload this page in a moment.</p>
+        </StateNotice>
+    }
+    else if (Model.Rows.Count == 0)
+    {
+        <StateNotice Kind="StateKind.Empty" Heading="No analyses yet">
+            <p>Failed builds will be analyzed automatically. To analyze a specific build, open it from <a href="@BuildsWeb.ListPath">Builds</a>. Reload this page to check again.</p>
+        </StateNotice>
+    }
+    else
+    {
+        <p class="list-summary">@Summary Reload the page to see progress and new analyses.</p>
+        <table class="data-table analyses">
+            <thead>
+                <tr>
+                    <th scope="col">Build</th>
+                    <th scope="col">Pipeline</th>
+                    <th scope="col">Organization / project</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Category</th>
+                    <th scope="col">Started</th>
+                    <th scope="col">Diagnosis</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Model.Rows)
+                {
+                    var analysis = row.Analysis;
+                    <tr>
+                        <td><a href="@BuildsWeb.WithContext(AnalysisWeb.DetailPath(analysis.Organization, analysis.Project, analysis.BuildId), ListContext)">#@analysis.BuildId</a> <span class="secondary">@analysis.BuildNumber</span></td>
+                        <td>@analysis.DefinitionName</td>
+                        <td>@analysis.Organization / @analysis.Project</td>
+                        <td><span class="@row.Progress.StateClass">@row.Progress.StateLabel</span></td>
+                        <td>@(analysis.Category ?? "-")</td>
+                        <td><TimeText Value="@analysis.CreatedAt" TimeZone="Model.TimeZone" /></td>
+                        <td class="wrap">@(row.Preview ?? "-")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</ShellLayout>
+
+@code {
+    private static readonly IReadOnlyList<Breadcrumb> Crumbs = [new("Tiger", "/"), new("Analysis")];
+
+    private static readonly NavigationContext ListContext = new(AnalysisWeb.ListPath);
+
+    /// <summary>
+    /// Null while the runtime does not exist yet.
+    /// </summary>
+    [Parameter]
+    public AnalysisListModel? Model { get; set; }
+
+    private string Summary => Model!.Rows.Count >= AnalysisWeb.ListLimit
+        ? $"Showing the {Model.Rows.Count} most recent analyses; older analyses are not shown."
+        : Model.Rows.Count == 1 ? "Showing the only analysis." : $"Showing all {Model.Rows.Count} analyses.";
+}

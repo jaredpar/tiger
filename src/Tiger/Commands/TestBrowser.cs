@@ -101,7 +101,7 @@ public sealed class TestBrowser
         var truncate = true;
         while (true)
         {
-            var info = BrowserUI.LoadTestDetail(_db, test.Org, test.Project, test.TestName);
+            var info = BrowserUI.LoadTestDetail(_db, null, null, test.TestName);
             if (info is null)
             {
                 _ui.RenderDetailPanel(
@@ -210,7 +210,7 @@ public sealed class TestBrowser
     private void ShowTestBuilds(TestRow test)
     {
         var shortTitle = test.TestName.Length > 60 ? test.TestName[..57] + "..." : test.TestName;
-        var builds = QueryTestBuilds(test);
+        var builds = TestQueries.RelatedBuilds(_db, test.TestName);
 
         if (builds.Count == 0)
         {
@@ -239,7 +239,7 @@ public sealed class TestBrowser
             var b = builds[selected];
             // Navigate into the full BuildBrowser for this build
             var browser = new BuildBrowser(_db, _clientFactory, _configDirectory);
-            browser.BrowseBuild(b.Org, b.Project, b.BuildId);
+            browser.BrowseBuild(b.Organization, b.Project, b.BuildId);
         }
     }
 
@@ -247,95 +247,8 @@ public sealed class TestBrowser
 
     private List<TestRow> QueryTests()
     {
-        return _db.WithCommand(cmd =>
-        {
-            var tests = new List<TestRow>();
-
-            var where = new List<string> { "tr.outcome = 'Failed'" };
-            if (!_filter.ShowHelixWorkItems)
-            {
-                where.Add("tr.is_helix_work_item = 0");
-            }
-            if (_filter.TestNamePattern is not null)
-            {
-                BrowserUI.ApplyMultiPattern(cmd, where, "tr.test_case_title", _filter.TestNamePattern, "name");
-            }
-            if (_filter.RepoPattern is not null)
-            {
-                var (pattern, isExact) = BrowserUI.ToSqlPattern(_filter.RepoPattern);
-                where.Add(isExact ? "b.repository_name = @repo" : "b.repository_name LIKE @repo");
-                cmd.Parameters.AddWithValue("@repo", pattern);
-            }
-            if (_filter.DefinitionPattern is not null)
-            {
-                var (pattern, isExact) = BrowserUI.ToSqlPattern(_filter.DefinitionPattern);
-                where.Add(isExact ? "b.definition_name = @def" : "b.definition_name LIKE @def");
-                cmd.Parameters.AddWithValue("@def", pattern);
-            }
-            BrowserUI.ApplyKindFilter(_filter.KindPattern, where);
-            if (_filter.PrNumber is not null)
-            {
-                where.Add("b.pr_number = @pr");
-                cmd.Parameters.AddWithValue("@pr", _filter.PrNumber.Value);
-            }
-
-            var whereClause = "WHERE " + string.Join(" AND ", where);
-
-            cmd.CommandText = $"""
-                SELECT tr.test_case_title, COUNT(DISTINCT r.build_id) as fail_count,
-                       MIN(r.organization) as org, MIN(r.project) as proj
-                FROM test_results tr
-                JOIN test_runs r ON tr.organization = r.organization AND tr.run_id = r.run_id
-                JOIN builds b ON r.organization = b.organization AND r.build_id = b.build_id
-                {whereClause}
-                GROUP BY tr.test_case_title
-                ORDER BY fail_count DESC
-                LIMIT 50
-                """;
-
-            using var reader = cmd.ExecuteReader();
-            while (reader.Read())
-            {
-                tests.Add(new TestRow(
-                    reader.GetString(0), reader.GetInt32(1),
-                    reader.GetString(2), reader.GetString(3)));
-            }
-            return tests;
-        });
-    }
-
-    private List<BuildRow> QueryTestBuilds(TestRow test)
-    {
-        return _db.WithCommand(cmd =>
-        {
-            var builds = new List<BuildRow>();
-            cmd.CommandText = """
-                SELECT DISTINCT b.organization, b.project, b.build_id, b.definition_name,
-                       b.result, b.pr_number, b.finish_time
-                FROM test_results tr
-                JOIN test_runs r ON tr.organization = r.organization AND tr.run_id = r.run_id
-                JOIN builds b ON r.organization = b.organization AND r.build_id = b.build_id
-                WHERE tr.organization = @org AND tr.project = @proj
-                      AND tr.test_case_title = @testName AND tr.outcome = 'Failed'
-                ORDER BY b.finish_time DESC
-                LIMIT 30
-                """;
-            cmd.Parameters.AddWithValue("@org", test.Org);
-            cmd.Parameters.AddWithValue("@proj", test.Project);
-            cmd.Parameters.AddWithValue("@testName", test.TestName);
-
-            using var reader = cmd.ExecuteReader();
-            while (reader.Read())
-            {
-                builds.Add(new BuildRow(
-                    reader.GetString(0), reader.GetString(1), reader.GetInt32(2),
-                    reader.GetString(3),
-                    reader.IsDBNull(4) ? null : reader.GetString(4),
-                    reader.IsDBNull(5) ? null : reader.GetInt32(5),
-                    reader.IsDBNull(6) ? null : reader.GetString(6)));
-            }
-            return builds;
-        });
+        return TestQueries.List(_db, _filter)
+            .Select(test => new TestRow(test.TestName, test.BuildCount)).ToList();
     }
 
     // ── Filter UI ────────────────────────────────────────────────────
@@ -474,99 +387,5 @@ public sealed class TestBrowser
 
     // ── Types ────────────────────────────────────────────────────────
 
-    private record TestRow(string TestName, int FailCount, string Org, string Project);
-
-    private record BuildRow(string Org, string Project, int BuildId, string DefinitionName,
-        string? Result, int? PrNumber, string? FinishTime);
-
-    private sealed class TestFilter
-    {
-        private const string FileName = "test-filter.json";
-
-        private static readonly System.Text.Json.JsonSerializerOptions s_jsonOptions = new()
-        {
-            WriteIndented = true,
-            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
-        };
-
-        public string? TestNamePattern { get; set; }
-        public string? RepoPattern { get; set; }
-        public string? DefinitionPattern { get; set; }
-        public string? KindPattern { get; set; }
-        public int? PrNumber { get; set; }
-        public bool ShowHelixWorkItems { get; set; }
-
-        public bool IsActive => TestNamePattern is not null || RepoPattern is not null
-            || DefinitionPattern is not null || KindPattern is not null || PrNumber is not null
-            || ShowHelixWorkItems;
-
-        public void Clear()
-        {
-            TestNamePattern = null;
-            RepoPattern = null;
-            DefinitionPattern = null;
-            KindPattern = null;
-            PrNumber = null;
-            ShowHelixWorkItems = false;
-        }
-
-        public void ParseExpression(string expression)
-        {
-            Clear();
-            var parts = expression.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            foreach (var part in parts)
-            {
-                if (part.StartsWith("test:", StringComparison.OrdinalIgnoreCase))
-                    TestNamePattern = part[5..];
-                else if (part.StartsWith("repo:", StringComparison.OrdinalIgnoreCase))
-                    RepoPattern = part[5..];
-                else if (part.StartsWith("def:", StringComparison.OrdinalIgnoreCase))
-                    DefinitionPattern = part[4..];
-                else if (part.StartsWith("kind:", StringComparison.OrdinalIgnoreCase))
-                    KindPattern = part[5..];
-                else if (part.StartsWith("pr:", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (int.TryParse(part[3..], out var pr))
-                    {
-                        PrNumber = pr;
-                    }
-                }
-                else if (part.Equals("helix:on", StringComparison.OrdinalIgnoreCase))
-                    ShowHelixWorkItems = true;
-                else if (part.Equals("helix:off", StringComparison.OrdinalIgnoreCase))
-                    ShowHelixWorkItems = false;
-            }
-        }
-
-        public override string ToString()
-        {
-            var parts = new List<string>();
-            if (TestNamePattern is not null) parts.Add($"test:{TestNamePattern}");
-            if (RepoPattern is not null) parts.Add($"repo:{RepoPattern}");
-            if (DefinitionPattern is not null) parts.Add($"def:{DefinitionPattern}");
-            if (KindPattern is not null) parts.Add($"kind:{KindPattern}");
-            if (PrNumber is not null) parts.Add($"pr:{PrNumber}");
-            if (ShowHelixWorkItems) parts.Add("helix:on");
-            return parts.Count > 0 ? string.Join(" ", parts) : "(none)";
-        }
-
-        public static TestFilter Load(string configDirectory)
-        {
-            var path = Path.Combine(configDirectory, FileName);
-            if (!File.Exists(path)) return new TestFilter();
-            try
-            {
-                var json = File.ReadAllText(path);
-                return System.Text.Json.JsonSerializer.Deserialize<TestFilter>(json, s_jsonOptions) ?? new TestFilter();
-            }
-            catch { return new TestFilter(); }
-        }
-
-        public void Save(string configDirectory)
-        {
-            var path = Path.Combine(configDirectory, FileName);
-            var json = System.Text.Json.JsonSerializer.Serialize(this, s_jsonOptions);
-            File.WriteAllText(path, json);
-        }
-    }
+    private record TestRow(string TestName, int FailCount);
 }

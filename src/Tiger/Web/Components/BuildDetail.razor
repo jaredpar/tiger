@@ -1,0 +1,227 @@
+@* BLD-3: the shared build detail. Every build-detail entry point renders this component; the
+   page supplies the data and navigation. Failure summaries are shown only when ingestion is
+   complete - otherwise the page says why they are missing instead of implying "no failures". *@
+<section class="build-overview" aria-label="Build overview">
+    <dl class="fields">
+        <dt>Build</dt>
+        <dd>#@Build.BuildId <span class="secondary">@Build.BuildNumber</span></dd>
+        <dt>Result</dt>
+        <dd><span class="@BuildDisplay.ResultClass(Build.Result)">@BuildDisplay.ResultText(Build.Result)</span></dd>
+        <dt>Ingestion</dt>
+        <dd>
+            <span class="@BuildDisplay.IngestionClass(Build.IngestionStatus)">@BuildDisplay.IngestionText(Build.IngestionStatus)</span>@if (!Build.IsIngestionComplete && IngestionDetail.Length > 0)
+            {
+                @(" ")<span class="secondary">@IngestionDetail</span>
+            }
+        </dd>
+        @if (Record.IngestionLastError is not null && !Build.IsIngestionComplete)
+        {
+            <dt>Last ingestion error</dt>
+            <dd class="error-text">@Record.IngestionLastError</dd>
+        }
+        <dt>Pipeline</dt>
+        <dd>@Build.DefinitionName <span class="secondary">definition @Build.DefinitionId</span></dd>
+        <dt>Organization / project</dt>
+        <dd>@Build.Organization / @Build.Project</dd>
+        <dt>Repository</dt>
+        <dd>@(Build.RepositoryName ?? "-")</dd>
+        <dt>Branch</dt>
+        <dd>@BuildDisplay.Branch(Build)</dd>
+        @if (Build.PrNumber is { } pr)
+        {
+            <dt>Pull request</dt>
+            <dd>
+                @if (Build.RepositoryName is { } repository)
+                {
+                    <a href="@BuildQueries.PullRequestUrl(repository, pr)" rel="noopener noreferrer" target="_blank">#@pr</a>
+                }
+                else
+                {
+                    <span>#@pr</span>
+                }
+                @if (Model.PullRequest is { } info)
+                {
+                    @(" ")<span>@info.Title</span>
+                    @if (info.Author.Length > 0)
+                    {
+                        <span class="secondary"> by @info.Author</span>
+                    }
+                }
+            </dd>
+        }
+        <dt>Finished</dt>
+        <dd>
+            @if (BuildDisplay.IsoTime(Build.FinishTime) is { } iso)
+            {
+                <time datetime="@iso">@BuildDisplay.FormatTime(Build.FinishTime, Model.TimeZone)</time>
+            }
+            else
+            {
+                @BuildDisplay.FormatTime(Build.FinishTime, Model.TimeZone)
+            }
+        </dd>
+        <dt>Azure DevOps</dt>
+        <dd><a href="@BuildQueries.AzdoBuildUrl(Build.Organization, Build.Project, Build.BuildId)" rel="noopener noreferrer" target="_blank">Open build in Azure DevOps</a></dd>
+    </dl>
+</section>
+
+<section class="build-failures" aria-labelledby="failures-heading">
+    <h2 id="failures-heading">Failure summary</h2>
+    @if (Model.Failures is not { } failures)
+    {
+        <StateNotice Kind="StateKind.NotReady" Heading="Failure details not available">
+            <p>@BuildDisplay.MissingDetailReason(Build)</p>
+            @if (BuildPrioritizer.CanPrioritize(Build.IngestionStatus))
+            {
+                <p>Opening this build moves it forward in the ingestion queue (at most once every @BuildPrioritizer.Cooldown.TotalMinutes minutes). Reload the page to check again.</p>
+            }
+        </StateNotice>
+    }
+    else
+    {
+        <h3>Failed jobs</h3>
+        @if (failures.FailedJobs.Count == 0)
+        {
+            <p class="secondary">No job errors recorded.</p>
+        }
+        else
+        {
+            <ul>
+                @foreach (var job in failures.FailedJobs)
+                {
+                    <li>@job</li>
+                }
+            </ul>
+        }
+
+        <h3>Failed tests</h3>
+        @if (failures.FailedTestCount == 0)
+        {
+            <p class="secondary">No failed tests recorded.</p>
+        }
+        else
+        {
+            <p>@FailedTestSummary(failures)</p>
+            @foreach (var run in failures.FailedTests.GroupBy(test => (test.RunId, test.RunName)))
+            {
+            <h4>@run.Key.RunName (run @run.Key.RunId)</h4>
+            <table class="data-table">
+                <thead>
+                    <tr><th scope="col">Test</th><th scope="col">Error</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var test in run)
+                    {
+                        <tr>
+                            <td class="wrap"><a href="@FailureUrl(test)">@test.Title</a></td>
+                            <td class="wrap error-text">@FirstLine(test.Error)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            }
+        }
+
+        <h3>Helix work items</h3>
+        @if (failures.HelixItems.Count == 0)
+        {
+            <p class="secondary">No Helix work items are associated with failed tests.</p>
+        }
+        else
+        {
+            <p>Showing @(HelixItems.Count) of @failures.HelixItems.Count work items behind failed tests (@(failures.HelixItems.Count - HelixItems.Count) remaining).</p>
+            @if (failures.HelixItems.Count > BuildQueries.HelixFailureLimit)
+            {
+                <p><a href="@HelixToggleUrl">@(Model.ExpandHelix ? "Show first 15 work items" : "Show all work items")</a></p>
+            }
+            <table class="data-table">
+                <thead>
+                    <tr><th scope="col">Work item</th><th scope="col">Job</th><th scope="col">State</th><th scope="col">Exit code</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in HelixItems)
+                    {
+                        <tr>
+                            <td>
+                                @if (item.WorkItemName is not null)
+                                {
+                                    <a href="@DiagnosticsWeb.HelixUrl(item.JobName, item.WorkItemName, new(Url))">@item.WorkItemName</a>
+                                }
+                                else
+                                {
+                                    <span>Work-item identity not available</span>
+                                }
+                                <HelixConsoleLink Job="@item.JobName" WorkItem="@item.WorkItemName" CachedUri="@item.ConsoleUri" />
+                            </td>
+                            <td class="mono">@item.JobName</td>
+                            <td>@(item.IsDeadletter ? "Dead-lettered" : item.State ?? "-")</td>
+                            <td class="@(item.ExitCode is null ? "secondary" : item.ExitCode == 0 ? "result-succeeded" : "error-text")">@(item.ExitCode?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "Not available")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    }
+</section>
+
+<section class="build-sections" aria-labelledby="sections-heading">
+    <h2 id="sections-heading">Diagnostics</h2>
+    <p><a href="@BuildsWeb.WithContext(BuildsWeb.DetailPath(Build) + "/jobs", new(Url))">Job timeline issues</a></p>
+    <p>Open a Helix work item above for its diagnostics, console and cached file links.</p>
+    @if (Model.Analysis is { } analysis)
+    {
+        <AnalysisDetail Model="analysis" Embedded="true" />
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public required BuildDetailModel Model { get; set; }
+
+    private BuildRecord Record => Model.Record;
+
+    private BuildSummary Build => Model.Record.Summary;
+
+    [Parameter]
+    public NavigationContext Context { get; set; } = new(null);
+
+    private string Url => BuildUrl(Model.ExpandHelix);
+
+    private string HelixToggleUrl => BuildUrl(!Model.ExpandHelix);
+
+    private string BuildUrl(bool expand) => BuildsWeb.WithContext(
+        BuildsWeb.DetailPath(Build) + (expand ? "?helix=all" : ""), Context);
+
+    private IReadOnlyList<HelixFailureRow> HelixItems => Model.ExpandHelix ? Model.Failures!.HelixItems
+        : Model.Failures!.HelixItems.Take(BuildQueries.HelixFailureLimit).ToList();
+
+    private string FailureUrl(FailedTestRow test) =>
+        BuildsWeb.WithContext(TestsWeb.DetailUrl(test.Title, new(Build.Organization, Build.Project, test.RunId, test.ResultId)),
+            new(BuildsWeb.WithContext(BuildsWeb.DetailPath(Build), Context)));
+
+    private string IngestionDetail
+    {
+        get
+        {
+            var attempts = Record.IngestionAttempts == 1 ? "1 attempt" : $"{Record.IngestionAttempts} attempts";
+            return Build.IngestionStatus switch
+            {
+                "failed" when Record.IngestionNextRetryTime is not null =>
+                    $"({attempts}; next retry {BuildDisplay.FormatTime(Record.IngestionNextRetryTime, Model.TimeZone)})",
+                _ when Record.IngestionAttempts > 0 => $"({attempts})",
+                _ => "",
+            };
+        }
+    }
+
+    private static string FailedTestSummary(BuildFailureDetails failures) =>
+        failures.FailedTestCount > failures.FailedTests.Count
+            ? $"{failures.FailedTestCount} failed tests; showing the first {failures.FailedTests.Count}."
+            : failures.FailedTestCount == 1 ? "1 failed test." : $"{failures.FailedTestCount} failed tests.";
+
+    private static string FirstLine(string text)
+    {
+        var end = text.IndexOfAny(['\r', '\n']);
+        return end < 0 ? text : text[..end];
+    }
+}

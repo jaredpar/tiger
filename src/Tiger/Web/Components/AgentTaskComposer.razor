@@ -1,0 +1,62 @@
+<section class="agent-composer" aria-label="Agent task composer">
+    <dl class="fields">
+        <dt>Repository</dt><dd>@Draft.Repository</dd>
+        <dt>Title</dt><dd>@Draft.Title</dd>
+    </dl>
+    @if (Entry is null)
+    {
+        <h2>Context</h2>
+        <pre class="source">@Draft.Context</pre>
+        <form method="post" action="@FormPath">
+            <input type="hidden" name="@TokenField" value="@Token" />
+            <input type="hidden" name="from" value="@Draft.ReturnPath" />
+            <input type="hidden" name="name" value="@Name" />
+            <label for="instructions">@(Draft.RequireInstructions ? "Instructions (required)" : "Additional instructions (optional)")</label>
+            <textarea id="instructions" name="instructions" rows="8" required="@Draft.RequireInstructions">@Instructions</textarea>
+            <button type="submit">Review exact final prompt</button>
+            <a href="@Draft.ReturnPath">Cancel</a>
+        </form>
+    }
+    else
+    {
+        <section class="notice" role="status">
+            <h2>Task submission: @Entry.State</h2>
+            <p>@Entry.Message</p>
+            @if (Entry.ReusedId is not null)
+            {
+                <p><a href="@AgentComposerWeb.SubmissionPath(Entry.ReusedId)">View existing submission</a></p>
+            }
+            @if (Entry.SessionId is not null)
+            {
+                <p>Session: <a href="@("/agents/" + Entry.SessionId)">@Entry.SessionId</a></p>
+            }
+        </section>
+        <h2>Exact final prompt</h2>
+        <pre class="source">@Entry.Prompt</pre>
+        @if (Entry.State == "Review")
+        {
+            <p>Review the complete prompt above. Confirming sends this saved snapshot to GitHub using the server's gh account, even if the source changes. Submission continues if you navigate away or disconnect.</p>
+            <form method="post" action="@(AgentComposerWeb.SubmissionPath(Entry.Id) + "/submit")">
+                <input type="hidden" name="@TokenField" value="@Token" />
+                <button type="submit">Confirm and submit task</button>
+            </form>
+            <form method="post" action="@(AgentComposerWeb.SubmissionPath(Entry.Id) + "/cancel")">
+                <input type="hidden" name="@TokenField" value="@Token" />
+                <button type="submit">Cancel review</button>
+            </form>
+        }
+        <p class="secondary">Reviews and submission results are kept in this server process only. Refresh never submits or retries a task. After a failure or restart, check GitHub before making a new review.</p>
+        <p><a href="@AgentComposerWeb.SubmissionPath(Entry.Id)">Refresh submission</a></p>
+    }
+    <p><a href="@Draft.ReturnPath">Return to context</a></p>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public required AgentTaskDraft Draft { get; set; }
+    [Parameter] public AgentSubmission? Entry { get; set; }
+    [Parameter] public string TokenField { get; set; } = "";
+    [Parameter] public string? Token { get; set; }
+    [Parameter] public string? FormPath { get; set; }
+    [Parameter] public string Name { get; set; } = "";
+    [Parameter] public string Instructions { get; set; } = "";
+}

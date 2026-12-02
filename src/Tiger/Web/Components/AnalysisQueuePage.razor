@@ -1,0 +1,113 @@
+@* ANL-3: confirmation before queuing an analysis. GET shows what will happen; the POST (same
+   path, antiforgery protected) queues it and redirects to the analysis detail. When an analysis
+   is already queued or running the request is accepted but nothing new is queued (RUN-6). *@
+<ShellLayout Title="@Title" CurrentArea="WebAreas.Analysis" Breadcrumbs="@Crumbs">
+    @if (!Ready)
+    {
+        <StateNotice Kind="StateKind.NotReady" Heading="Analysis not available yet">
+            <p>Tiger is still starting its background services. Reload this page in a moment.</p>
+        </StateNotice>
+    }
+    else if (Model is null)
+    {
+        <StateNotice Kind="StateKind.NotFound" Heading="Build not found">
+            <p>Build <code>@Identity.BuildId</code> in <code>@Identity.Organization/@Identity.Project</code> is not in Tiger's cache, so it cannot be analyzed.</p>
+            <p><a href="@CancelHref">Back to analysis</a></p>
+        </StateNotice>
+    }
+    else if (Full is null)
+    {
+        <StateNotice Kind="StateKind.Error" Heading="Unknown analysis mode">
+            <p>Choose <a href="@ModeHref(false)">Analysis</a> or <a href="@ModeHref(true)">Force full analysis</a>.</p>
+            <p><a href="@CancelHref">Back to analysis</a></p>
+        </StateNotice>
+    }
+    else if (Model.QueueUnavailable is not null)
+    {
+        <StateNotice Kind="StateKind.Unavailable" Heading="Analysis cannot be queued">
+            <p>@Model.QueueUnavailable</p>
+            <p><a href="@CancelHref">Back to analysis</a></p>
+        </StateNotice>
+    }
+    else
+    {
+        <section class="confirm" aria-labelledby="confirm-heading">
+            <h2 id="confirm-heading">@ActionLabel for build #@Model.Build.BuildId?</h2>
+            <p>@Model.Build.DefinitionName <span class="secondary">@Model.Build.BuildNumber, @BuildDisplay.Branch(Model.Build)</span></p>
+            @if (Full == true)
+            {
+                <p>Force full analysis skips the known-issue check and always runs the AI diagnosis, even when the failure matches a known issue.</p>
+            }
+            else
+            {
+                <p>Analysis first checks the failure against known issues and runs the AI diagnosis only when none match.</p>
+            }
+            @if (Model.Progress.IsActive)
+            {
+                <p class="notice" role="status">An analysis is already @(Model.Progress.State == AnalysisProgressState.Running ? "running" : "queued") for this build. Continuing will not queue another; it shows the existing one.</p>
+            }
+            else if (Model.Analysis is not null)
+            {
+                <p>The current analysis result is replaced when the new analysis is queued.</p>
+            }
+            <p class="secondary">The analysis runs in the background and continues if you leave the page.</p>
+            <form method="post" action="@FormAction">
+                <input type="hidden" name="@TokenField" value="@Token">
+                <input type="hidden" name="mode" value="@(Full == true ? "full" : "normal")">
+                @if (Context.ReturnPath is not null)
+                {
+                    <input type="hidden" name="@NavigationContext.FromParameter" value="@Context.ReturnPath">
+                }
+                <button type="submit">@ActionLabel</button>
+                <a href="@CancelHref">Cancel</a>
+            </form>
+        </section>
+    }
+</ShellLayout>
+
+@code {
+    [Parameter, EditorRequired]
+    public required BuildIdentity Identity { get; set; }
+
+    [Parameter, EditorRequired]
+    public required NavigationContext Context { get; set; }
+
+    [Parameter]
+    public bool Ready { get; set; }
+
+    [Parameter]
+    public AnalysisViewModel? Model { get; set; }
+
+    /// <summary>
+    /// True for force full analysis, false for a normal analysis, null for an unknown mode.
+    /// </summary>
+    [Parameter]
+    public bool? Full { get; set; }
+
+    [Parameter, EditorRequired]
+    public required string TokenField { get; set; }
+
+    [Parameter, EditorRequired]
+    public required string? Token { get; set; }
+
+    private string DetailPath => AnalysisWeb.DetailPath(Identity.Organization, Identity.Project, Identity.BuildId);
+
+    private string FormAction => DetailPath + "/queue";
+
+    private string CancelHref => BuildsWeb.WithContext(DetailPath, Context);
+
+    private string ModeHref(bool full) => BuildsWeb.WithContext(FormAction + (full ? "?mode=full" : "?mode=normal"), Context);
+
+    private string ActionLabel => Full == true ? "Force full analysis"
+        : Model?.Analysis is null && Model?.Progress.IsActive != true ? "Queue analysis" : "Re-run analysis";
+
+    private string Title => $"{ActionLabel} {Identity.Label}";
+
+    private IReadOnlyList<Breadcrumb> Crumbs =>
+    [
+        new("Tiger", "/"),
+        new(WebAreas.Analysis.Label, WebAreas.Analysis.Path),
+        new(Identity.Label, CancelHref),
+        new("Queue"),
+    ];
+}

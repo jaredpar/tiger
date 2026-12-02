@@ -1,0 +1,38 @@
+<ShellLayout Title="Job timeline issues" CurrentArea="WebAreas.Builds" Breadcrumbs="@Model.Context.BreadcrumbsFor(WebAreas.Builds, "Jobs")">
+    @if (Model.Context.ReturnPath is not null)
+    {
+        <p><a href="@Model.Context.ReturnPath">Back to build</a></p>
+    }
+    @if (!Ready)
+    {
+        <StateNotice Kind="StateKind.NotReady" Heading="Jobs not available yet">
+            <p>Tiger is still starting its background services. Reload this page in a moment.</p>
+        </StateNotice>
+    }
+    else if (Build is null)
+    {
+        <StateNotice Kind="StateKind.NotFound" Heading="Build not found">
+            <p>This build is not in Tiger's cache. It may have been removed by retention, or it was never ingested.</p>
+        </StateNotice>
+    }
+    else
+    {
+        <p>Build #@Build.Summary.BuildId (@Build.Summary.Organization / @Build.Summary.Project). Cached issues only; this is not a live timeline. Reload to refresh.</p>
+        @if (!Build.Summary.IsIngestionComplete || BuildDisplay.IsCanceled(Build.Summary.Result))
+        {
+            <StateNotice Kind="StateKind.NotReady" Heading="Timeline issues not available">
+                <p>@BuildDisplay.MissingDetailReason(Build.Summary)</p>
+            </StateNotice>
+        }
+        else
+        {
+            <JobIssues Model="Model" />
+        }
+    }
+</ShellLayout>
+
+@code {
+    [Parameter] public bool Ready { get; set; }
+    [Parameter] public BuildRecord? Build { get; set; }
+    [Parameter, EditorRequired] public required JobIssuesModel Model { get; set; }
+}

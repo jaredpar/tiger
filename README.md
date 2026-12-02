@@ -1,6 +1,6 @@
 # Tiger
 
-Tiger is a CLI tool for managing CI/CD infrastructure. It polls Azure DevOps pipelines for completed builds, stores results in a local SQLite database, detects flaky tests, and serves MCP tools for a copilot console experience.
+Tiger manages CI/CD investigations through an interactive console, a local web command center and structured CLI commands. It polls Azure DevOps pipelines, caches build/test results in SQLite, analyzes failures and produces health reports.
 
 See `docs/architecture.md` for full design details and `docs/todo.md` for the work plan.
 
@@ -50,6 +50,106 @@ To run directly without automatically updating from GitHub:
 ```
 dotnet run --project src/Tiger
 ```
+
+### Headless serve
+
+`tiger serve` runs the background services without the interactive dashboard and
+never reads stdin. It listens on `http://127.0.0.1:5199` only (never on other
+interfaces); use `--port <n>` to choose another port. If the port is busy it
+exits with an error instead of picking another one. `GET /ready` returns
+`200 ready` once the background services are running (`503 not ready`
+otherwise). Press Ctrl+C to stop.
+
+Opening `http://127.0.0.1:5199/` in a browser shows the complete web command center:
+Builds, Tests, Health, Analysis, Agents, Configuration and Status. Builds link to
+failed tests, cached job issues, failure-associated Helix items and analysis.
+Filters and investigation context travel in URLs, so deep links, reload and
+browser back/forward work. List windows and display limits are labeled; these
+pages do not imply a complete live pipeline/Helix browser.
+
+The same seven background services run in the console and web modes. Closing
+the browser does not stop discovery, ingestion, automatic analysis, health,
+known-issue refresh, retention or backfill. Only Status updates automatically
+(every five seconds); reload other pages to see new data or operation results.
+Status keeps the last 500 log entries, supports severity filtering and
+pause/follow, and reports disconnection/restart without silently clearing context.
+Readiness means the runtime started, not that every external service is healthy.
+
+The Tests list aggregates exact test names across sources and defaults to hiding
+Helix work-item pseudo-tests. Its URL filter supports, for example,
+`test:Foo,!Bar,!Baz repo:roslyn helix:on`; Filter help describes matching and caps.
+Opening a test from this list shows the latest cached failure across all sources.
+Opening one from a build shows that exact run/result occurrence, with a separate
+latest-failure link. Both use the same failure detail and linked build history.
+
+Health lists filesystem-backed repository/pipeline reports, their current state
+and saved runs. Rendered/source views show the first 10,000 characters with a full
+report link. Re-runs join an evaluation already active for that report, including
+scheduled evaluations, and retain the current state until a new result is saved.
+Public gist publication requires reviewing and confirming an exact snapshot;
+Cancel publishes nothing. Accepted evaluations and publications continue across
+navigation. Reload to see their results; operation tracking is lost on restart.
+
+Agents reads live GitHub task snapshots through `gh`, separately identifying tasks
+submitted by Tiger. Both test failures and analyses use an exact-prompt review
+before task submission. Test instructions are required; analysis instructions
+are optional. Cancel submits nothing, and replaying a confirmation cannot submit
+again. Accepted work belongs to the server, not the browser request. Reviews,
+duplicate protection and operation notices are process-local; after a restart or
+an ambiguous external failure, check GitHub before starting a new submission.
+
+Configuration shows the actual config path, read-only poll interval/window and
+editable sources, repositories and GitHub/TfsGit repository types. Every saved
+change requests a full-window backfill; active worker passes can finish with the
+old snapshot, and subsequent passes use the new sources (known issues refresh
+every 15 minutes). An empty repository list means **all repositories**, including
+after removal of the last entry. Removals require confirmation. Stale tabs and
+external config edits are rejected rather than overwritten; restart after
+editing `config.json` outside the web interface. Removed sources' cached data
+remains until retention.
+
+```
+tiger serve
+tiger serve --port 5200
+```
+
+This is a **local, single-user interface using the server process's credentials**,
+not a remotely authenticated service. Do not expose it through a proxy/tunnel.
+Requests require a `Host` of `127.0.0.1:<port>` or `localhost:<port>`; mutations
+also require same-origin requests and antiforgery tokens. No credentials are
+edited or returned by the web UI. The console remains supported: stop `serve`
+before running `tiger` against the same directory. `tiger azdo` and `tiger helix`
+retain their structured JSON interfaces; retry/download/database-deletion
+commands are not new web actions.
+
+Unlike the dashboard, `serve` does not prompt: an invalid `config.json` or an
+outdated database schema makes it exit with code 1 and leaves all data in place.
+Fix invalid JSON at the printed path. Rebuilding an outdated database through
+interactive `tiger` is destructive and requires confirmation; back up data first.
+
+### Web troubleshooting
+
+| Symptom | Action |
+|---|---|
+| Port already in use | Stop the intended listener or choose `--port`; Tiger never silently chooses another port. |
+| Another Tiger process owns the data directory | Stop that dashboard/serve/poller normally, or use a separate `TIGER_HOME`. The lock, not a leftover owner JSON file, is authoritative. |
+| Tool, authentication or permission error | Install/sign in to `gh` for GitHub workflows; verify Azure credentials and required access for ingestion. Read the page error and Status. An error is not an empty successful result. |
+| Missing build/report/transcript/files | Refresh the originating page. Retention or external cleanup can remove cached data and files behind an open tab; Tiger cannot reconstruct a missing file from its link. |
+| Queued/running work seems unchanged | Reload its result page; only Status polls. A previous report stays visible during health evaluation. |
+| Status says disconnected | Check that `tiger serve` is still running at the same port. Status retries every five seconds and identifies a restarted process; other pages need reload. |
+| Configuration conflict | Review the current values before resubmitting. For external file edits, restart to load them first. Invalid drafts are retained and nothing is saved. |
+
+### Data directory and ownership
+
+Tiger keeps its configuration, database and artifacts in `~/.tiger`. Set the
+`TIGER_HOME` environment variable to use a different directory for every command
+(it is created if missing).
+
+Only one process may run the background services for a data directory. The
+dashboard, `tiger serve` and `tiger poll start` hold an exclusive lock on
+`tiger.lock` in the data directory and describe themselves in `tiger.owner.json`.
+A second owner exits with an error naming the running process. Query commands
+(`azdo`, `helix`, `status`, `config`, `db`, `health`) do not take the lock.
 
 ## Waiting for Azure DevOps pipelines and jobs
 

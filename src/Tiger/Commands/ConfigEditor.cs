@@ -122,24 +122,13 @@ public sealed class ConfigEditor
         var project = BrowserUI.PromptPattern("Project (e.g. public):");
         if (project is null) return;
 
-        // Check for duplicate
-        if (_config.Sources.Any(s =>
-            s.Organization.Equals(org, StringComparison.OrdinalIgnoreCase) &&
-            s.Project.Equals(project, StringComparison.OrdinalIgnoreCase)))
+        if (!Apply(ConfigChange.AddSource(org, project)))
         {
             AnsiConsole.MarkupLine($"[yellow]Source {Markup.Escape(org)}/{Markup.Escape(project)} already exists.[/]");
             Console.ReadKey(true);
             return;
         }
 
-        _config.Sources.Add(new AzdoSource
-        {
-            Organization = org,
-            Project = project,
-            Repositories = [],
-        });
-        _config.Save(_configDirectory);
-        Changed = true;
         AnsiConsole.MarkupLine($"[green]Added source {Markup.Escape(org)}/{Markup.Escape(project)}[/]");
         Console.ReadKey(true);
     }
@@ -161,9 +150,7 @@ public sealed class ConfigEditor
         if (selected < 0) return;
 
         var source = _config.Sources[selected];
-        _config.Sources.RemoveAt(selected);
-        _config.Save(_configDirectory);
-        Changed = true;
+        Apply(ConfigChange.DeleteSource(source.Organization, source.Project));
         AnsiConsole.MarkupLine($"[green]Removed source {Markup.Escape(source.Organization)}/{Markup.Escape(source.Project)}[/]");
         Console.ReadKey(true);
     }
@@ -173,21 +160,16 @@ public sealed class ConfigEditor
         var source = SelectSource("Select source to add repository to:");
         if (source is null) return;
 
-        var repo = BrowserUI.PromptPattern(source.RepositoryType.Equals(AzdoRepositoryTypes.TfsGit, StringComparison.OrdinalIgnoreCase)
-            ? "Repository name or ID:"
-            : "Repository (e.g. dotnet/roslyn):");
+        var repo = BrowserUI.PromptPattern(ConfigEditing.RepositoryPrompt(source.RepositoryType));
         if (repo is null) return;
 
-        if (source.Repositories.Contains(repo, StringComparer.OrdinalIgnoreCase))
+        if (!Apply(ConfigChange.AddRepository(source.Organization, source.Project, repo)))
         {
             AnsiConsole.MarkupLine($"[yellow]{Markup.Escape(repo)} already exists in this source.[/]");
             Console.ReadKey(true);
             return;
         }
 
-        source.Repositories.Add(repo);
-        _config.Save(_configDirectory);
-        Changed = true;
         AnsiConsole.MarkupLine($"[green]Added {Markup.Escape(repo)} to {Markup.Escape(source.Organization)}/{Markup.Escape(source.Project)}[/]");
         Console.ReadKey(true);
     }
@@ -209,9 +191,7 @@ public sealed class ConfigEditor
         if (selected < 0) return;
 
         var repo = source.Repositories[selected];
-        source.Repositories.RemoveAt(selected);
-        _config.Save(_configDirectory);
-        Changed = true;
+        Apply(ConfigChange.RemoveRepository(source.Organization, source.Project, repo));
         AnsiConsole.MarkupLine($"[green]Removed {Markup.Escape(repo)} from {Markup.Escape(source.Organization)}/{Markup.Escape(source.Project)}[/]");
         Console.ReadKey(true);
     }
@@ -231,11 +211,27 @@ public sealed class ConfigEditor
         var selected = BrowserUI.SelectWithEscape("Repository type:", choices);
         if (selected < 0) return;
 
-        source.RepositoryType = choices[selected];
+        Apply(ConfigChange.SetRepositoryType(source.Organization, source.Project, choices[selected]));
+        AnsiConsole.MarkupLine($"[green]Set repository type for {Markup.Escape(source.Organization)}/{Markup.Escape(source.Project)} to {choices[selected]}[/]");
+        Console.ReadKey(true);
+    }
+
+    /// <summary>
+    /// Applies a change through the shared editing rules, publishes the new source list and
+    /// saves. Re-selecting the current repository type still saves, as it always has.
+    /// </summary>
+    private bool Apply(ConfigChange change)
+    {
+        var outcome = ConfigEditing.Apply(_config.Sources, change, out var updated);
+        if (outcome is not (ConfigChangeOutcome.Applied or ConfigChangeOutcome.Unchanged))
+        {
+            return false;
+        }
+
+        _config.Sources = updated;
         _config.Save(_configDirectory);
         Changed = true;
-        AnsiConsole.MarkupLine($"[green]Set repository type for {Markup.Escape(source.Organization)}/{Markup.Escape(source.Project)} to {source.RepositoryType}[/]");
-        Console.ReadKey(true);
+        return true;
     }
 
     private AzdoSource? SelectSource(string title)

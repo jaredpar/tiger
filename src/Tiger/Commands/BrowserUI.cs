@@ -296,6 +296,10 @@ public static class BrowserUI
                 var consoleUrl = HelixClient.GetConsoleUrl(info.HelixJobName, info.HelixWorkItemName);
                 AnsiConsole.MarkupLine($"  [bold]Console:[/] {FormatLink(consoleUrl, "Console Log")}");
 
+                if (info.Helix?.FilesError is { } filesError)
+                {
+                    AnsiConsole.MarkupLine($"  [red]{Markup.Escape(filesError)}[/]");
+                }
                 if (info.HelixFiles is { Count: > 0 })
                 {
                     AnsiConsole.MarkupLine($"  [bold]Files ({info.HelixFiles.Count}):[/]");
@@ -398,6 +402,10 @@ public static class BrowserUI
                 var consoleUrl = HelixClient.GetConsoleUrl(info.HelixJobName, info.HelixWorkItemName);
                 lines.Add(PanelRenderer.FormatField("Console", FormatLink(consoleUrl, "Console Log")));
 
+                if (info.Helix?.FilesError is { } filesError)
+                {
+                    lines.Add($"  [red]{Markup.Escape(filesError)}[/]");
+                }
                 if (info.HelixFiles is { Count: > 0 })
                 {
                     lines.Add($"  [bold]Files ({info.HelixFiles.Count}):[/]");
@@ -503,15 +511,6 @@ public static class BrowserUI
         return branch;
     }
 
-    internal sealed class HelixFileEntry
-    {
-        [System.Text.Json.Serialization.JsonPropertyName("fileName")]
-        public string? FileName { get; set; }
-
-        [System.Text.Json.Serialization.JsonPropertyName("uri")]
-        public string? Uri { get; set; }
-    }
-
     /// <summary>
     /// Data model for test failure detail rendering.
     /// </summary>
@@ -523,153 +522,37 @@ public static class BrowserUI
         List<(string Name, string? Uri)>? HelixFiles = null,
         bool IsHelixDeadletter = false,
         int? HelixExitCode = null,
-        List<string>? Branches = null);
+        List<string>? Branches = null,
+        HelixDetail? Helix = null);
 
     /// <summary>
     /// Loads test detail info from the database.
     /// </summary>
-    public static TestDetailInfo? LoadTestDetail(TigerDatabase db, string org, string project, string testName)
+    public static TestDetailInfo? LoadTestDetail(TigerDatabase db, string? org, string? project, string testName,
+        FailureIdentity? occurrence = null)
     {
-        var detail = db.WithCommand(cmd =>
-        {
-            cmd.CommandText = """
-                SELECT tr.error_message, tr.stack_trace, tr.helix_job_name, tr.helix_work_item_name,
-                       r.build_id, r.run_name
-                FROM test_results tr
-                JOIN test_runs r ON tr.organization = r.organization AND tr.run_id = r.run_id
-                WHERE tr.organization = @org AND tr.project = @proj
-                      AND tr.test_case_title = @testName AND tr.outcome = 'Failed'
-                ORDER BY r.build_id DESC
-                LIMIT 1
-                """;
-            cmd.Parameters.AddWithValue("@org", org);
-            cmd.Parameters.AddWithValue("@proj", project);
-            cmd.Parameters.AddWithValue("@testName", testName);
-
-            using var reader = cmd.ExecuteReader();
-            if (!reader.Read())
-            {
-                return (Found: false, ErrorMessage: (string?)null, StackTrace: (string?)null,
-                    HelixJob: (string?)null, HelixWorkItem: (string?)null, BuildId: 0, RunName: string.Empty);
-            }
-
-            return (
-                Found: true,
-                ErrorMessage: reader.IsDBNull(0) ? null : reader.GetString(0),
-                StackTrace: reader.IsDBNull(1) ? null : reader.GetString(1),
-                HelixJob: reader.IsDBNull(2) ? null : reader.GetString(2),
-                HelixWorkItem: reader.IsDBNull(3) ? null : reader.GetString(3),
-                BuildId: reader.GetInt32(4),
-                RunName: reader.GetString(5));
-        });
-
-        if (!detail.Found)
+        var detail = TestQueries.GetOccurrence(db, testName, occurrence, org, project);
+        if (detail is null)
         {
             return null;
         }
 
-        var buildCount = db.WithCommand(cmd =>
-        {
-            cmd.CommandText = """
-                SELECT COUNT(DISTINCT r.build_id)
-                FROM test_results tr
-                JOIN test_runs r ON tr.organization = r.organization AND tr.run_id = r.run_id
-                WHERE tr.organization = @org AND tr.project = @proj
-                      AND tr.test_case_title = @testName AND tr.outcome = 'Failed'
-                """;
-            cmd.Parameters.AddWithValue("@org", org);
-            cmd.Parameters.AddWithValue("@proj", project);
-            cmd.Parameters.AddWithValue("@testName", testName);
-            return Convert.ToInt32(cmd.ExecuteScalar());
-        });
-
-        var branches = LoadFailingBranches(db, org, project, testName);
-
-        // Load helix files and deadletter status if available
-        List<(string Name, string? Uri)>? helixFiles = null;
-        var isDeadletter = false;
-        int? helixExitCode = null;
-        if (detail.HelixJob is not null && detail.HelixWorkItem is not null)
-        {
-            var helixInfo = db.WithCommand(cmd =>
-            {
-                cmd.CommandText = """
-                    SELECT files, is_deadletter, exit_code FROM helix_work_items
-                    WHERE job_name = @job AND work_item_name = @wi
-                    """;
-                cmd.Parameters.AddWithValue("@job", detail.HelixJob);
-                cmd.Parameters.AddWithValue("@wi", detail.HelixWorkItem);
-                using var reader = cmd.ExecuteReader();
-                if (reader.Read())
-                {
-                    return (
-                        FilesJson: reader.IsDBNull(0) ? null : reader.GetString(0),
-                        IsDeadletter: !reader.IsDBNull(1) && reader.GetInt32(1) != 0,
-                        ExitCode: reader.IsDBNull(2) ? (int?)null : reader.GetInt32(2));
-                }
-                return (FilesJson: (string?)null, IsDeadletter: false, ExitCode: (int?)null);
-            });
-
-            isDeadletter = helixInfo.IsDeadletter;
-            helixExitCode = helixInfo.ExitCode;
-
-            if (!string.IsNullOrWhiteSpace(helixInfo.FilesJson))
-            {
-                try
-                {
-                    var entries = System.Text.Json.JsonSerializer.Deserialize<List<HelixFileEntry>>(helixInfo.FilesJson);
-                    if (entries is { Count: > 0 })
-                    {
-                        helixFiles = entries.Select(e => (e.FileName ?? "unknown", e.Uri)).ToList();
-                    }
-                }
-                catch (System.Text.Json.JsonException)
-                {
-                    // Ignore malformed JSON
-                }
-            }
-        }
-
-        return new TestDetailInfo(testName, org, project, detail.BuildId, detail.RunName, buildCount,
-            detail.ErrorMessage, detail.StackTrace, detail.HelixJob, detail.HelixWorkItem, helixFiles, isDeadletter, helixExitCode, branches);
+        return LoadFailureDetail(db, detail, org, project);
     }
 
-    private static List<string> LoadFailingBranches(TigerDatabase db, string org, string project, string testName)
+    public static TestDetailInfo LoadFailureDetail(TigerDatabase db, FailureOccurrence detail,
+        string? org = null, string? project = null)
     {
-        var rawBranches = db.WithCommand(cmd =>
-        {
-            var branches = new List<string>();
-            cmd.CommandText = """
-                SELECT DISTINCT
-                    CASE
-                        WHEN b.pr_number IS NOT NULL AND pr.target_branch IS NOT NULL THEN pr.target_branch
-                        ELSE b.source_branch
-                    END
-                FROM test_results tr
-                JOIN test_runs r ON tr.organization = r.organization AND tr.run_id = r.run_id
-                JOIN builds b ON r.organization = b.organization AND r.build_id = b.build_id
-                LEFT JOIN pull_requests pr ON b.repository_name = pr.repository AND b.pr_number = pr.pr_number
-                WHERE tr.organization = @org AND tr.project = @proj
-                      AND tr.test_case_title = @testName AND tr.outcome = 'Failed'
-                ORDER BY 1
-                """;
-            cmd.Parameters.AddWithValue("@org", org);
-            cmd.Parameters.AddWithValue("@proj", project);
-            cmd.Parameters.AddWithValue("@testName", testName);
+        var testName = detail.TestName;
+        var (buildCount, branches) = TestQueries.Statistics(db, testName, org, project);
 
-            using var reader = cmd.ExecuteReader();
-            while (reader.Read())
-            {
-                branches.Add(reader.GetString(0));
-            }
-            return branches;
-        });
+        var helix = detail.HelixJob is null ? null : HelixQueries.Load(db, detail.HelixJob, detail.HelixWorkItem);
+        var helixFiles = helix is { Files.Count: > 0 } ? helix.Files.Select(file => (file.Name ?? "unknown", file.Uri)).ToList() : null;
 
-        return rawBranches
-            .Select(SimplifyBranch)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Order(StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        return new TestDetailInfo(testName, detail.Identity.Organization, detail.Identity.Project,
+            detail.Build.BuildId, detail.RunName, buildCount,
+            detail.Error, detail.Stack, detail.HelixJob, detail.HelixWorkItem, helixFiles,
+            helix?.IsDeadletter ?? false, helix?.ExitCode, branches, helix);
     }
 
     /// <summary>
