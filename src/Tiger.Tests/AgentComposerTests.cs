@@ -114,7 +114,7 @@ public partial class AgentComposerTests : IDisposable
                 <label for="instructions">Additional instructions (optional)</label>
                 <textarea id="instructions" name="instructions" rows="8"></textarea>
                 <button type="submit">Review exact final prompt</button><a href="/analysis/alpha/public/10">Cancel</a>
-            </form><p><a href="/analysis/alpha/public/10">Return to context</a></p></section>
+            </form></section>
             """), await MainAsync(await client.GetAsync(AnalysisPath)));
         Assert.Equal("", string.Join("\n", _calls));
     }
@@ -227,8 +227,7 @@ public partial class AgentComposerTests : IDisposable
                 <p>{(review ? "Nothing has been submitted." : "Agent task created and tracked by Tiger.")}</p>{session}
             </section><h2>Exact final prompt</h2><pre class="source">{prompt}</pre>{controls}
             <p class="secondary">Reviews and submission results are kept in this server process only. Refresh never submits or retries a task. After a failure or restart, check GitHub before making a new review.</p>
-            <p><a href="/agents/submissions/REVIEW">Refresh submission</a></p>
-            <p><a href="/analysis/alpha/public/10">Return to context</a></p></section>
+            <p><a href="/agents/submissions/REVIEW">Refresh submission</a></p></section>
             """);
     }
 

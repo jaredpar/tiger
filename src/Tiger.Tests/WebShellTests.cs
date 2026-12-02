@@ -214,8 +214,7 @@ public class WebShellTests : IDisposable
                             <tr><td><code>branch:</code></td><td>Source branch</td></tr>
                             <tr><td><code>pr:</code></td><td>Pull request number</td></tr></tbody></table>
                     <p>Terms with an unknown prefix, and non-numeric <code>pr:</code> values, are ignored and listed above the results.</p>
-                    <p>The filter is part of the page address, so a filtered list can be bookmarked or shared. It does not change the another process's saved filter.</p></section>
-                <p><a href="/tests?q=&quot;&gt;&lt;script&gt;">Back to builds</a></p></main></body></html>
+                    <p>The filter is part of the page address, so a filtered list can be bookmarked or shared. It does not change the another process's saved filter.</p></section></main></body></html>
             """), await DescribeAsync(response));
     }
 
@@ -261,8 +260,7 @@ public class WebShellTests : IDisposable
                             <tr><td><code>branch:</code></td><td>Source branch</td></tr>
                             <tr><td><code>pr:</code></td><td>Pull request number</td></tr></tbody></table>
                     <p>Terms with an unknown prefix, and non-numeric <code>pr:</code> values, are ignored and listed above the results.</p>
-                    <p>The filter is part of the page address, so a filtered list can be bookmarked or shared. It does not change the another process's saved filter.</p></section>
-                <p><a href="/builds?q=main">Back to builds</a></p></main></body></html>
+                    <p>The filter is part of the page address, so a filtered list can be bookmarked or shared. It does not change the another process's saved filter.</p></section></main></body></html>
             """), await DescribeAsync(response));
     }
 

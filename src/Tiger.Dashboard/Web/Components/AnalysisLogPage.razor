@@ -12,27 +12,23 @@
     {
         <StateNotice Kind="StateKind.NotFound" Heading="Build not found">
             <p>Build <code>@Identity.BuildId</code> in <code>@Identity.Organization/@Identity.Project</code> is not in Tiger's cache, so its transcript cannot be shown.</p>
-            <p><a href="@BackHref">Back to analysis</a></p>
         </StateNotice>
     }
     else if (Analysis is null || Log is null)
     {
         <StateNotice Kind="StateKind.NotFound" Heading="No analysis">
             <p>Build #@Identity.BuildId has not been analyzed, so there is no transcript.</p>
-            <p><a href="@BackHref">Back to analysis</a></p>
         </StateNotice>
     }
     else if (Log.State != AnalysisLogState.Available)
     {
         <StateNotice Kind="StateKind.NotFound" Heading="Transcript not available">
             <p>@MissingReason</p>
-            <p><a href="@BackHref">Back to analysis</a></p>
         </StateNotice>
     }
     else
     {
         <nav class="list-nav" aria-label="Transcript navigation">
-            <a href="@BackHref">Back to analysis</a>
             <a href="@DownloadHref" download>Download full transcript</a>
             @if (Log.IsTruncated)
             {

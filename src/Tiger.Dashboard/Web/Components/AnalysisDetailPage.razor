@@ -12,14 +12,10 @@
     {
         <StateNotice Kind="StateKind.NotFound" Heading="Build not found">
             <p>Build <code>@Identity.BuildId</code> in <code>@Identity.Organization/@Identity.Project</code> is not in Tiger's cache, so its analysis cannot be shown. It may have been removed by retention, or it was never ingested.</p>
-            <p><a href="@BackHref">@BackLabel</a></p>
         </StateNotice>
     }
     else
     {
-        <nav class="list-nav" aria-label="Analysis navigation">
-            <a href="@BackHref">@BackLabel</a>
-        </nav>
         @if (Result == AnalysisWeb.ResultQueued)
         {
             <p class="notice" role="status">@(Model.Progress.Operation?.ModeLabel ?? "Analysis") queued. Reload this page to check progress; the analysis keeps running if you leave.</p>
@@ -58,10 +54,4 @@
     public string? Result { get; set; }
 
     private string Title => $"Analysis {Identity.Label}";
-
-    private string BackHref => Context.ReturnPath ?? AnalysisWeb.ListPath;
-
-    private string BackLabel => BackHref.StartsWith(BuildsWeb.ListPath + "/", StringComparison.OrdinalIgnoreCase) ? "Back to build"
-        : WebAreas.FindForPath(BackHref) == WebAreas.Analysis ? "Back to analyses"
-        : "Back";
 }

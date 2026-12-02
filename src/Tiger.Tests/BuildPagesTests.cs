@@ -317,7 +317,7 @@ public class BuildPagesTests : IDisposable
     }
 
     [Fact]
-    public async Task Help_LinksBackToOriginatingList()
+    public async Task Help_BreadcrumbLinksToOriginatingList()
     {
         await using var app = await StartAsync();
 
@@ -347,8 +347,7 @@ public class BuildPagesTests : IDisposable
                             <tr><td><code>branch:</code></td><td>Source branch</td></tr>
                             <tr><td><code>pr:</code></td><td>Pull request number</td></tr></tbody></table>
                     <p>Terms with an unknown prefix, and non-numeric <code>pr:</code> values, are ignored and listed above the results.</p>
-                    <p>The filter is part of the page address, so a filtered list can be bookmarked or shared. It does not change the another process's saved filter.</p></section>
-                <p><a href="/builds?filter=repo%3Aroslyn">Back to builds</a></p></main>
+                    <p>The filter is part of the page address, so a filtered list can be bookmarked or shared. It does not change the another process's saved filter.</p></section></main>
             """), actual);
     }
 
@@ -364,7 +363,7 @@ public class BuildPagesTests : IDisposable
             200
             <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/builds?filter=repo%3Aroslyn">Builds</a></li><li aria-current="page">#101</li></ol></nav>
                     <h1>Build #101</h1>
-                    <nav class="list-nav" aria-label="Build list navigation"><a href="/builds?filter=repo%3Aroslyn">Back to builds</a><span class="disabled">Previous build</span><span>1 of 3</span><a href="/builds/dnceng/public/102?from=%2Fbuilds%3Ffilter%3Drepo%253Aroslyn" rel="next">Next build</a></nav>
+                    <nav class="list-nav" aria-label="Build list navigation"><span class="disabled">Previous build</span><span>1 of 3</span><a href="/builds/dnceng/public/102?from=%2Fbuilds%3Ffilter%3Drepo%253Aroslyn" rel="next">Next build</a></nav>
                     <section class="build-overview" aria-label="Build overview"><dl class="fields"><dt>Build</dt>
                     <dd>#101 <span class="secondary">20260105.1</span></dd>
                     <dt>Result</dt>
@@ -410,7 +409,7 @@ public class BuildPagesTests : IDisposable
             200
             <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/builds?filter=repo%3Aroslyn">Builds</a></li><li aria-current="page">#102</li></ol></nav>
                     <h1>Build #102</h1>
-                    <nav class="list-nav" aria-label="Build list navigation"><a href="/builds?filter=repo%3Aroslyn">Back to builds</a><a href="/builds/dnceng/public/101?from=%2Fbuilds%3Ffilter%3Drepo%253Aroslyn" rel="prev">Previous build</a><span>2 of 3</span><a href="/builds/dnceng/public/105?from=%2Fbuilds%3Ffilter%3Drepo%253Aroslyn" rel="next">Next build</a></nav>
+                    <nav class="list-nav" aria-label="Build list navigation"><a href="/builds/dnceng/public/101?from=%2Fbuilds%3Ffilter%3Drepo%253Aroslyn" rel="prev">Previous build</a><span>2 of 3</span><a href="/builds/dnceng/public/105?from=%2Fbuilds%3Ffilter%3Drepo%253Aroslyn" rel="next">Next build</a></nav>
                     <section class="build-overview" aria-label="Build overview"><dl class="fields"><dt>Build</dt>
                     <dd>#102 <span class="secondary">20260105.2</span></dd>
                     <dt>Result</dt>
@@ -490,7 +489,7 @@ public class BuildPagesTests : IDisposable
         var end = actual.IndexOf("</nav>", start, StringComparison.Ordinal);
 
         Assert.Equal(Expected("""
-            <nav class="list-nav" aria-label="Build list navigation"><a href="/builds?filter=repo%3Aroslyn">Back to builds</a><span class="secondary">This build is no longer in the list it was opened from, so next and previous are not available.</span></nav>
+            <nav class="list-nav" aria-label="Build list navigation"><span class="secondary">This build is no longer in the list it was opened from, so next and previous are not available.</span></nav>
             """), actual[start..(end + "</nav>".Length)]);
     }
 
@@ -516,16 +515,14 @@ public class BuildPagesTests : IDisposable
             <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/builds?filter=repo%3Aroslyn">Builds</a></li><li aria-current="page">#101</li></ol></nav>
                     <h1>Build #101</h1>
                     <section class="state state-not-found"><h2>Build not found</h2>
-                <p>Build <code>101</code> in <code>dnceng/public</code> is not in Tiger&#x27;s cache. It may have been removed by retention, or it was never ingested.</p>
-                        <p><a href="/builds?filter=repo%3Aroslyn">Back to builds</a></p></section></main>
+                <p>Build <code>101</code> in <code>dnceng/public</code> is not in Tiger&#x27;s cache. It may have been removed by retention, or it was never ingested.</p></section></main>
             """), expired);
         Assert.Equal(Expected("""
             404
             <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/builds">Builds</a></li><li aria-current="page">#102</li></ol></nav>
                     <h1>Build #102</h1>
                     <section class="state state-not-found"><h2>Build not found</h2>
-                <p>Build <code>102</code> in <code>dnceng/internal</code> is not in Tiger&#x27;s cache. It may have been removed by retention, or it was never ingested.</p>
-                        <p><a href="/builds">Back to builds</a></p></section></main>
+                <p>Build <code>102</code> in <code>dnceng/internal</code> is not in Tiger&#x27;s cache. It may have been removed by retention, or it was never ingested.</p></section></main>
             """), wrongProject);
     }
 

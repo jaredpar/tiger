@@ -11,13 +11,11 @@
     {
         <StateNotice Kind="StateKind.NotFound" Heading="Build not found">
             <p>Build <code>@Identity.BuildId</code> in <code>@Identity.Organization/@Identity.Project</code> is not in Tiger's cache. It may have been removed by retention, or it was never ingested.</p>
-            <p><a href="@BackHref">Back to builds</a></p>
         </StateNotice>
     }
     else
     {
         <nav class="list-nav" aria-label="Build list navigation">
-            <a href="@BackHref">@(Context.ReturnPath?.StartsWith("/tests/", StringComparison.OrdinalIgnoreCase) == true ? "Back to failure" : "Back to builds")</a>
             @if (Model.Position is { Index: >= 0 } position)
             {
                 @if (position.PreviousHref is not null)
@@ -71,6 +69,4 @@
     public BuildDetailModel? Model { get; set; }
 
     private string Title => $"Build {Identity.Label}";
-
-    private string BackHref => Context.ReturnPath ?? BuildsWeb.ListPath;
 }
