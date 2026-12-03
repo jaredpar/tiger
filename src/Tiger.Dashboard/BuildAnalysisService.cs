@@ -666,6 +666,9 @@ public sealed class BuildAnalysisService : IDisposable
                 }
             }
 
+            systemMessageBuilder.AppendLine();
+            systemMessageBuilder.AppendLine(AgentPrompts.BuildDataContext(
+                _db.DatabasePath, Path.Combine(Path.GetDirectoryName(_logDir)!, TigerUtils.HealthDirectoryName)));
             var systemMessage = systemMessageBuilder.ToString();
 
             await using var session = await client.CreateSessionAsync(new SessionConfig

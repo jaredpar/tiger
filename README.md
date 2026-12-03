@@ -128,6 +128,50 @@ Dashboard startup never prompts: an invalid `config.json` or outdated database
 schema makes it exit with code 1 and leaves all data in place. Fix invalid JSON at
 the printed path. Back up an outdated database before explicitly resetting it.
 
+### Repeatable test sessions
+
+Run a separate dashboard from any worktree without disturbing the main instance:
+
+```powershell
+dotnet run --project src\Tiger.Dashboard -- --session blah
+```
+
+The first start creates `~/.tiger/sessions/blah/`, copies `config.json` and optional
+`helix.txt` once, and starts a fresh database. If the main config is absent, it saves
+the normal defaults instead. The printed loopback URL uses an automatically
+allocated port, remembered for subsequent starts. Stop with Ctrl+C, rebuild, and
+run the same command to resume the same data and URL. Session edits never change
+the main config; deleted session config/credentials are not recopied.
+
+Names contain 1–64 ASCII letters, digits, hyphens or underscores, must start with
+a letter or digit, and are normalized to lowercase. Names are not worktree-specific:
+another worktree can resume `blah` after its previous process stops.
+`TIGER_HOME` changes the parent root, so a custom root stores sessions under
+`<TIGER_HOME>/sessions/blah/`. Session metadata is stored in `session.json`.
+
+If a remembered port becomes busy, startup fails without moving the session.
+Override it explicitly to remember a new port after successful startup:
+
+```powershell
+dotnet run --project src\Tiger.Dashboard -- --session blah --port 5301
+dotnet run --project src\Tiger.Dashboard -- reset --session blah
+```
+
+Session reset deletes only that session's database and SQLite sidecars; its URL,
+config, credentials, reports and logs remain. It works despite invalid session
+config, metadata or schema. Different code revisions may require incompatible
+schemas: use a different session name or back up and explicitly reset the selected
+session. Normal startup never deletes data.
+
+Named sessions isolate data, ownership locks, browser antiforgery cookies, and
+agent data paths. They do not change global Copilot skill registration. Azure and
+GitHub still use your account authentication; polling and analysis run normally,
+and requested external actions are real, not sandboxed. Restarting preserves data
+and URL, not in-flight operations or browser form tokens; refresh stale forms.
+Plain `dashboard` retains its existing data directory and default port 5199.
+Use direct `dotnet run` commands to test the exact worktree revision; root launchers
+fetch and fast-forward before building.
+
 ### Resetting the dashboard database
 
 `dashboard reset` is the dashboard's **only subcommand**. It deletes `tiger.db`,
@@ -155,7 +199,7 @@ including `azdo download-dumps --run-id`, which now resolves runs through live A
 | Symptom | Action |
 |---|---|
 | Port already in use | Stop the intended listener or choose `--port`; Tiger never silently chooses another port. |
-| Another Tiger process owns the data directory | Stop the owning dashboard (or older Tiger process) normally, or use a separate `TIGER_HOME`. The lock, not a leftover owner JSON file, is authoritative. |
+| Another Tiger process owns the data directory | Stop the owning dashboard (or older Tiger process) normally, or choose another `--session` name / `TIGER_HOME`. The lock, not a leftover owner JSON file, is authoritative. |
 | Tool, authentication or permission error | Install/sign in to `gh` for GitHub workflows; verify Azure credentials and required access for ingestion. Read the page error and Status. An error is not an empty successful result. |
 | Missing build/report/transcript/files | Refresh the originating page. Retention or external cleanup can remove cached data and files behind an open tab; Tiger cannot reconstruct a missing file from its link. |
 | Queued/running work seems unchanged | Reload its result page; only Status polls. A previous report stays visible during health evaluation. |

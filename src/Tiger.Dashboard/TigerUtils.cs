@@ -62,9 +62,9 @@ public static class TigerUtils
     /// Creates a <see cref="TigerContext"/> with the configuration directory,
     /// Azure credential, config, and optional Helix token.
     /// </summary>
-    public static TigerContext CreateContext()
+    public static TigerContext CreateContext(string? configDirectory = null)
     {
-        var configDir = TigerEnvironment.GetConfigDirectory();
+        var configDir = configDirectory ?? TigerEnvironment.GetConfigDirectory();
         var credential = TigerEnvironment.CreateCredential();
         var helixToken = ReadHelixToken(configDir);
         return new TigerContext(configDir, credential, helixToken, GetConfig(configDir));

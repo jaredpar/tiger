@@ -40,7 +40,7 @@ public sealed class TigerOwnershipLock : IDisposable
     private bool _disposed;
 
     public string DataDirectory { get; }
-    public TigerOwnerInfo Owner { get; }
+    public TigerOwnerInfo Owner { get; private set; }
 
     private TigerOwnershipLock(FileStream lockStream, string dataDirectory, TigerOwnerInfo owner)
     {
@@ -98,8 +98,10 @@ public sealed class TigerOwnershipLock : IDisposable
     {
         try
         {
-            var json = File.ReadAllText(Path.Combine(dataDirectory, OwnerFileName));
-            var owner = JsonSerializer.Deserialize<TigerOwnerInfo>(json, s_jsonOptions);
+            // Diagnostics must not block an owner publishing its bound URL or removing the sidecar.
+            using var stream = new FileStream(Path.Combine(dataDirectory, OwnerFileName),
+                FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var owner = JsonSerializer.Deserialize<TigerOwnerInfo>(stream, s_jsonOptions);
             return owner is { Pid: > 0 } && !string.IsNullOrWhiteSpace(owner.Mode) ? owner : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
@@ -129,6 +131,12 @@ public sealed class TigerOwnershipLock : IDisposable
         {
             // Best effort: the lock, not the sidecar, is authoritative.
         }
+    }
+
+    internal void UpdateUrl(string url)
+    {
+        Owner = Owner with { Url = url };
+        WriteOwner();
     }
 
     public void Dispose()
