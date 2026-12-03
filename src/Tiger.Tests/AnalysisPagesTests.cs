@@ -255,8 +255,7 @@ public partial class AnalysisPagesTests : IDisposable
                             <dd>high</dd><dt>Started</dt>
                         <dd><time datetime="2026-12-01T11:00:00Z">2026-12-01 11:00</time></dd>
                         <dt>Completed</dt>
-                        <dd><time datetime="2026-12-01T11:05:00Z">2026-12-01 11:05</time></dd></dl><h2>Diagnosis</h2>
-                        <div class="markdown"><p>The <strong>compiler</strong> crashed. See <a href="https://github.com/dotnet/roslyn/issues/1" rel="noopener noreferrer" target="_blank">issue</a> and bad.
+                        <dd><time datetime="2026-12-01T11:05:00Z">2026-12-01 11:05</time></dd></dl><h2>Diagnosis</h2><div class="markdown"><p>The <strong>compiler</strong> crashed. See <a href="https://github.com/dotnet/roslyn/issues/1" rel="noopener noreferrer" target="_blank">issue</a> and bad.
             Also <a href="https://example.org/a" rel="noopener noreferrer" target="_blank">https://example.org/a</a>, mailto:dev@example.org, <a href="/builds">local</a> and shot.</p>
             <p>&lt;script&gt;alert(1)&lt;/script&gt;</p>
             <table>
@@ -303,8 +302,7 @@ public partial class AnalysisPagesTests : IDisposable
                             <dd>high</dd><dt>Started</dt>
                         <dd><time datetime="2026-12-01T11:00:00Z">2026-12-01 11:00</time></dd>
                         <dt>Completed</dt>
-                        <dd><time datetime="2026-12-01T11:05:00Z">2026-12-01 11:05</time></dd></dl><h2>Diagnosis</h2>
-                        <div class="markdown"><p>The <strong>compiler</strong> crashed. See <a href="https://github.com/dotnet/roslyn/issues/1" rel="noopener noreferrer" target="_blank">issue</a> and bad.
+                        <dd><time datetime="2026-12-01T11:05:00Z">2026-12-01 11:05</time></dd></dl><h2>Diagnosis</h2><div class="markdown"><p>The <strong>compiler</strong> crashed. See <a href="https://github.com/dotnet/roslyn/issues/1" rel="noopener noreferrer" target="_blank">issue</a> and bad.
             Also <a href="https://example.org/a" rel="noopener noreferrer" target="_blank">https://example.org/a</a>, mailto:dev@example.org, <a href="/builds">local</a> and shot.</p>
             <p>&lt;script&gt;alert(1)&lt;/script&gt;</p>
             <table>
@@ -328,7 +326,7 @@ public partial class AnalysisPagesTests : IDisposable
     [Theory]
     [InlineData(1, "embed-complete")]
     [InlineData(4, "embed-failed")]
-    public async Task BuildDetail_EmbedsAnalysisSummary(int buildId, string name)
+    public async Task BuildDetail_EmbedsFullAnalysis(int buildId, string name)
     {
         await using var app = await StartAsync(startAnalysis: true);
         var build = await GetMainAsync(WebShellTests.CreateClient(app), $"/builds/dnceng/public/{buildId}");
@@ -341,7 +339,24 @@ public partial class AnalysisPagesTests : IDisposable
                             <dd>test-failure</dd><dt>Started</dt>
                             <dd><time datetime="2026-12-01T11:00:00Z">2026-12-01 11:00</time></dd>
                             <dt>Completed</dt>
-                            <dd><time datetime="2026-12-01T11:05:00Z">2026-12-01 11:05</time></dd></dl><p>The **compiler** crashed. See [issue](https://github.com/dotnet/roslyn/issues...</p><p><a href="/analysis/dnceng/public/1?from=%2Fbuilds%2Fdnceng%2Fpublic%2F1">Open full analysis</a></p><div class="analysis-actions"><p><a class="button" href="/analysis/dnceng/public/1/queue?mode=normal&amp;from=%2Fbuilds%2Fdnceng%2Fpublic%2F1">Re-run analysis</a>
+                            <dd><time datetime="2026-12-01T11:05:00Z">2026-12-01 11:05</time></dd></dl><div class="markdown"><p>The <strong>compiler</strong> crashed. See <a href="https://github.com/dotnet/roslyn/issues/1" rel="noopener noreferrer" target="_blank">issue</a> and bad.
+                Also <a href="https://example.org/a" rel="noopener noreferrer" target="_blank">https://example.org/a</a>, mailto:dev@example.org, <a href="/builds">local</a> and shot.</p>
+                <p>&lt;script&gt;alert(1)&lt;/script&gt;</p>
+                <table>
+                <thead>
+                <tr>
+                <th>Step</th>
+                <th>Result</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr>
+                <td>build</td>
+                <td>failed</td>
+                </tr>
+                </tbody>
+                </table>
+                </div><p><a href="/analysis/dnceng/public/1?from=%2Fbuilds%2Fdnceng%2Fpublic%2F1">Open full analysis</a></p><div class="analysis-actions"><p><a class="button" href="/analysis/dnceng/public/1/queue?mode=normal&amp;from=%2Fbuilds%2Fdnceng%2Fpublic%2F1">Re-run analysis</a>
                                 <a class="button" href="/analysis/dnceng/public/1/queue?mode=full&amp;from=%2Fbuilds%2Fdnceng%2Fpublic%2F1">Force full analysis</a></p>
                             <p class="secondary">Force full analysis skips the known-issue check and always runs the AI diagnosis. Both ask for confirmation first.</p></div></section>
                 """,
@@ -351,13 +366,96 @@ public partial class AnalysisPagesTests : IDisposable
                             <dd>-</dd><dt>Started</dt>
                             <dd><time datetime="2026-12-01T10:30:00Z">2026-12-01 10:30</time></dd>
                             <dt>Completed</dt>
-                            <dd><time datetime="2026-12-01T10:31:00Z">2026-12-01 10:31</time></dd></dl><p class="error-text">Copilot &lt;failed&gt; to start</p><p><a href="/analysis/dnceng/public/4?from=%2Fbuilds%2Fdnceng%2Fpublic%2F4">Open full analysis</a></p><div class="analysis-actions"><p><a class="button" href="/analysis/dnceng/public/4/queue?mode=normal&amp;from=%2Fbuilds%2Fdnceng%2Fpublic%2F4">Re-run analysis</a>
+                            <dd><time datetime="2026-12-01T10:31:00Z">2026-12-01 10:31</time></dd></dl><p class="error-text wrap">Copilot &lt;failed&gt; to start</p><p><a href="/analysis/dnceng/public/4?from=%2Fbuilds%2Fdnceng%2Fpublic%2F4">Open full analysis</a></p><div class="analysis-actions"><p><a class="button" href="/analysis/dnceng/public/4/queue?mode=normal&amp;from=%2Fbuilds%2Fdnceng%2Fpublic%2F4">Re-run analysis</a>
                                 <a class="button" href="/analysis/dnceng/public/4/queue?mode=full&amp;from=%2Fbuilds%2Fdnceng%2Fpublic%2F4">Force full analysis</a></p>
                             <p class="secondary">Force full analysis skips the known-issue check and always runs the AI diagnosis. Both ask for confirmation first.</p></div></section>
                 """,
             _ => throw new ArgumentOutOfRangeException(nameof(name)),
         };
         Assert.Equal(Expected(expected), actual);
+    }
+
+    [Fact]
+    public async Task BuildDetail_LongDiagnosis_RendersCompleteMarkdown()
+    {
+        await using var app = await StartAsync();
+        var paragraph = new string('x', AnalysisQueries.LogDisplayLimit + 1);
+        Database(app).WithCommand(cmd =>
+        {
+            cmd.CommandText = "UPDATE build_analyses SET diagnosis_summary = @diagnosis WHERE organization = 'dnceng' AND build_id = 1";
+            cmd.Parameters.AddWithValue("@diagnosis", $$"""
+                [Build #1](https://dev.azure.com/dnceng/public/_build/results?buildId=1)
+
+                {{paragraph}}
+
+                ## Evidence
+
+                - First **failure**
+                - Final item
+
+                ```text
+                complete log tail
+                ```
+
+                Final diagnosis.
+                """);
+            cmd.ExecuteNonQuery();
+        });
+
+        var build = await GetMainAsync(WebShellTests.CreateClient(app), "/builds/dnceng/public/1");
+        var actual = MarkdownRegex().Match(build).Value;
+        Assert.Equal(Expected($$"""
+            <div class="markdown"><p><a href="https://dev.azure.com/dnceng/public/_build/results?buildId=1" rel="noopener noreferrer" target="_blank">Build #1</a></p>
+            <p>{{paragraph}}</p>
+            <h2>Evidence</h2>
+            <ul>
+            <li>First <strong>failure</strong></li>
+            <li>Final item</li>
+            </ul>
+            <pre><code class="language-text">complete log tail
+            </code></pre>
+            <p>Final diagnosis.</p>
+            </div>
+            """), actual);
+    }
+
+    [Fact]
+    public async Task BuildDetail_LegacyTruncatedDiagnosis_IsRecoveredFromTranscript()
+    {
+        await using var app = await StartAsync();
+        var build = await GetMainAsync(WebShellTests.CreateClient(app), "/builds/dnceng/public/3");
+        Assert.Equal(Expected($$"""
+            <div class="markdown"><p>{{LegacyFullDiagnosis}}</p>
+            </div>
+            """), MarkdownRegex().Match(build).Value);
+    }
+
+    [Fact]
+    public async Task BuildDetail_KnownIssues_RendersAllLinkedAndPlainEntries()
+    {
+        await using var app = await StartAsync();
+        var build = await GetMainAsync(WebShellTests.CreateClient(app), "/builds/dnceng/public/2");
+        Assert.Equal("""
+            <ul class="known-issues"><li><a href="https://github.com/dotnet/roslyn/issues/12" rel="noopener noreferrer" target="_blank">dotnet/roslyn#12</a> New format</li><li><a href="https://github.com/dotnet/runtime/issues/77" rel="noopener noreferrer" target="_blank">dotnet/runtime#77</a> Old format</li><li>Plain line</li></ul>
+            """, KnownIssuesRegex().Match(build).Value);
+    }
+
+    [Fact]
+    public async Task BuildDetail_LongError_IsCompleteEncodedPlainText()
+    {
+        await using var app = await StartAsync();
+        var error = "[not a link](https://example.org) <failed> " + new string('x', 600) + " final error.";
+        Database(app).WithCommand(cmd =>
+        {
+            cmd.CommandText = "UPDATE build_analyses SET diagnosis_summary = @error WHERE organization = 'dnceng' AND build_id = 4";
+            cmd.Parameters.AddWithValue("@error", error);
+            cmd.ExecuteNonQuery();
+        });
+
+        var build = await GetMainAsync(WebShellTests.CreateClient(app), "/builds/dnceng/public/4");
+        Assert.Equal($"""
+            <p class="error-text wrap">{WebUtility.HtmlEncode(error)}</p>
+            """, ErrorRegex().Match(build).Value);
     }
 
     [Fact]
@@ -382,8 +480,7 @@ public partial class AnalysisPagesTests : IDisposable
                             <dd>-</dd><dt>Started</dt>
                         <dd><time datetime="2026-12-01T10:50:00Z">2026-12-01 10:50</time></dd>
                         <dt>Completed</dt>
-                        <dd><time datetime="2026-12-01T10:51:00Z">2026-12-01 10:51</time></dd></dl><h2>Known issues</h2>
-                        <ul class="known-issues"><li><a href="https://github.com/dotnet/roslyn/issues/12" rel="noopener noreferrer" target="_blank">dotnet/roslyn#12</a> New format</li><li><a href="https://github.com/dotnet/runtime/issues/77" rel="noopener noreferrer" target="_blank">dotnet/runtime#77</a> Old format</li><li>Plain line</li></ul><h2>Transcript</h2><p class="secondary">No transcript was saved for this analysis.</p><div class="analysis-actions"><p class="secondary">The analysis service is not running, so analysis cannot be queued.</p></div><p><a href="/agents/compose/analysis/dnceng/public/2?from=%2Fanalysis%2Fdnceng%2Fpublic%2F2">Create agent task</a></p></section></main>
+                        <dd><time datetime="2026-12-01T10:51:00Z">2026-12-01 10:51</time></dd></dl><h2>Known issues</h2><ul class="known-issues"><li><a href="https://github.com/dotnet/roslyn/issues/12" rel="noopener noreferrer" target="_blank">dotnet/roslyn#12</a> New format</li><li><a href="https://github.com/dotnet/runtime/issues/77" rel="noopener noreferrer" target="_blank">dotnet/runtime#77</a> Old format</li><li>Plain line</li></ul><h2>Transcript</h2><p class="secondary">No transcript was saved for this analysis.</p><div class="analysis-actions"><p class="secondary">The analysis service is not running, so analysis cannot be queued.</p></div><p><a href="/agents/compose/analysis/dnceng/public/2?from=%2Fanalysis%2Fdnceng%2Fpublic%2F2">Create agent task</a></p></section></main>
             """), actual);
     }
 
@@ -409,8 +506,7 @@ public partial class AnalysisPagesTests : IDisposable
                             <dd>high</dd><dt>Started</dt>
                         <dd><time datetime="2026-12-01T10:40:00Z">2026-12-01 10:40</time></dd>
                         <dt>Completed</dt>
-                        <dd><time datetime="2026-12-01T10:45:00Z">2026-12-01 10:45</time></dd></dl><h2>Diagnosis</h2>
-                        <div class="markdown"><p>Legacy xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx end.</p>
+                        <dd><time datetime="2026-12-01T10:45:00Z">2026-12-01 10:45</time></dd></dl><h2>Diagnosis</h2><div class="markdown"><p>Legacy xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx end.</p>
             </div><h2>Transcript</h2><p><a href="/analysis/dnceng/public/3/log?from=%2Fanalysis%2Fdnceng%2Fpublic%2F3">View transcript</a></p><div class="analysis-actions"><p class="secondary">The analysis service is not running, so analysis cannot be queued.</p></div><p><a href="/agents/compose/analysis/dnceng/public/3?from=%2Fanalysis%2Fdnceng%2Fpublic%2F3">Create agent task</a></p></section></main>
             """), actual);
     }
@@ -442,8 +538,7 @@ public partial class AnalysisPagesTests : IDisposable
                                 <dd>-</dd><dt>Started</dt>
                             <dd><time datetime="2026-12-01T10:30:00Z">2026-12-01 10:30</time></dd>
                             <dt>Completed</dt>
-                            <dd><time datetime="2026-12-01T10:31:00Z">2026-12-01 10:31</time></dd></dl><h2>Error</h2>
-                            <p class="error-text wrap">Copilot &lt;failed&gt; to start</p><h2>Transcript</h2><p class="secondary">No transcript was saved for this analysis.</p><div class="analysis-actions"><p class="secondary">The analysis service is not running, so analysis cannot be queued.</p></div><p><a href="/agents/compose/analysis/dnceng/public/4?from=%2Fanalysis%2Fdnceng%2Fpublic%2F4">Create agent task</a></p></section></main>
+                            <dd><time datetime="2026-12-01T10:31:00Z">2026-12-01 10:31</time></dd></dl><h2>Error</h2><p class="error-text wrap">Copilot &lt;failed&gt; to start</p><h2>Transcript</h2><p class="secondary">No transcript was saved for this analysis.</p><div class="analysis-actions"><p class="secondary">The analysis service is not running, so analysis cannot be queued.</p></div><p><a href="/agents/compose/analysis/dnceng/public/4?from=%2Fanalysis%2Fdnceng%2Fpublic%2F4">Create agent task</a></p></section></main>
                 """,
             "interrupted" => """
                 200
@@ -834,6 +929,15 @@ public partial class AnalysisPagesTests : IDisposable
 
     [GeneratedRegex("<section class=\"analysis\".*?</section>", RegexOptions.Singleline)]
     private static partial Regex AnalysisSectionRegex();
+
+    [GeneratedRegex("<div class=\"markdown\">.*?</div>", RegexOptions.Singleline)]
+    private static partial Regex MarkdownRegex();
+
+    [GeneratedRegex("<ul class=\"known-issues\">.*?</ul>", RegexOptions.Singleline)]
+    private static partial Regex KnownIssuesRegex();
+
+    [GeneratedRegex("<p class=\"error-text wrap\">.*?</p>", RegexOptions.Singleline)]
+    private static partial Regex ErrorRegex();
 
     [GeneratedRegex("<p class=\"notice\"[^>]*>.*?</p>", RegexOptions.Singleline)]
     private static partial Regex NoticeRegex();

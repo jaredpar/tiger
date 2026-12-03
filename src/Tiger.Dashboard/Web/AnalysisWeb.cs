@@ -48,7 +48,7 @@ internal static class AnalysisWeb
             (string organization, string project, int buildId, HttpContext context, TigerRuntimeHostedService host, AnalysisOperations operations) =>
             {
                 var navigation = NavigationContext.Parse(context.Request.Query[NavigationContext.FromParameter]);
-                var (status, model) = Load(host.Runtime, operations, organization, project, buildId, navigation, standalone: true);
+                var (status, model) = Load(host.Runtime, operations, organization, project, buildId, navigation);
                 return Page<AnalysisDetailPage>(status, new()
                 {
                     [nameof(AnalysisDetailPage.Identity)] = new BuildIdentity(organization, project, buildId),
@@ -105,11 +105,10 @@ internal static class AnalysisWeb
         DetailPath(build) + (full ? "/queue?mode=full" : "/queue?mode=normal");
 
     /// <summary>
-    /// Loads the analysis view for a cached build. The standalone view also resolves the full
-    /// diagnosis (with legacy recovery) and known-issue links; the embedded build summary does not.
+    /// Loads the full diagnosis (with legacy recovery) and known-issue links for a cached build.
     /// </summary>
     public static (int Status, AnalysisViewModel? Model) Load(
-        TigerRuntime? runtime, AnalysisOperations operations, string organization, string project, int buildId, NavigationContext context, bool standalone)
+        TigerRuntime? runtime, AnalysisOperations operations, string organization, string project, int buildId, NavigationContext context)
     {
         if (runtime is null)
         {
@@ -119,10 +118,10 @@ internal static class AnalysisWeb
         var build = BuildQueries.GetBuild(runtime.Database, organization, project, buildId);
         return build is null
             ? (StatusCodes.Status404NotFound, null)
-            : (StatusCodes.Status200OK, Load(runtime, operations, build.Summary, context, standalone));
+            : (StatusCodes.Status200OK, Load(runtime, operations, build.Summary, context));
     }
 
-    public static AnalysisViewModel Load(TigerRuntime runtime, AnalysisOperations operations, BuildSummary build, NavigationContext context, bool standalone)
+    public static AnalysisViewModel Load(TigerRuntime runtime, AnalysisOperations operations, BuildSummary build, NavigationContext context)
     {
         var analysis = runtime.Database.GetBuildAnalysis(build.Organization, build.BuildId);
         var progress = operations.GetProgress(runtime, build.Organization, build.BuildId, analysis);
@@ -130,11 +129,7 @@ internal static class AnalysisWeb
         IReadOnlyList<KnownIssueLine>? knownIssues = null;
         if (analysis?.DiagnosisSummary is not null)
         {
-            if (!standalone)
-            {
-                diagnosis = AnalysisQueries.GetPreview(analysis.DiagnosisSummary);
-            }
-            else if (analysis.Category == "known-issue")
+            if (analysis.Category == "known-issue")
             {
                 knownIssues = AnalysisQueries.ParseKnownIssues(runtime.Database, analysis.DiagnosisSummary);
             }
@@ -189,7 +184,7 @@ internal static class AnalysisWeb
         TigerRuntime? runtime, AnalysisOperations operations, IAntiforgery antiforgery, HttpContext context,
         string organization, string project, int buildId, string mode, NavigationContext navigation)
     {
-        var (status, model) = Load(runtime, operations, organization, project, buildId, navigation, standalone: false);
+        var (status, model) = Load(runtime, operations, organization, project, buildId, navigation);
         var full = ParseMode(mode);
         if (status == StatusCodes.Status200OK && full is null)
         {
@@ -223,8 +218,8 @@ public sealed record AnalysisListModel(IReadOnlyList<AnalysisRow> Rows, TimeZone
 
 /// <summary>
 /// The shared analysis view (BLD-7, ANL-2). <see cref="Diagnosis"/> is the full (recovered)
-/// diagnosis in the standalone view and the one-line preview in the build summary;
-/// <see cref="KnownIssues"/> is set instead for known-issue analyses in the standalone view.
+/// diagnosis in both standalone and embedded views;
+/// <see cref="KnownIssues"/> is set instead for known-issue analyses.
 /// <see cref="QueueUnavailable"/> explains why queue actions are not offered.
 /// </summary>
 public sealed record AnalysisViewModel(
