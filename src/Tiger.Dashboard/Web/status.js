@@ -16,8 +16,15 @@
     const paused = document.getElementById("log-paused");
     const latest = document.getElementById("log-latest");
     const empty = document.getElementById("log-empty");
+    const form = document.querySelector(".log-filter");
+    const levelsMenu = form.querySelector("details.levels");
+    const levelsSummary = document.getElementById("log-levels-summary");
+    const levelBoxes = Array.from(form.querySelectorAll("input[name=level]"));
+    const search = document.getElementById("log-search");
     const capacity = Number(log.dataset.capacity);
-    let problemsOnly = log.classList.contains("log-problems");
+    const allLevels = levelBoxes.map(function (box) { return box.value; });
+    let levels = selectedLevels();
+    let query = search.value.trim().toLowerCase();
     let logId = log.dataset.logId;
     let after = Number(log.dataset.after);
     let following = true;
@@ -56,6 +63,7 @@
         time.textContent = entry.time;
         const label = entry.level.charAt(0).toUpperCase() + entry.level.slice(1);
         item.append(time, " ", span("log-level", label), " ", span("log-service", entry.service), " ", span("log-message", entry.message));
+        item.hidden = !matchesQuery(item, query);
         return item;
     }
 
@@ -93,6 +101,7 @@
         after = Math.max(after, data.latest);
         const heightBefore = log.scrollHeight;
         trim(data.oldest);
+        updateCounts();
         updateEmpty();
         if (following) {
             scrollToLatest();
@@ -124,32 +133,95 @@
         setTimeout(poll, resync ? 0 : pollMs);
     }
 
-    function isProblem(item) {
-        return item.classList.contains("level-warning") || item.classList.contains("level-error");
+    function selectedLevels() {
+        return new Set(levelBoxes.filter(function (box) { return box.checked; }).map(function (box) { return box.value; }));
+    }
+
+    function levelOf(item) {
+        return allLevels.find(function (level) { return item.classList.contains("level-" + level); });
+    }
+
+    // Same rule as the server: a case-insensitive substring of the service or the message.
+    function matchesQuery(item, text) {
+        if (!text) {
+            return true;
+        }
+
+        return item.querySelector(".log-service").textContent.toLowerCase().includes(text)
+            || item.querySelector(".log-message").textContent.toLowerCase().includes(text);
+    }
+
+    function isShown(item, levelSet, text) {
+        return levelSet.has(levelOf(item)) && matchesQuery(item, text);
     }
 
     function updateEmpty() {
         let any = false;
         for (const item of log.children) {
-            if (!problemsOnly || isProblem(item)) {
+            if (isShown(item, levels, query)) {
                 any = true;
                 break;
             }
         }
 
-        empty.textContent = problemsOnly ? empty.dataset.problems : empty.dataset.all;
+        empty.textContent = log.childElementCount === 0 ? empty.dataset.none : empty.dataset.filtered;
         empty.hidden = any;
     }
 
-    // Switches the severity filter in place. The log keeps every retained entry and the
-    // log-problems class hides Info and Success, so nothing is refetched. While following, the
-    // view stays at the latest entry; while paused, the first entry at the top of the view that
-    // remains visible under the new filter stays in the same place.
-    function setFilter(value) {
-        if (value === problemsOnly) {
-            return;
+    function updateCounts() {
+        const counts = {};
+        for (const item of log.children) {
+            const level = levelOf(item);
+            counts[level] = (counts[level] || 0) + 1;
         }
 
+        for (const count of form.querySelectorAll(".level-count")) {
+            count.textContent = String(counts[count.dataset.level] || 0);
+        }
+    }
+
+    function levelsText() {
+        if (levels.size === allLevels.length) {
+            return "All";
+        }
+
+        if (levels.size === 0) {
+            return "None";
+        }
+
+        return allLevels.filter(function (level) { return levels.has(level); })
+            .map(function (level) { return level.charAt(0).toUpperCase() + level.slice(1); })
+            .join(", ");
+    }
+
+    // Mirrors the server's query format: no level parameter means all levels, and "none" (not a
+    // level) keeps an empty selection across reloads.
+    function syncUrl() {
+        const params = new URLSearchParams();
+        if (levels.size !== allLevels.length) {
+            const selected = allLevels.filter(function (level) { return levels.has(level); });
+            for (const level of selected.length > 0 ? selected : ["none"]) {
+                params.append("level", level);
+            }
+        }
+
+        const text = search.value.trim();
+        if (text) {
+            params.set("q", text);
+        }
+
+        const suffix = params.toString();
+        history.replaceState(null, "", location.pathname + (suffix ? "?" + suffix : ""));
+    }
+
+    // Re-filters in place from the current controls. The log keeps every retained entry,
+    // hide-{level} classes hide unselected levels and the hidden attribute hides search misses,
+    // so nothing is refetched. While following, the view stays at the latest entry; while paused,
+    // the first entry at the top of the view that remains visible under the new filter stays in
+    // the same place.
+    function applyFilter() {
+        const newLevels = selectedLevels();
+        const newQuery = search.value.trim().toLowerCase();
         let anchor = null;
         let offset = 0;
         if (!following) {
@@ -160,7 +232,7 @@
                 }
             }
 
-            while (anchor && value && !isProblem(anchor)) {
+            while (anchor && !isShown(anchor, newLevels, newQuery)) {
                 anchor = anchor.nextElementSibling;
             }
 
@@ -169,10 +241,19 @@
             }
         }
 
-        problemsOnly = value;
-        log.classList.toggle("log-problems", value);
-        log.dataset.filter = value ? "problems" : "all";
+        levels = newLevels;
+        query = newQuery;
+        for (const level of allLevels) {
+            log.classList.toggle("hide-" + level, !levels.has(level));
+        }
+
+        for (const item of log.children) {
+            item.hidden = !matchesQuery(item, query);
+        }
+
+        levelsSummary.textContent = levelsText();
         updateEmpty();
+        syncUrl();
         if (anchor) {
             log.scrollTop = anchor.offsetTop - offset;
         }
@@ -182,22 +263,47 @@
         }
     }
 
-    for (const link of document.querySelectorAll(".log-filter a[data-filter]")) {
-        link.addEventListener("click", function (event) {
+    for (const box of levelBoxes) {
+        box.addEventListener("change", applyFilter);
+    }
+
+    for (const preset of form.querySelectorAll("a[data-preset]")) {
+        preset.addEventListener("click", function (event) {
             event.preventDefault();
-            setFilter(link.dataset.filter === "problems");
-            for (const other of document.querySelectorAll(".log-filter a[data-filter]")) {
-                if (other === link) {
-                    other.setAttribute("aria-current", "page");
-                }
-                else {
-                    other.removeAttribute("aria-current");
-                }
+            for (const box of levelBoxes) {
+                box.checked = preset.dataset.preset === "all" || box.value === "warning" || box.value === "error";
             }
 
-            history.replaceState(null, "", link.href);
+            applyFilter();
         });
     }
+
+    let searchTimer = 0;
+    search.addEventListener("input", function () {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(applyFilter, 150);
+    });
+    form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        clearTimeout(searchTimer);
+        applyFilter();
+    });
+
+    // Close the Levels menu on Escape or a click outside it, like a native drop-down.
+    document.addEventListener("click", function (event) {
+        if (levelsMenu.open && !levelsMenu.contains(event.target)) {
+            levelsMenu.open = false;
+        }
+    });
+    levelsMenu.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && levelsMenu.open) {
+            levelsMenu.open = false;
+            levelsMenu.querySelector("summary").focus();
+        }
+    });
+
+    // Changes apply as they are made, so the no-script Apply button is not needed.
+    document.getElementById("log-apply").hidden = true;
 
     log.addEventListener("scroll", function () {
         setFollowing(isAtBottom());

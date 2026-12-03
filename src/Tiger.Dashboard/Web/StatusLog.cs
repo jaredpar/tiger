@@ -17,10 +17,13 @@ internal static class StatusLog
     public const string PagePath = "/status";
     public const string EntriesPath = "/status/entries";
     public const string ScriptPath = "/status.js";
-    public const string FilterParameter = "filter";
-    public const string AllFilter = "all";
-    public const string ProblemsFilter = "problems";
-    public const string ProblemsPagePath = $"{PagePath}?{FilterParameter}={ProblemsFilter}";
+    public const string LevelParameter = "level";
+    public const string SearchParameter = "q";
+    public const string ProblemsPagePath = $"{PagePath}?{LevelParameter}=warning&{LevelParameter}=error";
+
+    // Pre-dropdown links used ?filter=problems; it still selects Warning and Error.
+    private const string LegacyFilterParameter = "filter";
+    private const string LegacyProblemsFilter = "problems";
 
     private static readonly string[] ReadMethods = [HttpMethods.Get, HttpMethods.Head];
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -31,12 +34,11 @@ internal static class StatusLog
         endpoints.MapMethods(PagePath, ReadMethods, (TigerRuntimeHostedService runtimeHost, HttpContext context) =>
         {
             var log = runtimeHost.Runtime?.ServiceLog;
-            var problemsOnly = string.Equals(context.Request.Query[FilterParameter], ProblemsFilter, StringComparison.OrdinalIgnoreCase);
             return new RazorComponentResult<StatusPage>(new Dictionary<string, object?>
             {
                 [nameof(StatusPage.Snapshot)] = log?.GetEntriesAfter(0),
                 [nameof(StatusPage.TimeZone)] = log?.LocalTimeZone ?? TimeZoneInfo.Local,
-                [nameof(StatusPage.ProblemsOnly)] = problemsOnly,
+                [nameof(StatusPage.Filter)] = ParseFilter(context.Request.Query),
             })
             {
                 StatusCode = log is null ? StatusCodes.Status503ServiceUnavailable : StatusCodes.Status200OK,
@@ -67,6 +69,27 @@ internal static class StatusLog
 
     public static string LevelName(ServiceLogLevel level) => level.ToString().ToLowerInvariant();
 
+    /// <summary>
+    /// Reads the page's filter. Without <c>level</c> every level is shown; with it, only the
+    /// listed levels are (unknown values are ignored, so <c>?level=none</c> shows no level).
+    /// <c>q</c> is a case-insensitive substring of the service or message.
+    /// </summary>
+    public static StatusFilter ParseFilter(IQueryCollection query)
+    {
+        var levelValues = query[LevelParameter];
+        IEnumerable<ServiceLogLevel> levels = StatusFilter.AllLevels;
+        if (levelValues.Count > 0)
+        {
+            levels = StatusFilter.AllLevels.Where(l => levelValues.Any(v => string.Equals(v, LevelName(l), StringComparison.OrdinalIgnoreCase)));
+        }
+        else if (string.Equals(query[LegacyFilterParameter], LegacyProblemsFilter, StringComparison.OrdinalIgnoreCase))
+        {
+            levels = [ServiceLogLevel.Warning, ServiceLogLevel.Error];
+        }
+
+        return new StatusFilter(levels.ToHashSet(), (query[SearchParameter].FirstOrDefault() ?? "").Trim());
+    }
+
     public static string FormatTimestamp(ServiceLogEntry entry) =>
         entry.Timestamp.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
 
@@ -96,4 +119,27 @@ internal static class StatusLog
     internal sealed record EntriesResponse(string LogId, long Oldest, long Latest, int Capacity, IReadOnlyList<EntryResponse> Entries);
 
     internal sealed record EntryResponse(long Sequence, string Timestamp, string Time, string Level, string Service, string Message);
+}
+
+/// <summary>
+/// The Status page's level selection and search text.
+/// </summary>
+public sealed record StatusFilter(IReadOnlySet<ServiceLogLevel> Levels, string Search)
+{
+    public static IReadOnlyList<ServiceLogLevel> AllLevels { get; } = Enum.GetValues<ServiceLogLevel>();
+
+    public bool MatchesSearch(ServiceLogEntry entry) =>
+        Search.Length == 0
+        || entry.Service.Contains(Search, StringComparison.OrdinalIgnoreCase)
+        || entry.Message.Contains(Search, StringComparison.OrdinalIgnoreCase);
+
+    public bool Shows(ServiceLogEntry entry) => Levels.Contains(entry.Level) && MatchesSearch(entry);
+
+    /// <summary>
+    /// Text of the Levels dropdown button: "All", "None" or the selected levels in order.
+    /// </summary>
+    public string LevelsSummary =>
+        Levels.Count == AllLevels.Count ? "All"
+        : Levels.Count == 0 ? "None"
+        : string.Join(", ", AllLevels.Where(Levels.Contains));
 }

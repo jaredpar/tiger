@@ -94,11 +94,84 @@ main {
 .log-filter {
     display: flex;
     flex-wrap: wrap;
-    gap: 1rem;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 0.75rem 0;
 }
 
-.log-filter a[aria-current="page"] {
-    font-weight: 700;
+.levels {
+    position: relative;
+}
+
+.levels summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 0.3rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+
+.levels summary::-webkit-details-marker {
+    display: none;
+}
+
+.levels summary::after {
+    content: " \25BE";
+    color: var(--muted);
+}
+
+.levels-menu {
+    position: absolute;
+    z-index: 1;
+    top: calc(100% + 4px);
+    left: 0;
+    min-width: 14rem;
+    padding: 0.4rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: Canvas;
+    box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
+}
+
+.levels-menu label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.4rem;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.levels-menu label:hover {
+    background: color-mix(in srgb, var(--muted) 12%, transparent);
+}
+
+.levels-menu .log-level {
+    min-width: 0;
+}
+
+.level-count {
+    margin-left: auto;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.levels-presets {
+    display: flex;
+    gap: 1rem;
+    margin: 0.3rem 0 0;
+    padding: 0.4rem 0.4rem 0.1rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.875rem;
+}
+
+#log-search {
+    flex: 1 1 15rem;
+    max-width: 24rem;
+    padding: 0.3rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font: inherit;
 }
 
 .log-live,
@@ -107,8 +180,10 @@ main {
     color: var(--muted);
 }
 
-.log-problems .level-info,
-.log-problems .level-success {
+.hide-info .level-info,
+.hide-success .level-success,
+.hide-warning .level-warning,
+.hide-error .level-error {
     display: none;
 }
 
