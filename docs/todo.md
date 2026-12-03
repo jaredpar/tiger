@@ -5,6 +5,13 @@ Items are ordered by dependency — work top-to-bottom.
 
 ## Current item
 
+- [x] **build-details-navigation** — Replace build-detail text navigation with compact
+  accessible arrow controls and a position counter. Link the build ID, organization
+  and project using standard link styling, and link the PR author while preserving
+  its typography and color. Implemented; ready for pull request review.
+
+## Previous dashboard session item
+
 - [x] **dashboard-test-sessions** — Add repeatable `dashboard --session <name>`
   instances for concurrent worktree testing: independent data/configuration,
   first-use config/credential copy, remembered automatic loopback ports,

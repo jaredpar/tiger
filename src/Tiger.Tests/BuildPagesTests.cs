@@ -363,23 +363,21 @@ public class BuildPagesTests : IDisposable
             200
             <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/builds?filter=repo%3Aroslyn">Builds</a></li><li aria-current="page">#101</li></ol></nav>
                     <h1>Build #101</h1>
-                    <nav class="list-nav" aria-label="Build list navigation"><span class="disabled">Previous build</span><span>1 of 3</span><a href="/builds/dnceng/public/102?from=%2Fbuilds%3Ffilter%3Drepo%253Aroslyn" rel="next">Next build</a></nav>
+                    <nav class="list-nav build-nav" aria-label="Build list navigation"><button class="build-nav-button" type="button" disabled="disabled" aria-label="Previous build" title="Previous build"><span class="build-nav-chevron previous" aria-hidden="true"></span></button><span class="build-nav-position">1 of 3</span><a class="build-nav-button" href="/builds/dnceng/public/102?from=%2Fbuilds%3Ffilter%3Drepo%253Aroslyn" rel="next" aria-label="Next build" title="Next build"><span class="build-nav-chevron" aria-hidden="true"></span></a></nav>
                     <section class="build-overview" aria-label="Build overview"><dl class="fields"><dt>Build</dt>
-                    <dd>#101 <span class="secondary">20260105.1</span></dd>
+                    <dd><a href="https://dev.azure.com/dnceng/public/_build/results?buildId=101" rel="noopener noreferrer" target="_blank">#101</a> <span class="secondary">20260105.1</span></dd>
                     <dt>Result</dt>
                     <dd><span class="result result-failed">Failed</span></dd>
                     <dt>Ingestion</dt>
                     <dd><span class="ingestion ingestion-complete">Ingested</span></dd><dt>Pipeline</dt>
                     <dd>roslyn-CI <span class="secondary">definition 10</span></dd>
                     <dt>Organization / project</dt>
-                    <dd>dnceng / public</dd>
+                    <dd><a href="https://dev.azure.com/dnceng" rel="noopener noreferrer" target="_blank">dnceng</a> / <a href="https://dev.azure.com/dnceng/public" rel="noopener noreferrer" target="_blank">public</a></dd>
                     <dt>Repository</dt>
                     <dd>dotnet/roslyn</dd>
                     <dt>Branch</dt>
                     <dd>main</dd><dt>Finished</dt>
-                    <dd><time datetime="2026-01-05T10:00:00Z">2026-01-05 02:00</time></dd>
-                    <dt>Azure DevOps</dt>
-                    <dd><a href="https://dev.azure.com/dnceng/public/_build/results?buildId=101" rel="noopener noreferrer" target="_blank">Open build in Azure DevOps</a></dd></dl></section>
+                    <dd><time datetime="2026-01-05T10:00:00Z">2026-01-05 02:00</time></dd></dl></section>
 
             <section class="build-failures" aria-labelledby="failures-heading"><h2 id="failures-heading">Failure summary</h2><h3>Failed jobs</h3><ul><li>Build Windows</li></ul><h3>Failed tests</h3><p>1 failed test.</p><h4>Windows x64 (run 1010)</h4>
                         <table class="data-table"><thead><tr><th scope="col">Test</th><th scope="col">Error</th></tr></thead>
@@ -409,24 +407,22 @@ public class BuildPagesTests : IDisposable
             200
             <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/builds?filter=repo%3Aroslyn">Builds</a></li><li aria-current="page">#102</li></ol></nav>
                     <h1>Build #102</h1>
-                    <nav class="list-nav" aria-label="Build list navigation"><a href="/builds/dnceng/public/101?from=%2Fbuilds%3Ffilter%3Drepo%253Aroslyn" rel="prev">Previous build</a><span>2 of 3</span><a href="/builds/dnceng/public/105?from=%2Fbuilds%3Ffilter%3Drepo%253Aroslyn" rel="next">Next build</a></nav>
+                    <nav class="list-nav build-nav" aria-label="Build list navigation"><a class="build-nav-button" href="/builds/dnceng/public/101?from=%2Fbuilds%3Ffilter%3Drepo%253Aroslyn" rel="prev" aria-label="Previous build" title="Previous build"><span class="build-nav-chevron previous" aria-hidden="true"></span></a><span class="build-nav-position">2 of 3</span><a class="build-nav-button" href="/builds/dnceng/public/105?from=%2Fbuilds%3Ffilter%3Drepo%253Aroslyn" rel="next" aria-label="Next build" title="Next build"><span class="build-nav-chevron" aria-hidden="true"></span></a></nav>
                     <section class="build-overview" aria-label="Build overview"><dl class="fields"><dt>Build</dt>
-                    <dd>#102 <span class="secondary">20260105.2</span></dd>
+                    <dd><a href="https://dev.azure.com/dnceng/public/_build/results?buildId=102" rel="noopener noreferrer" target="_blank">#102</a> <span class="secondary">20260105.2</span></dd>
                     <dt>Result</dt>
                     <dd><span class="result result-succeeded">Succeeded</span></dd>
                     <dt>Ingestion</dt>
                     <dd><span class="ingestion ingestion-pending">Queued</span></dd><dt>Pipeline</dt>
                     <dd>roslyn-PR <span class="secondary">definition 11</span></dd>
                     <dt>Organization / project</dt>
-                    <dd>dnceng / public</dd>
+                    <dd><a href="https://dev.azure.com/dnceng" rel="noopener noreferrer" target="_blank">dnceng</a> / <a href="https://dev.azure.com/dnceng/public" rel="noopener noreferrer" target="_blank">public</a></dd>
                     <dt>Repository</dt>
                     <dd>dotnet/roslyn</dd>
                     <dt>Branch</dt>
                     <dd>77/merge</dd><dt>Pull request</dt>
-                        <dd><a href="https://github.com/dotnet/roslyn/pull/77" rel="noopener noreferrer" target="_blank">#77</a> <span>Fix &lt;parser&gt; crash</span><span class="secondary"> by dev</span></dd><dt>Finished</dt>
-                    <dd><time datetime="2026-01-05T09:00:00Z">2026-01-05 01:00</time></dd>
-                    <dt>Azure DevOps</dt>
-                    <dd><a href="https://dev.azure.com/dnceng/public/_build/results?buildId=102" rel="noopener noreferrer" target="_blank">Open build in Azure DevOps</a></dd></dl></section>
+                        <dd><a href="https://github.com/dotnet/roslyn/pull/77" rel="noopener noreferrer" target="_blank">#77</a> <span>Fix &lt;parser&gt; crash</span><span class="secondary"> by <a class="metadata-link" href="https://github.com/dev" rel="noopener noreferrer" target="_blank">dev</a></span></dd><dt>Finished</dt>
+                    <dd><time datetime="2026-01-05T09:00:00Z">2026-01-05 01:00</time></dd></dl></section>
 
             <section class="build-failures" aria-labelledby="failures-heading"><h2 id="failures-heading">Failure summary</h2><section class="state state-not-ready"><h2>Failure details not available</h2>
                 <p>Ingestion is queued; failure details are not known yet.</p><p>Opening this build moves it forward in the ingestion queue (at most once every 5 minutes). Reload the page to check again.</p></section></section>
@@ -436,6 +432,91 @@ public class BuildPagesTests : IDisposable
                 <p>Open a Helix work item above for its diagnostics, console and cached file links.</p><section class="analysis" aria-labelledby="analysis-heading"><h3 id="analysis-heading">Analysis</h3><dl class="fields"><dt>Status</dt>
                     <dd><span class="result">Not analyzed</span> <span class="secondary">This build has not been analyzed.</span></dd></dl><p><a href="/analysis/dnceng/public/102?from=%2Fbuilds%2Fdnceng%2Fpublic%2F102%3Ffrom%3D%252Fbuilds%253Ffilter%253Drepo%25253Aroslyn">Open full analysis</a></p><div class="analysis-actions"><p class="secondary">The analysis service is not running, so analysis cannot be queued.</p></div></section></section></main>
             """), actual);
+    }
+
+    [Fact]
+    public async Task Detail_LastAndOnlyBuilds_DisableUnavailableNavigation()
+    {
+        await using var app = await StartAsync();
+        Seed(app);
+        var client = WebShellTests.CreateClient(app);
+        var results = new List<string>();
+
+        foreach (var path in new[]
+        {
+            "/builds/dnceng/public/105?from=%2Fbuilds%3Ffilter%3Drepo%253Aroslyn",
+            "/builds/dnceng/public/101?from=%2Fbuilds%3Ffilter%3Did%253A101",
+            "/builds/dnceng/public/101",
+        })
+        {
+            var actual = await GetMainAsync(client, path);
+            var start = actual.IndexOf("<nav class=\"list-nav build-nav\"", StringComparison.Ordinal);
+            var end = actual.IndexOf("</nav>", start, StringComparison.Ordinal);
+            results.Add(actual[start..(end + "</nav>".Length)]);
+        }
+
+        Assert.Equal(Expected("""
+            <nav class="list-nav build-nav" aria-label="Build list navigation"><a class="build-nav-button" href="/builds/dnceng/public/102?from=%2Fbuilds%3Ffilter%3Drepo%253Aroslyn" rel="prev" aria-label="Previous build" title="Previous build"><span class="build-nav-chevron previous" aria-hidden="true"></span></a><span class="build-nav-position">3 of 3</span><button class="build-nav-button" type="button" disabled="disabled" aria-label="Next build" title="Next build"><span class="build-nav-chevron" aria-hidden="true"></span></button></nav>
+            <nav class="list-nav build-nav" aria-label="Build list navigation"><button class="build-nav-button" type="button" disabled="disabled" aria-label="Previous build" title="Previous build"><span class="build-nav-chevron previous" aria-hidden="true"></span></button><span class="build-nav-position">1 of 1</span><button class="build-nav-button" type="button" disabled="disabled" aria-label="Next build" title="Next build"><span class="build-nav-chevron" aria-hidden="true"></span></button></nav>
+            <nav class="list-nav build-nav" aria-label="Build list navigation"><span class="secondary">Open a build from the Builds list to step through that list.</span></nav>
+            """), string.Join("\n", results));
+    }
+
+    [Fact]
+    public async Task Detail_MetadataLinks_EncodePathSegmentsAndDisplayText()
+    {
+        await using var app = await StartAsync();
+        Seed(app);
+        Execute(app, """
+            UPDATE builds SET organization = 'eng & tools', project = 'Public Tools' WHERE build_id = 102;
+            UPDATE pull_requests SET author = 'dev/name?tab=overview&x="';
+            """);
+
+        var actual = await GetMainAsync(WebShellTests.CreateClient(app), "/builds/eng%20%26%20tools/Public%20Tools/102");
+        var start = actual.IndexOf("<section class=\"build-overview\"", StringComparison.Ordinal);
+        var end = actual.IndexOf("</section>", start, StringComparison.Ordinal);
+
+        Assert.Equal(Expected("""
+            <section class="build-overview" aria-label="Build overview"><dl class="fields"><dt>Build</dt>
+                    <dd><a href="https://dev.azure.com/eng%20%26%20tools/Public%20Tools/_build/results?buildId=102" rel="noopener noreferrer" target="_blank">#102</a> <span class="secondary">20260105.2</span></dd>
+                    <dt>Result</dt>
+                    <dd><span class="result result-succeeded">Succeeded</span></dd>
+                    <dt>Ingestion</dt>
+                    <dd><span class="ingestion ingestion-pending">Queued</span></dd><dt>Pipeline</dt>
+                    <dd>roslyn-PR <span class="secondary">definition 11</span></dd>
+                    <dt>Organization / project</dt>
+                    <dd><a href="https://dev.azure.com/eng%20%26%20tools" rel="noopener noreferrer" target="_blank">eng &amp; tools</a> / <a href="https://dev.azure.com/eng%20%26%20tools/Public%20Tools" rel="noopener noreferrer" target="_blank">Public Tools</a></dd>
+                    <dt>Repository</dt>
+                    <dd>dotnet/roslyn</dd>
+                    <dt>Branch</dt>
+                    <dd>77/merge</dd><dt>Pull request</dt>
+                        <dd><a href="https://github.com/dotnet/roslyn/pull/77" rel="noopener noreferrer" target="_blank">#77</a> <span>Fix &lt;parser&gt; crash</span><span class="secondary"> by <a class="metadata-link" href="https://github.com/dev%2Fname%3Ftab%3Doverview%26x%3D%22" rel="noopener noreferrer" target="_blank">dev/name?tab=overview&amp;x=&quot;</a></span></dd><dt>Finished</dt>
+                    <dd><time datetime="2026-01-05T09:00:00Z">2026-01-05 01:00</time></dd></dl></section>
+            """), actual[start..(end + "</section>".Length)]);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public async Task Detail_MissingAuthor_DoesNotRenderProfileLink(string? author)
+    {
+        await using var app = await StartAsync();
+        Seed(app);
+        Runtime(app).Database.WithCommand(cmd =>
+        {
+            cmd.CommandText = "UPDATE pull_requests SET author = @author";
+            cmd.Parameters.AddWithValue("@author", (object?)author ?? DBNull.Value);
+            cmd.ExecuteNonQuery();
+        });
+
+        var actual = await GetMainAsync(WebShellTests.CreateClient(app), "/builds/dnceng/public/102");
+        var start = actual.IndexOf("<dt>Pull request</dt>", StringComparison.Ordinal);
+        var end = actual.IndexOf("<dt>Finished</dt>", start, StringComparison.Ordinal);
+
+        Assert.Equal(Expected("""
+            <dt>Pull request</dt>
+                        <dd><a href="https://github.com/dotnet/roslyn/pull/77" rel="noopener noreferrer" target="_blank">#77</a> <span>Fix &lt;parser&gt; crash</span></dd>
+            """), actual[start..end]);
     }
 
     [Fact]
@@ -485,11 +566,11 @@ public class BuildPagesTests : IDisposable
         Seed(app);
 
         var actual = await GetMainAsync(WebShellTests.CreateClient(app), "/builds/dnceng/public/106?from=%2Fbuilds%3Ffilter%3Drepo%253Aroslyn");
-        var start = actual.IndexOf("<nav class=\"list-nav\"", StringComparison.Ordinal);
+        var start = actual.IndexOf("<nav class=\"list-nav build-nav\"", StringComparison.Ordinal);
         var end = actual.IndexOf("</nav>", start, StringComparison.Ordinal);
 
         Assert.Equal(Expected("""
-            <nav class="list-nav" aria-label="Build list navigation"><span class="secondary">This build is no longer in the list it was opened from, so next and previous are not available.</span></nav>
+            <nav class="list-nav build-nav" aria-label="Build list navigation"><span class="secondary">This build is no longer in the list it was opened from, so next and previous are not available.</span></nav>
             """), actual[start..(end + "</nav>".Length)]);
     }
 
