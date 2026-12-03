@@ -509,7 +509,7 @@ worksheet.
 
   | Route | Methods | Result |
   |---|---|---|
-  | `/status` (also `/status/`) | GET, HEAD | 200 Status page with the current history rendered server-side; `?filter=problems` starts with the Warning and Error view (any other value means All) |
+  | `/status` (also `/status/`) | GET, HEAD | 200 Status page with the current history rendered server-side. `?level={info,success,warning,error}` (repeatable, case-insensitive) selects the levels shown; without `level` every level is shown, and unknown values are ignored (so `?level=none` shows no level). `?q=` filters by a case-insensitive substring of the service or message. The legacy `?filter=problems` (with no `level`) selects Warning and Error |
   | `/status/entries?after={seq}` | GET, HEAD | 200 JSON (below). A missing `after` means 0. An empty, negative, non-numeric, overflowing or repeated `after` gives `400 "invalid after: expected a non-negative integer sequence number\n"` |
   | `/status/{**rest}` | GET, HEAD | 404 not-found state |
   | `/status.js` | GET, HEAD | 200 `text/javascript; charset=utf-8` (embedded resource `Tiger.Web.status.js`, like `tiger.css`) |
@@ -541,18 +541,25 @@ worksheet.
     `<time datetime="{utc}">HH:mm:ss</time>`, level label, service and message,
     and a `level-{level}` class whose colours match the console (Info blue,
     Success green, Warning yellow, Error red).
-  - The filter is two links (`/status` and `/status?filter=problems`) marked
-    with `aria-current`. The page always renders every retained entry. The
-    problems view adds a `log-problems` class to the log, and CSS hides Info and
-    Success entries, so the links work without script. With script, clicking a
-    link switches the filter in place, with no reload or refetch:
-    - It toggles the class, updates `aria-current`, `data-filter` and the
-      empty-state text, and syncs the URL with `history.replaceState`.
+  - The filter is a GET form: a "Levels" drop-down (`<details>`) with one
+    checkbox per level, each showing its count of retained entries, plus "All
+    levels" and "Warnings and errors" preset links; a search box (`q`); and an
+    Apply button. The page always renders every retained entry. Unselected
+    levels add `hide-{level}` classes to the log, which CSS hides, and entries
+    that do not match `q` get the `hidden` attribute, so the form works without
+    script. With script, the Apply button is hidden and changes apply in place,
+    with no reload or refetch:
+    - Checkbox and preset changes apply immediately; search input applies after
+      a short debounce. The script toggles the classes and `hidden` attributes,
+      updates the summary, counts and empty-state text, and syncs the URL with
+      `history.replaceState` (no `level` when all are selected, `level=none`
+      when none are).
     - While following, the view stays at the latest entry. While paused, the
       first entry at the top of the view that is still visible keeps its
       position.
-    - New entries are always added and hidden by the same CSS, so switching back
-      to All shows the complete history.
+    - New entries are always added, hidden by the same rules, so widening the
+      filter shows the complete history.
+    - A click outside the drop-down or Escape closes it.
   - Without script, the page is a complete server-rendered snapshot with a
     "reload" hint. The script polls every 5 seconds (`setTimeout`, `no-store`)
     from the page's latest sequence, renders with `textContent` only, keeps at

@@ -89,22 +89,25 @@ public class StatusPageTests : IDisposable
                 <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li aria-current="page">Status</li></ol></nav>
                     <h1>Status</h1>
                     <p>Service log of this <code>dashboard</code> process. History is kept in memory only: the last 500 entries, cleared when the process exits.</p>
-                    <nav class="log-filter" aria-label="Severity filter"><span>Show:</span>
-                        <a href="/status" data-filter="all" aria-current="page">All</a>
-                        <a href="/status?filter=problems" data-filter="problems">Warnings and errors</a></nav>
+                    <form class="log-filter" method="get" action="/status" role="search" aria-label="Filter log entries"><details class="levels"><summary>Levels: <span id="log-levels-summary">All</span></summary>
+                            <div class="levels-menu"><label class="level-info"><input type="checkbox" name="level" value="info" checked /> <span class="log-level">Info</span> <span class="level-count" data-level="info">1</span></label><label class="level-success"><input type="checkbox" name="level" value="success" checked /> <span class="log-level">Success</span> <span class="level-count" data-level="success">1</span></label><label class="level-warning"><input type="checkbox" name="level" value="warning" checked /> <span class="log-level">Warning</span> <span class="level-count" data-level="warning">1</span></label><label class="level-error"><input type="checkbox" name="level" value="error" checked /> <span class="log-level">Error</span> <span class="level-count" data-level="error">1</span></label><p class="levels-presets"><a href="/status" data-preset="all">All levels</a> <a href="/status?level=warning&amp;level=error" data-preset="problems">Warnings and errors</a></p></div></details>
+                        <input type="search" id="log-search" name="q" value="" placeholder="Filter by service or message" aria-label="Filter by service or message" />
+                        <button type="submit" id="log-apply">Apply</button></form>
                     <noscript><p>Reload this page to see new entries.</p></noscript>
                     <p id="log-live" class="log-live" hidden>Checking for new entries every 5 seconds.</p>
                     <section class="state state-disconnected" id="log-disconnected" hidden><h2>Disconnected - retrying</h2>
                 <p>Tiger serve did not respond. Retrying every 5 seconds; the log continues from the last entry shown.</p></section>
                     <p id="log-notice" class="log-notice" hidden></p>
                     <p id="log-paused" class="log-paused" hidden>Paused: scrolled back, so new entries do not move the view. <button type="button" id="log-latest">Jump to latest</button></p>
-                    <ol id="log" class="log" tabindex="0" aria-label="Service log entries" data-log-id="log-1" data-after="4" data-filter="all" data-capacity="500"><li class="log-entry level-info" data-seq="1"><time datetime="2026-11-19T21:17:10.000Z">13:17:10</time> <span class="log-level">Info</span> <span class="log-service">Poller</span> <span class="log-message">Polling 2 sources</span></li><li class="log-entry level-success" data-seq="2"><time datetime="2026-11-19T21:17:11.000Z">13:17:11</time> <span class="log-level">Success</span> <span class="log-service">Ingestion</span> <span class="log-message">Ingested build 42</span></li><li class="log-entry level-warning" data-seq="3"><time datetime="2026-11-19T21:17:12.000Z">13:17:12</time> <span class="log-level">Warning</span> <span class="log-service">Analysis</span> <span class="log-message">Fetched &lt;script&gt;alert(&#x27;x&#x27;)&lt;/script&gt; &amp; &quot;quoted&quot;</span></li><li class="log-entry level-error" data-seq="4"><time datetime="2026-11-19T21:17:13.000Z">13:17:13</time> <span class="log-level">Error</span> <span class="log-service">Health</span> <span class="log-message">Report failed</span></li></ol>
-                    <p id="log-empty" class="log-empty" hidden data-all="No log entries yet." data-problems="No warnings or errors yet.">No log entries yet.</p></main></body></html>
+                    <ol id="log" class="log" tabindex="0" aria-label="Service log entries" data-log-id="log-1" data-after="4" data-capacity="500"><li class="log-entry level-info" data-seq="1"><time datetime="2026-11-19T21:17:10.000Z">13:17:10</time> <span class="log-level">Info</span> <span class="log-service">Poller</span> <span class="log-message">Polling 2 sources</span></li><li class="log-entry level-success" data-seq="2"><time datetime="2026-11-19T21:17:11.000Z">13:17:11</time> <span class="log-level">Success</span> <span class="log-service">Ingestion</span> <span class="log-message">Ingested build 42</span></li><li class="log-entry level-warning" data-seq="3"><time datetime="2026-11-19T21:17:12.000Z">13:17:12</time> <span class="log-level">Warning</span> <span class="log-service">Analysis</span> <span class="log-message">Fetched &lt;script&gt;alert(&#x27;x&#x27;)&lt;/script&gt; &amp; &quot;quoted&quot;</span></li><li class="log-entry level-error" data-seq="4"><time datetime="2026-11-19T21:17:13.000Z">13:17:13</time> <span class="log-level">Error</span> <span class="log-service">Health</span> <span class="log-message">Report failed</span></li></ol>
+                    <p id="log-empty" class="log-empty" hidden data-none="No log entries yet." data-filtered="No entries match the current filter.">No entries match the current filter.</p></main></body></html>
             """), await GetAsync(app, "/status"));
     }
 
-    [Fact]
-    public async Task StatusPage_ProblemsFilter_HidesInfoAndSuccessWithClass()
+    [Theory]
+    [InlineData("/status?level=warning&level=error")]
+    [InlineData("/status?filter=problems")]
+    public async Task StatusPage_WarningAndErrorLevels_HideOtherLevelsWithClasses(string path)
     {
         LogSampleEntries();
         await using var app = await StartAsync();
@@ -125,18 +128,93 @@ public class StatusPageTests : IDisposable
                 <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li aria-current="page">Status</li></ol></nav>
                     <h1>Status</h1>
                     <p>Service log of this <code>dashboard</code> process. History is kept in memory only: the last 500 entries, cleared when the process exits.</p>
-                    <nav class="log-filter" aria-label="Severity filter"><span>Show:</span>
-                        <a href="/status" data-filter="all">All</a>
-                        <a href="/status?filter=problems" data-filter="problems" aria-current="page">Warnings and errors</a></nav>
+                    <form class="log-filter" method="get" action="/status" role="search" aria-label="Filter log entries"><details class="levels"><summary>Levels: <span id="log-levels-summary">Warning, Error</span></summary>
+                            <div class="levels-menu"><label class="level-info"><input type="checkbox" name="level" value="info" /> <span class="log-level">Info</span> <span class="level-count" data-level="info">1</span></label><label class="level-success"><input type="checkbox" name="level" value="success" /> <span class="log-level">Success</span> <span class="level-count" data-level="success">1</span></label><label class="level-warning"><input type="checkbox" name="level" value="warning" checked /> <span class="log-level">Warning</span> <span class="level-count" data-level="warning">1</span></label><label class="level-error"><input type="checkbox" name="level" value="error" checked /> <span class="log-level">Error</span> <span class="level-count" data-level="error">1</span></label><p class="levels-presets"><a href="/status" data-preset="all">All levels</a> <a href="/status?level=warning&amp;level=error" data-preset="problems">Warnings and errors</a></p></div></details>
+                        <input type="search" id="log-search" name="q" value="" placeholder="Filter by service or message" aria-label="Filter by service or message" />
+                        <button type="submit" id="log-apply">Apply</button></form>
                     <noscript><p>Reload this page to see new entries.</p></noscript>
                     <p id="log-live" class="log-live" hidden>Checking for new entries every 5 seconds.</p>
                     <section class="state state-disconnected" id="log-disconnected" hidden><h2>Disconnected - retrying</h2>
                 <p>Tiger serve did not respond. Retrying every 5 seconds; the log continues from the last entry shown.</p></section>
                     <p id="log-notice" class="log-notice" hidden></p>
                     <p id="log-paused" class="log-paused" hidden>Paused: scrolled back, so new entries do not move the view. <button type="button" id="log-latest">Jump to latest</button></p>
-                    <ol id="log" class="log log-problems" tabindex="0" aria-label="Service log entries" data-log-id="log-1" data-after="4" data-filter="problems" data-capacity="500"><li class="log-entry level-info" data-seq="1"><time datetime="2026-11-19T21:17:10.000Z">13:17:10</time> <span class="log-level">Info</span> <span class="log-service">Poller</span> <span class="log-message">Polling 2 sources</span></li><li class="log-entry level-success" data-seq="2"><time datetime="2026-11-19T21:17:11.000Z">13:17:11</time> <span class="log-level">Success</span> <span class="log-service">Ingestion</span> <span class="log-message">Ingested build 42</span></li><li class="log-entry level-warning" data-seq="3"><time datetime="2026-11-19T21:17:12.000Z">13:17:12</time> <span class="log-level">Warning</span> <span class="log-service">Analysis</span> <span class="log-message">Fetched &lt;script&gt;alert(&#x27;x&#x27;)&lt;/script&gt; &amp; &quot;quoted&quot;</span></li><li class="log-entry level-error" data-seq="4"><time datetime="2026-11-19T21:17:13.000Z">13:17:13</time> <span class="log-level">Error</span> <span class="log-service">Health</span> <span class="log-message">Report failed</span></li></ol>
-                    <p id="log-empty" class="log-empty" hidden data-all="No log entries yet." data-problems="No warnings or errors yet.">No warnings or errors yet.</p></main></body></html>
-            """), await GetAsync(app, "/status?filter=problems"));
+                    <ol id="log" class="log hide-info hide-success" tabindex="0" aria-label="Service log entries" data-log-id="log-1" data-after="4" data-capacity="500"><li class="log-entry level-info" data-seq="1"><time datetime="2026-11-19T21:17:10.000Z">13:17:10</time> <span class="log-level">Info</span> <span class="log-service">Poller</span> <span class="log-message">Polling 2 sources</span></li><li class="log-entry level-success" data-seq="2"><time datetime="2026-11-19T21:17:11.000Z">13:17:11</time> <span class="log-level">Success</span> <span class="log-service">Ingestion</span> <span class="log-message">Ingested build 42</span></li><li class="log-entry level-warning" data-seq="3"><time datetime="2026-11-19T21:17:12.000Z">13:17:12</time> <span class="log-level">Warning</span> <span class="log-service">Analysis</span> <span class="log-message">Fetched &lt;script&gt;alert(&#x27;x&#x27;)&lt;/script&gt; &amp; &quot;quoted&quot;</span></li><li class="log-entry level-error" data-seq="4"><time datetime="2026-11-19T21:17:13.000Z">13:17:13</time> <span class="log-level">Error</span> <span class="log-service">Health</span> <span class="log-message">Report failed</span></li></ol>
+                    <p id="log-empty" class="log-empty" hidden data-none="No log entries yet." data-filtered="No entries match the current filter.">No entries match the current filter.</p></main></body></html>
+            """), await GetAsync(app, path));
+    }
+
+    [Fact]
+    public async Task StatusPage_LevelsAndSearch_IgnoreUnknownLevelsAndHideSearchMisses()
+    {
+        LogSampleEntries();
+        await using var app = await StartAsync();
+
+        Assert.Equal(Expected("""
+            200 text/html; charset=utf-8
+            Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+            X-Content-Type-Options: nosniff
+            Referrer-Policy: same-origin
+
+            <!DOCTYPE html>
+            <html lang="en"><head><meta charset="utf-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1">
+                <title>Status - Tiger</title>
+                <link rel="stylesheet" href="/tiger.css" /><script src="/status.js" defer></script></head>
+            <body><header class="shell-header"><a class="brand" href="/">TIGER</a>
+                    <nav class="areas" aria-label="Areas"><ul><li><a href="/builds">Builds</a></li><li><a href="/tests">Tests</a></li><li><a href="/health">Health</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/agents">Agents</a></li><li><a href="/config">Configuration</a></li><li><a href="/status" aria-current="page">Status</a></li></ul></nav></header>
+                <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li aria-current="page">Status</li></ol></nav>
+                    <h1>Status</h1>
+                    <p>Service log of this <code>dashboard</code> process. History is kept in memory only: the last 500 entries, cleared when the process exits.</p>
+                    <form class="log-filter" method="get" action="/status" role="search" aria-label="Filter log entries"><details class="levels"><summary>Levels: <span id="log-levels-summary">Info, Error</span></summary>
+                            <div class="levels-menu"><label class="level-info"><input type="checkbox" name="level" value="info" checked /> <span class="log-level">Info</span> <span class="level-count" data-level="info">1</span></label><label class="level-success"><input type="checkbox" name="level" value="success" /> <span class="log-level">Success</span> <span class="level-count" data-level="success">1</span></label><label class="level-warning"><input type="checkbox" name="level" value="warning" /> <span class="log-level">Warning</span> <span class="level-count" data-level="warning">1</span></label><label class="level-error"><input type="checkbox" name="level" value="error" checked /> <span class="log-level">Error</span> <span class="level-count" data-level="error">1</span></label><p class="levels-presets"><a href="/status" data-preset="all">All levels</a> <a href="/status?level=warning&amp;level=error" data-preset="problems">Warnings and errors</a></p></div></details>
+                        <input type="search" id="log-search" name="q" value="FAIL" placeholder="Filter by service or message" aria-label="Filter by service or message" />
+                        <button type="submit" id="log-apply">Apply</button></form>
+                    <noscript><p>Reload this page to see new entries.</p></noscript>
+                    <p id="log-live" class="log-live" hidden>Checking for new entries every 5 seconds.</p>
+                    <section class="state state-disconnected" id="log-disconnected" hidden><h2>Disconnected - retrying</h2>
+                <p>Tiger serve did not respond. Retrying every 5 seconds; the log continues from the last entry shown.</p></section>
+                    <p id="log-notice" class="log-notice" hidden></p>
+                    <p id="log-paused" class="log-paused" hidden>Paused: scrolled back, so new entries do not move the view. <button type="button" id="log-latest">Jump to latest</button></p>
+                    <ol id="log" class="log hide-success hide-warning" tabindex="0" aria-label="Service log entries" data-log-id="log-1" data-after="4" data-capacity="500"><li class="log-entry level-info" data-seq="1" hidden><time datetime="2026-11-19T21:17:10.000Z">13:17:10</time> <span class="log-level">Info</span> <span class="log-service">Poller</span> <span class="log-message">Polling 2 sources</span></li><li class="log-entry level-success" data-seq="2" hidden><time datetime="2026-11-19T21:17:11.000Z">13:17:11</time> <span class="log-level">Success</span> <span class="log-service">Ingestion</span> <span class="log-message">Ingested build 42</span></li><li class="log-entry level-warning" data-seq="3" hidden><time datetime="2026-11-19T21:17:12.000Z">13:17:12</time> <span class="log-level">Warning</span> <span class="log-service">Analysis</span> <span class="log-message">Fetched &lt;script&gt;alert(&#x27;x&#x27;)&lt;/script&gt; &amp; &quot;quoted&quot;</span></li><li class="log-entry level-error" data-seq="4"><time datetime="2026-11-19T21:17:13.000Z">13:17:13</time> <span class="log-level">Error</span> <span class="log-service">Health</span> <span class="log-message">Report failed</span></li></ol>
+                    <p id="log-empty" class="log-empty" hidden data-none="No log entries yet." data-filtered="No entries match the current filter.">No entries match the current filter.</p></main></body></html>
+            """), await GetAsync(app, "/status?level=Info&level=error&level=bogus&q=%20FAIL%20"));
+    }
+
+    [Fact]
+    public async Task StatusPage_NoKnownLevel_ShowsNoEntries()
+    {
+        LogSampleEntries();
+        await using var app = await StartAsync();
+
+        Assert.Equal(Expected("""
+            200 text/html; charset=utf-8
+            Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+            X-Content-Type-Options: nosniff
+            Referrer-Policy: same-origin
+
+            <!DOCTYPE html>
+            <html lang="en"><head><meta charset="utf-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1">
+                <title>Status - Tiger</title>
+                <link rel="stylesheet" href="/tiger.css" /><script src="/status.js" defer></script></head>
+            <body><header class="shell-header"><a class="brand" href="/">TIGER</a>
+                    <nav class="areas" aria-label="Areas"><ul><li><a href="/builds">Builds</a></li><li><a href="/tests">Tests</a></li><li><a href="/health">Health</a></li><li><a href="/analysis">Analysis</a></li><li><a href="/agents">Agents</a></li><li><a href="/config">Configuration</a></li><li><a href="/status" aria-current="page">Status</a></li></ul></nav></header>
+                <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li aria-current="page">Status</li></ol></nav>
+                    <h1>Status</h1>
+                    <p>Service log of this <code>dashboard</code> process. History is kept in memory only: the last 500 entries, cleared when the process exits.</p>
+                    <form class="log-filter" method="get" action="/status" role="search" aria-label="Filter log entries"><details class="levels"><summary>Levels: <span id="log-levels-summary">None</span></summary>
+                            <div class="levels-menu"><label class="level-info"><input type="checkbox" name="level" value="info" /> <span class="log-level">Info</span> <span class="level-count" data-level="info">1</span></label><label class="level-success"><input type="checkbox" name="level" value="success" /> <span class="log-level">Success</span> <span class="level-count" data-level="success">1</span></label><label class="level-warning"><input type="checkbox" name="level" value="warning" /> <span class="log-level">Warning</span> <span class="level-count" data-level="warning">1</span></label><label class="level-error"><input type="checkbox" name="level" value="error" /> <span class="log-level">Error</span> <span class="level-count" data-level="error">1</span></label><p class="levels-presets"><a href="/status" data-preset="all">All levels</a> <a href="/status?level=warning&amp;level=error" data-preset="problems">Warnings and errors</a></p></div></details>
+                        <input type="search" id="log-search" name="q" value="" placeholder="Filter by service or message" aria-label="Filter by service or message" />
+                        <button type="submit" id="log-apply">Apply</button></form>
+                    <noscript><p>Reload this page to see new entries.</p></noscript>
+                    <p id="log-live" class="log-live" hidden>Checking for new entries every 5 seconds.</p>
+                    <section class="state state-disconnected" id="log-disconnected" hidden><h2>Disconnected - retrying</h2>
+                <p>Tiger serve did not respond. Retrying every 5 seconds; the log continues from the last entry shown.</p></section>
+                    <p id="log-notice" class="log-notice" hidden></p>
+                    <p id="log-paused" class="log-paused" hidden>Paused: scrolled back, so new entries do not move the view. <button type="button" id="log-latest">Jump to latest</button></p>
+                    <ol id="log" class="log hide-info hide-success hide-warning hide-error" tabindex="0" aria-label="Service log entries" data-log-id="log-1" data-after="4" data-capacity="500"><li class="log-entry level-info" data-seq="1"><time datetime="2026-11-19T21:17:10.000Z">13:17:10</time> <span class="log-level">Info</span> <span class="log-service">Poller</span> <span class="log-message">Polling 2 sources</span></li><li class="log-entry level-success" data-seq="2"><time datetime="2026-11-19T21:17:11.000Z">13:17:11</time> <span class="log-level">Success</span> <span class="log-service">Ingestion</span> <span class="log-message">Ingested build 42</span></li><li class="log-entry level-warning" data-seq="3"><time datetime="2026-11-19T21:17:12.000Z">13:17:12</time> <span class="log-level">Warning</span> <span class="log-service">Analysis</span> <span class="log-message">Fetched &lt;script&gt;alert(&#x27;x&#x27;)&lt;/script&gt; &amp; &quot;quoted&quot;</span></li><li class="log-entry level-error" data-seq="4"><time datetime="2026-11-19T21:17:13.000Z">13:17:13</time> <span class="log-level">Error</span> <span class="log-service">Health</span> <span class="log-message">Report failed</span></li></ol>
+                    <p id="log-empty" class="log-empty" data-none="No log entries yet." data-filtered="No entries match the current filter.">No entries match the current filter.</p></main></body></html>
+            """), await GetAsync(app, "/status?level=none"));
     }
 
     [Fact]
@@ -160,18 +238,19 @@ public class StatusPageTests : IDisposable
                 <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li aria-current="page">Status</li></ol></nav>
                     <h1>Status</h1>
                     <p>Service log of this <code>dashboard</code> process. History is kept in memory only: the last 500 entries, cleared when the process exits.</p>
-                    <nav class="log-filter" aria-label="Severity filter"><span>Show:</span>
-                        <a href="/status" data-filter="all">All</a>
-                        <a href="/status?filter=problems" data-filter="problems" aria-current="page">Warnings and errors</a></nav>
+                    <form class="log-filter" method="get" action="/status" role="search" aria-label="Filter log entries"><details class="levels"><summary>Levels: <span id="log-levels-summary">Warning, Error</span></summary>
+                            <div class="levels-menu"><label class="level-info"><input type="checkbox" name="level" value="info" /> <span class="log-level">Info</span> <span class="level-count" data-level="info">0</span></label><label class="level-success"><input type="checkbox" name="level" value="success" /> <span class="log-level">Success</span> <span class="level-count" data-level="success">0</span></label><label class="level-warning"><input type="checkbox" name="level" value="warning" checked /> <span class="log-level">Warning</span> <span class="level-count" data-level="warning">0</span></label><label class="level-error"><input type="checkbox" name="level" value="error" checked /> <span class="log-level">Error</span> <span class="level-count" data-level="error">0</span></label><p class="levels-presets"><a href="/status" data-preset="all">All levels</a> <a href="/status?level=warning&amp;level=error" data-preset="problems">Warnings and errors</a></p></div></details>
+                        <input type="search" id="log-search" name="q" value="" placeholder="Filter by service or message" aria-label="Filter by service or message" />
+                        <button type="submit" id="log-apply">Apply</button></form>
                     <noscript><p>Reload this page to see new entries.</p></noscript>
                     <p id="log-live" class="log-live" hidden>Checking for new entries every 5 seconds.</p>
                     <section class="state state-disconnected" id="log-disconnected" hidden><h2>Disconnected - retrying</h2>
                 <p>Tiger serve did not respond. Retrying every 5 seconds; the log continues from the last entry shown.</p></section>
                     <p id="log-notice" class="log-notice" hidden></p>
                     <p id="log-paused" class="log-paused" hidden>Paused: scrolled back, so new entries do not move the view. <button type="button" id="log-latest">Jump to latest</button></p>
-                    <ol id="log" class="log log-problems" tabindex="0" aria-label="Service log entries" data-log-id="log-1" data-after="0" data-filter="problems" data-capacity="500"></ol>
-                    <p id="log-empty" class="log-empty" data-all="No log entries yet." data-problems="No warnings or errors yet.">No warnings or errors yet.</p></main></body></html>
-            """), await GetAsync(app, "/status?filter=problems"));
+                    <ol id="log" class="log hide-info hide-success" tabindex="0" aria-label="Service log entries" data-log-id="log-1" data-after="0" data-capacity="500"></ol>
+                    <p id="log-empty" class="log-empty" data-none="No log entries yet." data-filtered="No entries match the current filter.">No log entries yet.</p></main></body></html>
+            """), await GetAsync(app, "/status?level=warning&level=error"));
     }
 
     [Fact]
