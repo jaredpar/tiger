@@ -159,7 +159,7 @@ internal static class BuildsWeb
                 ListPosition(runtime.Database, navigation, build),
                 TimeZone(runtime),
                 context.Request.Query["helix"] == "all",
-                AnalysisWeb.Load(runtime, operations, build, new(WithContext(DetailPath(build), navigation)), standalone: false)),
+                AnalysisWeb.Load(runtime, operations, build, new(WithContext(DetailPath(build), navigation)))),
         });
     }
 

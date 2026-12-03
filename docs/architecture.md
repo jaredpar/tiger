@@ -66,6 +66,10 @@ five seconds through `/status/entries?after={seq}` and retains 500 in-memory ent
 other pages refresh manually. Review/operation registries are process-local, not
 durable across restart.
 
+Build details render the complete analysis diagnosis inline as Markdown, including
+linked known issues and recovery of legacy truncated diagnoses when the transcript
+is available. Only the analysis list uses a short diagnosis preview.
+
 Analysis transcripts preview the first 10,000 characters as Markdown by default.
 For truncated transcripts, **Show all** loads the entire transcript inline without
 a size cap or additional confirmation. The full-transcript download remains
