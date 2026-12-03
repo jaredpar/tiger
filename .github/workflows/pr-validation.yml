@@ -6,6 +6,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
@@ -26,3 +29,64 @@ jobs:
 
       - name: Test
         run: dotnet test --nologo --no-build -c Release
+
+      - name: Pack tool
+        run: dotnet pack src/Tiger/Tiger.csproj --nologo --no-build -c Release -o artifacts/tool-packages -p:PackageVersion=0.1.0
+
+      - name: Verify tool package
+        shell: pwsh
+        run: ./.github/scripts/Test-ToolPackage.ps1 -PackageDirectory artifacts/tool-packages -Version 0.1.0
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write  # NuGet trusted publishing
+      contents: write  # create the version tag and release
+    concurrency:
+      group: publish-nuget
+      queue: max
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # tags are needed to compute the version
+
+      - name: Compute version
+        id: version
+        run: |
+          LATEST_TAG=$(git tag --list 'v*' --sort=-v:refname | head -n 1)
+          if [ -z "$LATEST_TAG" ]; then
+            VERSION=0.1.0
+          else
+            IFS=. read -r MAJOR MINOR PATCH <<< "${LATEST_TAG#v}"
+            VERSION="$MAJOR.$MINOR.$((PATCH + 1))"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Resolved version: $VERSION"
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Pack
+        run: dotnet pack src/Tiger/Tiger.csproj --nologo -c Release -o artifacts/nupkg -p:PackageVersion="${{ steps.version.outputs.version }}"
+
+      - name: NuGet login
+        uses: NuGet/login@v1
+        id: nuget_login
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: Publish
+        run: dotnet nuget push "artifacts/nupkg/*.nupkg" --api-key "${{ steps.nuget_login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json
+
+      - name: Create tag and release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: Release v${{ steps.version.outputs.version }}
+          body: Published Basic.Tiger ${{ steps.version.outputs.version }} to NuGet.org.
