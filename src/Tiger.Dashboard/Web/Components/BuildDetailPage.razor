@@ -15,25 +15,25 @@
     }
     else
     {
-        <nav class="list-nav" aria-label="Build list navigation">
+        <nav class="list-nav build-nav" aria-label="Build list navigation">
             @if (Model.Position is { Index: >= 0 } position)
             {
                 @if (position.PreviousHref is not null)
                 {
-                    <a href="@position.PreviousHref" rel="prev">Previous build</a>
+                    <a class="build-nav-button" href="@position.PreviousHref" rel="prev" aria-label="Previous build" title="Previous build"><span class="build-nav-chevron previous" aria-hidden="true"></span></a>
                 }
                 else
                 {
-                    <span class="disabled">Previous build</span>
+                    <button class="build-nav-button" type="button" disabled="disabled" aria-label="Previous build" title="Previous build"><span class="build-nav-chevron previous" aria-hidden="true"></span></button>
                 }
-                <span>@(position.Index + 1) of @position.Count</span>
+                <span class="build-nav-position">@(position.Index + 1) of @position.Count</span>
                 @if (position.NextHref is not null)
                 {
-                    <a href="@position.NextHref" rel="next">Next build</a>
+                    <a class="build-nav-button" href="@position.NextHref" rel="next" aria-label="Next build" title="Next build"><span class="build-nav-chevron" aria-hidden="true"></span></a>
                 }
                 else
                 {
-                    <span class="disabled">Next build</span>
+                    <button class="build-nav-button" type="button" disabled="disabled" aria-label="Next build" title="Next build"><span class="build-nav-chevron" aria-hidden="true"></span></button>
                 }
             }
             else if (Model.Position is not null)

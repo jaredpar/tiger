@@ -289,6 +289,72 @@ main {
     color: var(--muted);
 }
 
+.build-nav {
+    gap: 0.5rem;
+}
+
+.build-nav-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-decoration: none;
+}
+
+.build-nav-button[href]:hover {
+    background: color-mix(in srgb, var(--muted) 12%, transparent);
+}
+
+.build-nav-button:disabled {
+    color: var(--muted);
+    opacity: 0.4;
+}
+
+.build-nav-button:focus-visible,
+.build-overview .metadata-link:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
+
+.build-nav-chevron {
+    width: 0.45rem;
+    height: 0.45rem;
+    border-top: 2px solid currentColor;
+    border-right: 2px solid currentColor;
+    transform: translateX(-0.1rem) rotate(45deg);
+}
+
+.build-nav-chevron.previous {
+    transform: translateX(0.1rem) rotate(-135deg);
+}
+
+.build-nav-position {
+    min-width: 7ch;
+    color: var(--muted);
+    text-align: center;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.build-overview .metadata-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+.build-overview .metadata-link:hover,
+.build-overview .metadata-link:focus-visible {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+}
+
 .data-table {
     display: block;
     overflow-x: auto;

@@ -4,7 +4,7 @@
 <section class="build-overview" aria-label="Build overview">
     <dl class="fields">
         <dt>Build</dt>
-        <dd>#@Build.BuildId <span class="secondary">@Build.BuildNumber</span></dd>
+        <dd><a href="@BuildQueries.AzdoBuildUrl(Build.Organization, Build.Project, Build.BuildId)" rel="noopener noreferrer" target="_blank">#@Build.BuildId</a> <span class="secondary">@Build.BuildNumber</span></dd>
         <dt>Result</dt>
         <dd><span class="@BuildDisplay.ResultClass(Build.Result)">@BuildDisplay.ResultText(Build.Result)</span></dd>
         <dt>Ingestion</dt>
@@ -22,7 +22,7 @@
         <dt>Pipeline</dt>
         <dd>@Build.DefinitionName <span class="secondary">definition @Build.DefinitionId</span></dd>
         <dt>Organization / project</dt>
-        <dd>@Build.Organization / @Build.Project</dd>
+        <dd><a href="@BuildQueries.AzdoOrganizationUrl(Build.Organization)" rel="noopener noreferrer" target="_blank">@Build.Organization</a> / <a href="@BuildQueries.AzdoProjectUrl(Build.Organization, Build.Project)" rel="noopener noreferrer" target="_blank">@Build.Project</a></dd>
         <dt>Repository</dt>
         <dd>@(Build.RepositoryName ?? "-")</dd>
         <dt>Branch</dt>
@@ -44,7 +44,7 @@
                     @(" ")<span>@info.Title</span>
                     @if (info.Author.Length > 0)
                     {
-                        <span class="secondary"> by @info.Author</span>
+                        <span class="secondary"> by <a class="metadata-link" href="@BuildQueries.GitHubProfileUrl(info.Author)" rel="noopener noreferrer" target="_blank">@info.Author</a></span>
                     }
                 }
             </dd>
@@ -60,8 +60,6 @@
                 @BuildDisplay.FormatTime(Build.FinishTime, Model.TimeZone)
             }
         </dd>
-        <dt>Azure DevOps</dt>
-        <dd><a href="@BuildQueries.AzdoBuildUrl(Build.Organization, Build.Project, Build.BuildId)" rel="noopener noreferrer" target="_blank">Open build in Azure DevOps</a></dd>
     </dl>
 </section>
 
