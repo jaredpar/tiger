@@ -3,7 +3,15 @@
 Work items for building the Tiger infrastructure management CLI.
 Items are ordered by dependency — work top-to-bottom.
 
-## Current restructuring item
+## Current item
+
+- [x] **dashboard-test-sessions** — Add repeatable `dashboard --session <name>`
+  instances for concurrent worktree testing: independent data/configuration,
+  first-use config/credential copy, remembered automatic loopback ports,
+  session-scoped reset, browser-cookie and agent-path isolation. Preserve ordinary
+  dashboard behavior. Implemented; awaiting human review before committing.
+
+## Previous restructuring item
 
 - [x] **separate-applications** — Split live-only `tiger` and web-only `dashboard`
   into independent executables backed by minimal `Tiger.Core`. Delete the terminal

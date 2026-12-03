@@ -4,6 +4,19 @@ namespace Tiger.Tests;
 
 public class AgentPromptsTests
 {
+    [Fact]
+    public void BuildDataContext_UsesExactSelectedPaths()
+    {
+        Assert.Equal("""
+            ## Local dashboard data
+            SQLite database: C:\isolated session\tiger.db
+            Health reports: C:\isolated session\health
+            Use these exact paths for all local data queries. Do not query another dashboard's data.
+            TIGER_HOME in this process and its children identifies this dashboard's data directory.
+            """, AgentPrompts.BuildDataContext(@"C:\isolated session\tiger.db", @"C:\isolated session\health"),
+            ignoreLineEndingDifferences: true);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]

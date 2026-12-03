@@ -387,10 +387,12 @@ public sealed class HealthAgentService : IDisposable
             sb.AppendLine();
         }
 
+        sb.AppendLine(AgentPrompts.BuildDataContext(_db.DatabasePath, _healthDir));
+        sb.AppendLine();
         sb.AppendLine("""
             ## Instructions
 
-            You have access to the `tiger-data` skill which lets you query the SQLite database at `~/.tiger/tiger.db`
+            You have access to the `tiger-data` skill which lets you query this dashboard's SQLite database
             for additional details about builds, test results, timeline issues, and helix work items. Use it to dig
             into any questions you have about specific builds or test patterns.
 
@@ -460,6 +462,8 @@ public sealed class HealthAgentService : IDisposable
                 }
             }
 
+            systemMessageBuilder.AppendLine();
+            systemMessageBuilder.AppendLine(AgentPrompts.BuildDataContext(_db.DatabasePath, _healthDir));
             var systemMessage = systemMessageBuilder.ToString();
 
             await using var session = await client.CreateSessionAsync(new SessionConfig

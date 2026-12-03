@@ -36,7 +36,8 @@ internal static class ServeHost
         int port,
         Func<IServiceProvider, TigerRuntime> runtimeFactory,
         Action<IWebHostBuilder>? configureWebHost = null,
-        Action<WebApplication>? configureEndpoints = null)
+        Action<WebApplication>? configureEndpoints = null,
+        string? cookieName = null)
     {
         var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions
         {
@@ -49,7 +50,13 @@ internal static class ServeHost
         builder.WebHost.UseSetting(WebHostDefaults.PreferHostingUrlsKey, "false");
         builder.Services.AddRoutingCore();
         builder.Services.AddRazorComponents();
-        builder.Services.AddAntiforgery();
+        builder.Services.AddAntiforgery(options =>
+        {
+            if (cookieName is not null)
+            {
+                options.Cookie.Name = cookieName;
+            }
+        });
         // Keys live only in memory: tokens are per process, and nothing is written to the user profile.
         builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
         builder.Services.Configure<ConsoleLifetimeOptions>(options => options.SuppressStatusMessages = true);
@@ -100,10 +107,11 @@ internal static class ServeHost
         int port,
         Func<IServiceProvider, TigerRuntime> runtimeFactory,
         CancellationToken ct,
-        Action<IWebHostBuilder>? configureWebHost = null)
+        Action<IWebHostBuilder>? configureWebHost = null,
+        DashboardSession? session = null)
     {
         var url = GetUrl(port);
-        var owner = TigerOwnerInfo.ForCurrentProcess(TigerOwnerInfo.DashboardMode, url);
+        var owner = TigerOwnerInfo.ForCurrentProcess(TigerOwnerInfo.DashboardMode, port == 0 ? null : url);
         var ownershipLock = TigerOwnershipLock.AcquireOrReport(console, dataDirectory, owner);
         if (ownershipLock is null)
         {
@@ -112,29 +120,55 @@ internal static class ServeHost
 
         using (ownershipLock)
         {
+            if (session is not null)
+            {
+                try
+                {
+                    port = session.Initialize(port);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+                {
+                    console.WriteLine($"Error: Could not initialize session '{session.Name}': {ex.Message}");
+                    return 1;
+                }
+            }
+
             if (StartupChecks.CheckConfiguration(console, dataDirectory) is int configExit)
             {
                 return configExit;
             }
-            if (StartupChecks.CheckDatabaseSchema(console, dataDirectory) is int schemaExit)
+            var resetCommand = session is null ? "dashboard reset" : $"dashboard reset --session {session.Name}";
+            if (StartupChecks.CheckDatabaseSchema(console, dataDirectory, resetCommand) is int schemaExit)
             {
                 return schemaExit;
             }
 
-            await using var app = Build(port, runtimeFactory, configureWebHost);
+            await using var app = Build(port, runtimeFactory, configureWebHost, cookieName: session?.CookieName);
+            string address;
             try
             {
                 await app.StartAsync(ct);
+                address = app.Services.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>()
+                    .Features.Get<IServerAddressesFeature>()?.Addresses.FirstOrDefault()
+                    ?? throw new InvalidOperationException("The server did not publish its listening address.");
+                port = new Uri(address).Port;
+                if (session is not null)
+                {
+                    session.RememberPort(port);
+                }
+                ownershipLock.UpdateUrl(address);
             }
             catch (Exception ex)
             {
-                console.MarkupLine($"[red]Error:[/] {Markup.Escape(DescribeStartFailure(ex, port))}");
+                console.MarkupLine($"[red]Error:[/] {Markup.Escape(DescribeStartFailure(ex, port, session?.Name))}");
                 await StopQuietlyAsync(app);
                 return 1;
             }
 
-            var address = app.Services.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>()
-                .Features.Get<IServerAddressesFeature>()?.Addresses.FirstOrDefault() ?? url;
+            if (session is not null)
+            {
+                console.WriteLine($"Session: {session.Name}");
+            }
             console.MarkupLine($"Tiger is serving at [bold]{Markup.Escape(address)}[/]");
             console.MarkupLine($"Data directory: {Markup.Escape(dataDirectory)}");
             console.MarkupLine("Press Ctrl+C to stop.");
@@ -146,11 +180,12 @@ internal static class ServeHost
         }
     }
 
-    internal static string DescribeStartFailure(Exception ex, int port)
+    internal static string DescribeStartFailure(Exception ex, int port, string? sessionName = null)
     {
         if (ex is IOException { InnerException: AddressInUseException })
         {
-            return $"Port {port} on 127.0.0.1 is already in use. Stop the process using it or choose another port with `dashboard --port <n>`.";
+            var command = sessionName is null ? "dashboard" : $"dashboard --session {sessionName}";
+            return $"Port {port} on 127.0.0.1 is already in use. Stop the process using it or choose another port with `{command} --port <n>`.";
         }
 
         return $"Failed to start dashboard on {GetUrl(port)}: {ex.Message}";

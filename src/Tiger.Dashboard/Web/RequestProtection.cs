@@ -61,7 +61,8 @@ internal static class RequestProtection
         var allowedHosts = GetAllowedHosts(port);
         return app.Use((context, next) =>
         {
-            if (!allowedHosts.Contains(context.Request.Host.Value ?? ""))
+            var hosts = port == 0 ? GetAllowedHosts(context.Connection.LocalPort) : allowedHosts;
+            if (!hosts.Contains(context.Request.Host.Value ?? ""))
             {
                 return RejectAsync(context, StatusCodes.Status400BadRequest, "invalid host\n");
             }

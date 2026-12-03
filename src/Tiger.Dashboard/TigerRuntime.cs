@@ -52,13 +52,16 @@ public sealed class TigerRuntime : IAsyncDisposable
     public bool IsRunning => _state == RuntimeState.Running;
 
     /// <summary>
-    /// Creates the runtime for the current user's Tiger data directory and ensures
-    /// skills are registered for the Copilot CLI. Services are not started.
+    /// Creates the runtime for the selected data directory, optionally registering
+    /// skills globally for the Copilot CLI. Services are not started.
     /// </summary>
-    public static TigerRuntime Create()
+    public static TigerRuntime Create(string? configDirectory = null, bool registerSkills = true)
     {
-        var context = TigerUtils.CreateContext();
-        SkillsRegistration.EnsureSkillsRegistered();
+        var context = TigerUtils.CreateContext(configDirectory);
+        if (registerSkills)
+        {
+            SkillsRegistration.EnsureSkillsRegistered();
+        }
         return new TigerRuntime(context);
     }
 

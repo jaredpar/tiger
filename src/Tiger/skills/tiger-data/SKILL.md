@@ -6,7 +6,13 @@ description: Used for querying CI/CD build and test data from Azure DevOps
 # Tiger CI Database Skill
 
 You have access to a SQLite database containing CI/CD build, test, and timeline data from Azure DevOps.
-The database is located at `~/.tiger/tiger.db`. Use `sqlite3 ~/.tiger/tiger.db` to query it.
+The database is `tiger.db` under `TIGER_HOME` when that environment variable is set,
+otherwise under `~/.tiger`. Named dashboards set `TIGER_HOME` to their session directory.
+Always use the exact database path supplied in the dashboard's agent context; never
+fall back to the main database when a session database is absent.
+
+In Bash, use `sqlite3 "${TIGER_HOME:-$HOME/.tiger}/tiger.db"`.
+In PowerShell, use `sqlite3 (Join-Path $(if ($env:TIGER_HOME) { $env:TIGER_HOME } else { Join-Path $HOME '.tiger' }) 'tiger.db')`.
 
 ## Database Schema
 
