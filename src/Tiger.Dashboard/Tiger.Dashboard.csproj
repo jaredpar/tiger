@@ -13,7 +13,7 @@
     <!-- Deploys the tiger CLI side by side so dashboard-launched agents can run it. -->
     <ProjectReference Include="..\Tiger\Tiger.csproj" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="GitHub.Copilot.SDK" Version="1.0.22" />
+    <PackageReference Include="GitHub.Copilot.SDK" Version="1.0.34" />
     <PackageReference Include="Markdig" Version="1.6.0" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.13" />
     <PackageReference Include="Spectre.Console.Cli" Version="0.57.2" />
