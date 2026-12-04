@@ -10,11 +10,20 @@
     else
     {
         <p>Service log of this <code>dashboard</code> process. History is kept in memory only: the last @ServiceLog.MaxEntries entries, cleared when the process exits.</p>
-        <nav class="log-filter" aria-label="Severity filter">
-            <span>Show:</span>
-            <a href="@StatusLog.PagePath" data-filter="@StatusLog.AllFilter" aria-current="@(ProblemsOnly ? null : "page")">All</a>
-            <a href="@StatusLog.ProblemsPagePath" data-filter="@StatusLog.ProblemsFilter" aria-current="@(ProblemsOnly ? "page" : null)">Warnings and errors</a>
-        </nav>
+        <form class="log-filter" method="get" action="@StatusLog.PagePath" role="search" aria-label="Filter log entries">
+            <details class="levels">
+                <summary>Levels: <span id="log-levels-summary">@Filter.LevelsSummary</span></summary>
+                <div class="levels-menu">
+                    @foreach (var level in StatusFilter.AllLevels)
+                    {
+                        <label class="level-@StatusLog.LevelName(level)"><input type="checkbox" name="@StatusLog.LevelParameter" value="@StatusLog.LevelName(level)" checked="@Filter.Levels.Contains(level)" /> <span class="log-level">@level</span> <span class="level-count" data-level="@StatusLog.LevelName(level)">@Count(level)</span></label>
+                    }
+                    <p class="levels-presets"><a href="@StatusLog.PagePath" data-preset="all">All levels</a> <a href="@StatusLog.ProblemsPagePath" data-preset="problems">Warnings and errors</a></p>
+                </div>
+            </details>
+            <input type="search" id="log-search" name="@StatusLog.SearchParameter" value="@Filter.Search" placeholder="Filter by service or message" aria-label="Filter by service or message" />
+            <button type="submit" id="log-apply">Apply</button>
+        </form>
         <noscript><p>Reload this page to see new entries.</p></noscript>
         <p id="log-live" class="log-live" hidden>Checking for new entries every 5 seconds.</p>
         <StateNotice Kind="StateKind.Disconnected" Heading="Disconnected - retrying" id="log-disconnected" hidden>
@@ -22,13 +31,13 @@
         </StateNotice>
         <p id="log-notice" class="log-notice" hidden></p>
         <p id="log-paused" class="log-paused" hidden>Paused: scrolled back, so new entries do not move the view. <button type="button" id="log-latest">Jump to latest</button></p>
-        <ol id="log" class="@(ProblemsOnly ? "log log-problems" : "log")" tabindex="0" aria-label="Service log entries" data-log-id="@Snapshot.InstanceId" data-after="@Snapshot.LatestSequence" data-filter="@(ProblemsOnly ? StatusLog.ProblemsFilter : StatusLog.AllFilter)" data-capacity="@ServiceLog.MaxEntries">
+        <ol id="log" class="@LogClass" tabindex="0" aria-label="Service log entries" data-log-id="@Snapshot.InstanceId" data-after="@Snapshot.LatestSequence" data-capacity="@ServiceLog.MaxEntries">
             @foreach (var entry in Snapshot.Entries)
             {
-                <li class="log-entry level-@StatusLog.LevelName(entry.Level)" data-seq="@entry.Sequence"><time datetime="@StatusLog.FormatTimestamp(entry)">@StatusLog.FormatTime(entry, TimeZone)</time> <span class="log-level">@entry.Level</span> <span class="log-service">@entry.Service</span> <span class="log-message">@entry.Message</span></li>
+                <li class="log-entry level-@StatusLog.LevelName(entry.Level)" data-seq="@entry.Sequence" hidden="@(!Filter.MatchesSearch(entry))"><time datetime="@StatusLog.FormatTimestamp(entry)">@StatusLog.FormatTime(entry, TimeZone)</time> <span class="log-level">@entry.Level</span> <span class="log-service">@entry.Service</span> <span class="log-message">@entry.Message</span></li>
             }
         </ol>
-        <p id="log-empty" class="log-empty" hidden="@(Visible.Count > 0)" data-all="No log entries yet." data-problems="No warnings or errors yet.">@(ProblemsOnly ? "No warnings or errors yet." : "No log entries yet.")</p>
+        <p id="log-empty" class="log-empty" hidden="@Snapshot.Entries.Any(Filter.Shows)" data-none="No log entries yet." data-filtered="No entries match the current filter.">@(Snapshot.Entries.Count == 0 ? "No log entries yet." : "No entries match the current filter.")</p>
     }
 </ShellLayout>
 
@@ -44,11 +53,14 @@
     [Parameter, EditorRequired]
     public required TimeZoneInfo TimeZone { get; set; }
 
-    [Parameter]
-    public bool ProblemsOnly { get; set; }
+    [Parameter, EditorRequired]
+    public required StatusFilter Filter { get; set; }
 
-    // Every retained entry is rendered; the log-problems class hides Info and Success entries
-    // so the filter works without script and status.js can switch it in place.
-    private IReadOnlyList<ServiceLogEntry> Visible =>
-        Snapshot is null ? [] : ProblemsOnly ? Snapshot.Entries.Where(e => e.IsProblem).ToList() : Snapshot.Entries;
+    // Every retained entry is rendered; hide-{level} classes on the log hide unselected levels
+    // and the hidden attribute hides search misses, so the filter works without script and
+    // status.js can switch it in place.
+    private string LogClass =>
+        "log" + string.Concat(StatusFilter.AllLevels.Where(l => !Filter.Levels.Contains(l)).Select(l => " hide-" + StatusLog.LevelName(l)));
+
+    private int Count(ServiceLogLevel level) => Snapshot?.Entries.Count(e => e.Level == level) ?? 0;
 }

@@ -1,6 +1,6 @@
 @* BLD-7 / ANL-2 / ANL-3: the shared analysis view. The Analysis detail page renders it standalone
-   (full diagnosis or linked known issues, transcript link); the build detail embeds it as a
-   summary. Every link and action carries Model.Context; queue actions go to a confirmation page,
+   (full diagnosis or linked known issues, transcript link); the build detail embeds the full
+   result. Every link and action carries Model.Context; queue actions go to a confirmation page,
    never straight to a mutation. Absent data, queued/running work and stopped work are distinct. *@
 <section class="analysis" aria-labelledby="@HeadingId">
     @if (Embedded)
@@ -41,24 +41,22 @@
         }
     </dl>
 
-    @if (Embedded)
-    {
-        @if (Model.HasResult && Model.Diagnosis is not null)
-        {
-            <p class="@(Model.Progress.State == AnalysisProgressState.Failed ? "error-text" : null)">@Model.Diagnosis</p>
-        }
-        <p><a href="@DetailHref">Open full analysis</a></p>
-    }
-    else if (Model.HasResult)
+    @if (Model.HasResult)
     {
         @if (Model.Progress.State == AnalysisProgressState.Failed)
         {
-            <h2>Error</h2>
+            @if (!Embedded)
+            {
+                <h2>Error</h2>
+            }
             <p class="error-text wrap">@(Model.Diagnosis ?? "No error was recorded.")</p>
         }
         else if (Model.KnownIssues is { } issues)
         {
-            <h2>Known issues</h2>
+            @if (!Embedded)
+            {
+                <h2>Known issues</h2>
+            }
             <ul class="known-issues">
                 @foreach (var issue in issues)
                 {
@@ -74,7 +72,10 @@
         }
         else if (Model.Diagnosis is not null)
         {
-            <h2>Diagnosis</h2>
+            @if (!Embedded)
+            {
+                <h2>Diagnosis</h2>
+            }
             <MarkdownView Source="@Model.Diagnosis" />
         }
         else
@@ -82,15 +83,23 @@
             <p class="secondary">No diagnosis was recorded.</p>
         }
 
-        <h2>Transcript</h2>
-        @if (Analysis!.LogPath is null)
+        @if (!Embedded)
         {
-            <p class="secondary">No transcript was saved for this analysis.</p>
+            <h2>Transcript</h2>
+            @if (Analysis!.LogPath is null)
+            {
+                <p class="secondary">No transcript was saved for this analysis.</p>
+            }
+            else
+            {
+                <p><a href="@LogHref">View transcript</a></p>
+            }
         }
-        else
-        {
-            <p><a href="@LogHref">View transcript</a></p>
-        }
+    }
+
+    @if (Embedded)
+    {
+        <p><a href="@DetailHref">Open full analysis</a></p>
     }
 
     <div class="analysis-actions">
@@ -122,7 +131,7 @@
     public required AnalysisViewModel Model { get; set; }
 
     /// <summary>
-    /// True for the build detail's summary; false for the Analysis detail page.
+    /// True for the build detail's inline report; false for the Analysis detail page.
     /// </summary>
     [Parameter]
     public bool Embedded { get; set; }

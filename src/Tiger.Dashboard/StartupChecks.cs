@@ -22,7 +22,7 @@ internal static class StartupChecks
         }
     }
 
-    public static int? CheckDatabaseSchema(IAnsiConsole console, string configDir)
+    public static int? CheckDatabaseSchema(IAnsiConsole console, string configDir, string resetCommand = "dashboard reset")
     {
         var dbPath = Path.Combine(configDir, "tiger.db");
         if (!TigerDatabase.IsOutdated(dbPath))
@@ -32,7 +32,7 @@ internal static class StartupChecks
 
         var existingVersion = TigerDatabase.GetExistingSchemaVersion(dbPath);
         console.MarkupLine($"[red]Error:[/] Database schema is outdated (v{existingVersion} → v{TigerDatabase.CurrentSchemaVersion}): [bold]{Markup.Escape(dbPath)}[/].");
-        console.WriteLine("Back up the database, then run `dashboard reset` to delete it and its SQLite sidecars. Config, reports and logs are preserved. Start dashboard again to recreate the database.");
+        console.WriteLine($"Back up the database, then run `{resetCommand}` to delete it and its SQLite sidecars. Config, reports and logs are preserved. Start dashboard again to recreate the database.");
         return 1;
     }
 }

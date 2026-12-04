@@ -19,32 +19,57 @@ internal static class DashboardApplication
     }
 }
 
+internal class SessionSettings : CommandSettings
+{
+    [CommandOption("--session <NAME>")]
+    [Description("Create or resume an isolated named dashboard")]
+    public string? Session { get; init; }
+
+    public override ValidationResult Validate() =>
+        Session is not null && !DashboardSession.IsValidName(Session)
+            ? ValidationResult.Error(DashboardSession.NameError)
+            : ValidationResult.Success();
+}
+
 internal sealed class DashboardCommand : AsyncCommand<DashboardCommand.Settings>
 {
-    public sealed class Settings : CommandSettings
+    public sealed class Settings : SessionSettings
     {
         [CommandOption("--port <PORT>")]
-        [Description("Listen on 127.0.0.1 (no port fallback)")]
-        [DefaultValue(ServeHost.DefaultPort)]
-        public int Port { get; init; } = ServeHost.DefaultPort;
+        [Description("Loopback port (main: 5199; session: remembered or automatic)")]
+        public int? Port { get; init; }
 
         public override ValidationResult Validate() =>
             Port is < 1 or > 65535
                 ? ValidationResult.Error("--port must be between 1 and 65535.")
-                : ValidationResult.Success();
+                : base.Validate();
     }
 
     public override Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken ct)
     {
         var directory = TigerEnvironment.GetConfigDirectory();
-        return ServeHost.RunAsync(AnsiConsole.Console, directory, settings.Port, _ => TigerRuntime.Create(), ct);
+        var session = settings.Session is null ? null : new DashboardSession(directory, settings.Session);
+        var dataDirectory = session?.DirectoryPath ?? directory;
+        Environment.SetEnvironmentVariable(TigerEnvironment.TigerHomeVariable, dataDirectory);
+        return ServeHost.RunAsync(AnsiConsole.Console, dataDirectory,
+            settings.Port ?? (session is null ? ServeHost.DefaultPort : 0),
+            _ => TigerRuntime.Create(dataDirectory, registerSkills: session is null), ct, session: session);
     }
 }
 
-internal sealed class ResetCommand : Command
+internal sealed class ResetCommand : Command<SessionSettings>
 {
-    public override int Execute(CommandContext context, CancellationToken ct) =>
-        Reset(AnsiConsole.Console, TigerEnvironment.GetConfigDirectory());
+    public override int Execute(CommandContext context, SessionSettings settings, CancellationToken ct)
+    {
+        var root = TigerEnvironment.GetConfigDirectory();
+        var directory = settings.Session is null ? root : new DashboardSession(root, settings.Session).DirectoryPath;
+        if (!Directory.Exists(directory))
+        {
+            AnsiConsole.Console.WriteLine("Database reset. Config, reports and logs preserved. Start dashboard to recreate the database.");
+            return 0;
+        }
+        return Reset(AnsiConsole.Console, directory);
+    }
 
     internal static int Reset(IAnsiConsole console, string directory)
     {

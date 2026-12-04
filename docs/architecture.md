@@ -66,6 +66,10 @@ five seconds through `/status/entries?after={seq}` and retains 500 in-memory ent
 other pages refresh manually. Review/operation registries are process-local, not
 durable across restart.
 
+Build details render the complete analysis diagnosis inline as Markdown, including
+linked known issues and recovery of legacy truncated diagnoses when the transcript
+is available. Only the analysis list uses a short diagnosis preview.
+
 Analysis transcripts preview the first 10,000 characters as Markdown by default.
 For truncated transcripts, **Show all** loads the entire transcript inline without
 a size cap or additional confirmation. The full-transcript download remains
@@ -90,6 +94,44 @@ Startup never reads terminal input. Invalid configuration or outdated schema
 produces an actionable error without deleting data or substituting defaults for
 an invalid JSON file. Missing configuration uses the existing initial defaults.
 Help and reset do not load configuration or validate the old database schema.
+
+### Named test sessions
+
+`dashboard --session <name>` selects `<normal Tiger root>/sessions/<name>/`.
+The normal root still honors `TIGER_HOME`. Names are lowercased portable ASCII
+letters/digits/hyphens/underscores, begin with a letter or digit, and are limited
+to 64 characters. They are shared across worktrees intentionally; the exclusive
+directory lock prevents two revisions from owning the same session simultaneously.
+
+Under that lock, first startup seeds only `config.json` and optional `helix.txt`
+from the normal root (or saves default configuration if absent). Initialization
+and port metadata live in `session.json`, written atomically. Completed
+initialization is never repeated; interrupted initialization preserves existing
+session files. Databases, polling state, reports, analysis logs and task artifacts
+start fresh and remain under the selected directory.
+
+The first host binds loopback port zero, letting Kestrel allocate a free port
+without a probe/rebind race. After successful startup its actual port is persisted
+and its actual URL published in ownership metadata. Restart reuses that port;
+an explicit `--port` replaces it only after successful startup. Busy ports and
+corrupt metadata fail explicitly, never causing silent port changes or resets.
+Request Host filtering uses the actual local port for dynamic listeners; all
+other request protections remain unchanged. Named sessions use distinct stable
+antiforgery cookie names because cookies on localhost are not port-scoped.
+
+Runtime context uses the selected directory explicitly. The process sets its
+own `TIGER_HOME` for agent/CLI children, without modifying the caller's environment.
+Agent context and data/health skills identify the effective database/report paths.
+Named startup skips global Copilot skill registration and uses deployed skill
+context; an experimental worktree must not modify the main session's global skills.
+Azure/GitHub account authentication remains shared, and external actions remain
+real. Ephemeral form tokens, active operations and reviews do not survive restart.
+
+`dashboard reset --session <name>` deletes only the selected database and sidecars,
+preserving all other session files, including its remembered port. It does not
+seed a missing session or require valid config, metadata or schema. Schema
+incompatibilities between revisions require another name or an explicit reset;
+startup never migrates or deletes data automatically.
 
 ### Explicit database reset
 

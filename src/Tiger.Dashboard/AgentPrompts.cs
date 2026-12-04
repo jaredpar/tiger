@@ -5,6 +5,14 @@ namespace Tiger.Dashboard;
 
 internal static partial class AgentPrompts
 {
+    internal static string BuildDataContext(string databasePath, string healthDirectory) => $"""
+        ## Local dashboard data
+        SQLite database: {databasePath}
+        Health reports: {healthDirectory}
+        Use these exact paths for all local data queries. Do not query another dashboard's data.
+        TIGER_HOME in this process and its children identifies this dashboard's data directory.
+        """;
+
     internal static string BuildPrompt(string title, string context, string? instructions)
     {
         var prompt = new StringBuilder();

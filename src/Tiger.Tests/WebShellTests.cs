@@ -37,10 +37,10 @@ public class WebShellTests : IDisposable
     /// Starts the real serve pipeline with a runtime whose workers do not start, plus test-only
     /// endpoints registered through the endpoint hook behind the same middleware.
     /// </summary>
-    private async Task<WebApplication> StartAsync()
+    private async Task<WebApplication> StartAsync(int port = ServeHost.DefaultPort, string? cookieName = null)
     {
         var app = ServeHost.Build(
-            ServeHost.DefaultPort,
+            port,
             _ => new TigerRuntime(_context, lifecycle => lifecycle with { Start = () => { } }),
             web => web.UseTestServer(),
             endpoints =>
@@ -53,9 +53,54 @@ public class WebShellTests : IDisposable
                     return $"mutated {value}\n";
                 });
                 endpoints.MapGet("/test/throw", string () => throw new InvalidOperationException(@"secret detail C:\Users\someone"));
-            });
+            }, cookieName);
         await app.StartAsync();
         return app;
+    }
+
+    [Fact]
+    public async Task ConcurrentSessions_CookiesCoexist_AndTokensRemainOriginAndSessionBound()
+    {
+        using var other = new WebShellTests();
+        using var main = new WebShellTests();
+        var firstSession = new DashboardSession(_dataDir, "first");
+        var secondSession = new DashboardSession(_dataDir, "second");
+        await using var firstApp = await StartAsync(5301, firstSession.CookieName);
+        await using var secondApp = await other.StartAsync(5302, secondSession.CookieName);
+        await using var mainApp = await main.StartAsync();
+        using var first = CreateClient(firstApp, "127.0.0.1:5301");
+        using var second = CreateClient(secondApp, "127.0.0.1:5302");
+        using var mainClient = CreateClient(mainApp);
+        var firstTokens = await GetTokenAsync(first);
+        var secondTokens = await GetTokenAsync(second);
+        var mainTokens = await GetTokenAsync(mainClient);
+        var cookies = $"{firstTokens.Cookie}; {secondTokens.Cookie}; {mainTokens.Cookie}";
+        Assert.Equal(firstSession.CookieName, firstTokens.Cookie.Split('=')[0]);
+        Assert.Equal(secondSession.CookieName, secondTokens.Cookie.Split('=')[0]);
+        Assert.NotEqual(firstSession.CookieName, mainTokens.Cookie.Split('=')[0]);
+        Assert.NotEqual(secondSession.CookieName, mainTokens.Cookie.Split('=')[0]);
+
+        using var firstPost = Post("/test/mutate", firstTokens.Token, cookies, "http://127.0.0.1:5301", "same-origin");
+        using var secondPost = Post("/test/mutate", secondTokens.Token, cookies, "http://127.0.0.1:5302", "same-origin");
+        using var mainPost = Post("/test/mutate", mainTokens.Token, cookies, Origin, "same-origin");
+        using var wrongToken = Post("/test/mutate", secondTokens.Token, cookies, "http://127.0.0.1:5301", "same-origin");
+        using var wrongOrigin = Post("/test/mutate", firstTokens.Token, cookies, "http://127.0.0.1:5302", "same-origin");
+        using var firstResponse = await first.SendAsync(firstPost);
+        using var secondResponse = await second.SendAsync(secondPost);
+        using var mainResponse = await mainClient.SendAsync(mainPost);
+        using var wrongTokenResponse = await first.SendAsync(wrongToken);
+        using var wrongOriginResponse = await first.SendAsync(wrongOrigin);
+
+        Assert.Equal("""
+            200 mutated hello
+            200 mutated hello
+            200 mutated hello
+            400 antiforgery token missing or invalid
+            403 cross-origin request rejected
+            """.ReplaceLineEndings("\n"), string.Join("\n", await Task.WhenAll(
+                new[] { firstResponse, secondResponse, mainResponse, wrongTokenResponse, wrongOriginResponse }
+                    .Select(async response => $"{(int)response.StatusCode} {(await response.Content.ReadAsStringAsync()).TrimEnd()}"))));
+        Assert.Equal("1,1,1", $"{_mutations},{other._mutations},{main._mutations}");
     }
 
     internal static HttpClient CreateClient(WebApplication app, string host = "127.0.0.1:5199")

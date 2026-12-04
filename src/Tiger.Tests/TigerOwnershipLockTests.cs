@@ -44,6 +44,23 @@ public class TigerOwnershipLockTests : IDisposable
     }
 
     [Fact]
+    public void ReadOwner_AllowsConcurrentWriter_AndUrlUpdatesPreserveOwnerIdentity()
+    {
+        Assert.True(TigerOwnershipLock.TryAcquire(_dataDir, s_serveOwner, out var ownership, out _));
+        using (ownership)
+        {
+            using (var writer = new FileStream(OwnerPath, FileMode.Open, FileAccess.ReadWrite,
+                FileShare.ReadWrite | FileShare.Delete))
+            {
+                Assert.Equal(s_serveOwner, TigerOwnershipLock.ReadOwner(_dataDir));
+            }
+            ownership!.UpdateUrl("http://127.0.0.1:5301");
+            Assert.Equal(s_serveOwner with { Url = "http://127.0.0.1:5301" }, TigerOwnershipLock.ReadOwner(_dataDir));
+            Assert.Equal(s_serveOwner with { Url = "http://127.0.0.1:5301" }, ownership.Owner);
+        }
+    }
+
+    [Fact]
     public void Dispose_RemovesSidecarAndReleasesLockForReacquire()
     {
         Assert.True(TigerOwnershipLock.TryAcquire(_dataDir, s_serveOwner, out var first, out _));

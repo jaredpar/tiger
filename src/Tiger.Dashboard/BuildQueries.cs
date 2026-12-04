@@ -308,6 +308,15 @@ internal static class BuildQueries
     public static string AzdoBuildUrl(string organization, string project, int buildId) =>
         $"https://dev.azure.com/{Uri.EscapeDataString(organization)}/{Uri.EscapeDataString(project)}/_build/results?buildId={buildId}";
 
+    public static string AzdoOrganizationUrl(string organization) =>
+        $"https://dev.azure.com/{Uri.EscapeDataString(organization)}";
+
+    public static string AzdoProjectUrl(string organization, string project) =>
+        $"{AzdoOrganizationUrl(organization)}/{Uri.EscapeDataString(project)}";
+
+    public static string GitHubProfileUrl(string author) =>
+        $"https://github.com/{Uri.EscapeDataString(author)}";
+
     public static string PullRequestUrl(string repository, int prNumber) =>
         $"https://github.com/{repository}/pull/{prNumber}";
 }
