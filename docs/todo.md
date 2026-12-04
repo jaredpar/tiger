@@ -3,6 +3,13 @@
 Work items for building the Tiger infrastructure management CLI.
 Items are ordered by dependency — work top-to-bottom.
 
+## Current distribution item
+
+- [x] **nuget-global-tool** — Publish the live CLI as the `Basic.Tiger` NuGet
+  global tool (command `tiger`) after successful validation of every push to
+  `main`. Use trusted publishing and Git-tag-derived patch increments,
+  starting at `0.1.0`. Verify package installation and document publisher setup.
+
 ## Current item
 
 - [x] **build-details-navigation** — Replace build-detail text navigation with compact

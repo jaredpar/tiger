@@ -207,6 +207,17 @@ Dashboard references the CLI project so `tiger` is deployed side by side, and
 prepends its own directory to PATH so agents it launches resolve that copy.
 Publish preserves embedded web resources and the CLI.
 
+The live CLI is also distributed as the `Basic.Tiger` NuGet global-tool package;
+its installed command remains `tiger`. The tool includes `Tiger.Core`, runtime
+dependencies and skill files, not dashboard or SQLite. The dashboard's side-by-side
+CLI distribution is unchanged.
+
+`.github/workflows/pr-validation.yml` validates builds, tests, package contents and
+local tool installation for PRs and pushes. Successful push validation on `main`
+also publishes using NuGet trusted publishing (GitHub OIDC). The version is the
+latest `v*` Git tag with its patch incremented (`0.1.0` when none exists); each
+publication creates its `v<version>` tag and GitHub release. See README for setup.
+
 ## Build and verification
 
 Both apps target net10.0. Root `tiger.cmd/sh` and `dashboard.cmd/sh` update,

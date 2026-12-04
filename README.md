@@ -4,6 +4,30 @@ Tiger provides two separate applications: a live-service CLI (`tiger`) for AzDO/
 
 See `docs/architecture.md` for full design details and `docs/todo.md` for the work plan.
 
+## Install the global tool
+
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+(includes the required runtime and `dotnet tool` commands), then install the
+live CLI from NuGet.org:
+
+```
+dotnet tool install --global Basic.Tiger
+tiger --help
+```
+
+The package is named `Basic.Tiger`; the installed application is **`tiger`**.
+Ensure the .NET global tools directory is on PATH (`~/.dotnet/tools`, or
+`%USERPROFILE%\.dotnet\tools` on Windows). Upgrade with:
+
+```
+dotnet tool update --global Basic.Tiger
+```
+
+Only the live AzDO/Helix CLI is distributed in this package, including its
+dependencies and agent skill files. The web dashboard remains a separate
+application built and run from source. Authentication prerequisites below
+also apply to the installed CLI.
+
 ## Prerequisites
 
 Install the .NET 10 SDK and Git to build and run from this repository.
@@ -17,7 +41,7 @@ Install the .NET 10 SDK and Git to build and run from this repository.
 dotnet build Tiger.slnx
 ```
 
-## Running
+## Running from source
 
 Use the launcher in the repository root as the primary local entry point.
 Every invocation fetches from GitHub (`origin`), fast-forwards the current branch
@@ -47,12 +71,44 @@ Omit CLI arguments to show help. Start the web dashboard with `dashboard.cmd`
 to change its port. All launchers resolve the repository from their own location
 and return the application's exit code.
 
-To run directly without automatically updating from GitHub:
+To run from source directly without automatically updating from GitHub:
 
 ```
 dotnet run --project src/Tiger -- azdo --help
 dotnet run --project src/Tiger.Dashboard -- --port 5199
 ```
+
+### NuGet publishing
+
+After build, tests and a local package installation check succeed, every push to
+`main` publishes `Basic.Tiger` to NuGet.org, including pushes from merged PRs.
+PR validation also checks packaging but never receives publishing credentials.
+The version is the latest `v*` Git tag with its patch component incremented
+(`0.1.0` when no tag exists). After pushing the package, the job creates the
+`v<version>` tag and a GitHub release, which become the baseline for the next
+publication. To bump the major or minor version, push a new baseline tag (for
+example `v0.2.0` makes the next publication `0.2.1`).
+Publishing jobs run one at a time, with up to 100 waiting jobs; GitHub cancels
+additional jobs if the queue fills, and their execution order can differ from
+push order. If a package is published but its tag is not created, create the
+missing tag at the published commit before the next publish.
+
+One-time setup by the package owner:
+
+1. Confirm ownership/availability of the `Basic.Tiger` package ID on NuGet.org.
+2. Create a NuGet.org **Trusted Publishing** policy for repository owner
+   `jaredpar`, repository `tiger` and workflow filename **`pr-validation.yml`**
+   (not the full path). Leave environment empty; this workflow does not use one.
+   Scope the policy to `Basic.Tiger` and allow both creating the initial package
+   and publishing new versions.
+3. Add repository Actions secret **`NUGET_USER`** containing the NuGet.org
+   username (profile name, not email) that authenticates under the policy.
+
+The publishing job uses `NuGet/login@v1` with GitHub OIDC (`id-token: write`) to
+obtain a short-lived API key immediately before pushing. No long-lived NuGet API
+key or source version commit is needed. See
+[NuGet trusted publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing)
+for policy ownership and activation details.
 
 ### Web dashboard
 

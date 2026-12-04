@@ -5,13 +5,22 @@
     <AssemblyName>tiger</AssemblyName>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>tiger</ToolCommandName>
-    <PackageId>tiger</PackageId>
+    <PackageId>Basic.Tiger</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>jaredpar</Authors>
+    <Description>Live Azure DevOps and Helix queries and actions for CI investigations.</Description>
+    <PackageProjectUrl>https://github.com/jaredpar/tiger</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/jaredpar/tiger</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>dotnet-tool;azure-devops;helix;ci</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Tiger.Tests" />
     <Using Include="Tiger.Core" />
     <ProjectReference Include="..\Tiger.Core\Tiger.Core.csproj" />
     <PackageReference Include="Spectre.Console.Cli" Version="0.57.2" />
-    <Content Include="skills\**\*.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="skills\**\*.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Pack="false" />
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 </Project>
