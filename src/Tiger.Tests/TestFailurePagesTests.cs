@@ -229,7 +229,9 @@ public class TestFailurePagesTests : IDisposable
         var explanation = selected
             ? """This is the selected build/run/result, not necessarily the latest failure. <a href="/tests/failure?name=Foo%2F%3CT%3E%20%26%20test&amp;from=%2Fbuilds%2Falpha%2Fpublic%2F10&amp;origin=%2Ftests%2Ffailure%2Falpha%2Fpublic%2F100%2F1%3Fname%3DFoo%252F%253CT%253E%2520%2526%2520test%26from%3D%252Fbuilds%252Falpha%252Fpublic%252F10">View latest failure across all sources</a>"""
             : "Latest is ordered by build finish time, with deterministic source/build/run/result tie-breaking. List filters do not restrict this view.";
-        var source = selected ? "alpha / public" : "beta / private";
+        var source = selected
+            ? """<a href="https://dev.azure.com/alpha" rel="noopener noreferrer" target="_blank">alpha</a> / <a href="https://dev.azure.com/alpha/public" rel="noopener noreferrer" target="_blank">public</a>"""
+            : """<a href="https://dev.azure.com/beta" rel="noopener noreferrer" target="_blank">beta</a> / <a href="https://dev.azure.com/beta/private" rel="noopener noreferrer" target="_blank">private</a>""";
         var buildPath = selected ? "/builds/alpha/public/10" : "/builds/beta/private/10";
         var run = selected ? "Windows" : "Linux";
         var wrapUrl = selected
@@ -287,7 +289,7 @@ public class TestFailurePagesTests : IDisposable
             <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/tests">Tests</a></li><li aria-current="page">Helix.WorkItem</li></ol></nav>
                     <h1>Test failure</h1>
                     <section class="failure-detail" aria-label="Test failure detail"><h2>Latest cached failure across all sources</h2>
-                <p class="wrap">Helix.WorkItem</p><p>Latest is ordered by build finish time, with deterministic source/build/run/result tie-breaking. List filters do not restrict this view.</p><dl class="fields"><dt>Organization / project</dt><dd>alpha / public</dd>
+                <p class="wrap">Helix.WorkItem</p><p>Latest is ordered by build finish time, with deterministic source/build/run/result tie-breaking. List filters do not restrict this view.</p><dl class="fields"><dt>Organization / project</dt><dd><a href="https://dev.azure.com/alpha" rel="noopener noreferrer" target="_blank">alpha</a> / <a href="https://dev.azure.com/alpha/public" rel="noopener noreferrer" target="_blank">public</a></dd>
                     <dt>Build</dt><dd><a href="/builds/alpha/public/10?from=%2Ftests%2Ffailure%3Fname%3DHelix.WorkItem%26wrap%3Doff">#10</a></dd>
                     <dt>Run</dt><dd>Windows (100)</dd>
                     <dt>Result ID</dt><dd>5</dd>

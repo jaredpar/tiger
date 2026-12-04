@@ -15,7 +15,7 @@
         <p><a href="@Model.Origin">Originating occurrence</a></p>
     }
     <dl class="fields">
-        <dt>Organization / project</dt><dd>@Info.Org / @Info.Project</dd>
+        <dt>Organization / project</dt><dd><a href="@BuildQueries.AzdoOrganizationUrl(Info.Org)" rel="noopener noreferrer" target="_blank">@Info.Org</a> / <a href="@BuildQueries.AzdoProjectUrl(Info.Org, Info.Project)" rel="noopener noreferrer" target="_blank">@Info.Project</a></dd>
         <dt>Build</dt><dd><a href="@BuildsWeb.WithContext(BuildsWeb.DetailPath(Model.Occurrence.Build), new(Model.Url))">#@Info.BuildId</a></dd>
         <dt>Run</dt><dd>@Info.RunName (@Model.Occurrence.Identity.RunId)</dd>
         <dt>Result ID</dt><dd>@Model.Occurrence.Identity.ResultId</dd>
