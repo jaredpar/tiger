@@ -129,6 +129,61 @@ public class AzdoClientTests
         Assert.Contains($"repositoryId={repositoryId}", requestUri.ToString());
     }
 
+    [Fact]
+    public async Task GetTimelineAsync_NoContent_ReturnsUnavailableTimeline()
+    {
+        var client = AzdoClient.Create(new DelegateHandler((request, ct) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent))));
+
+        var timeline = await client.GetTimelineAsync(42);
+
+        Assert.True(timeline.NotAvailable);
+        Assert.Empty(timeline.Records);
+    }
+
+    [Fact]
+    public async Task GetTimelineAsync_HtmlBody_ThrowsDescriptiveError()
+    {
+        var client = AzdoClient.Create(new DelegateHandler((request, ct) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.NonAuthoritativeInformation)
+            {
+                Content = new StringContent("<html>Sign in</html>", System.Text.Encoding.UTF8, "text/html"),
+            })));
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => client.GetTimelineAsync(42));
+
+        Assert.Equal(
+            "Timeline request for build 42 returned HTTP 203 with a non-JSON body (content type: text/html). " +
+            "If this is an HTML sign-in page, run 'az login' and restart the dashboard.",
+            ex.Message);
+    }
+
+    [Fact]
+    public async Task GetBuildAsync_ParsesValidationResults()
+    {
+        var client = AzdoClient.Create(new DelegateHandler((request, ct) =>
+            Task.FromResult(CreateJsonResponse("""
+                {
+                  "id": 42,
+                  "buildNumber": "20250622.1",
+                  "status": "completed",
+                  "result": "failed",
+                  "uri": "vstfs:///Build/Build/42",
+                  "sourceBranch": "refs/heads/main",
+                  "definition": { "id": 7, "name": "CI" },
+                  "validationResults": [
+                    { "result": "error", "message": "File /eng/x.yml not found" }
+                  ]
+                }
+                """))));
+
+        var build = await client.GetBuildAsync(42);
+
+        var result = Assert.Single(build.ValidationResults!);
+        Assert.Equal("error", result.Result);
+        Assert.Equal("File /eng/x.yml not found", result.Message);
+    }
+
     private sealed class DelegateHandler(
         Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler) : HttpMessageHandler
     {

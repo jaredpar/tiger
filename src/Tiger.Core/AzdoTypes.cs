@@ -43,6 +43,23 @@ public class AzdoBuild
 
     [JsonPropertyName("finishTime")]
     public DateTime? FinishTime { get; init; }
+
+    /// <summary>
+    /// Pipeline validation results (e.g. YAML template or parameter errors). Populated only
+    /// when AzDO reports any; such builds typically never ran and have no timeline.
+    /// </summary>
+    [JsonPropertyName("validationResults")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<AzdoBuildValidationResult>? ValidationResults { get; init; }
+}
+
+public class AzdoBuildValidationResult
+{
+    [JsonPropertyName("result")]
+    public string? Result { get; init; }
+
+    [JsonPropertyName("message")]
+    public string? Message { get; init; }
 }
 
 public class AzdoTimelineIssue
@@ -76,6 +93,13 @@ public class AzdoTimelineRecord
 public class AzdoTimeline
 {
     public required List<AzdoTimelineRecord> Records { get; init; }
+
+    /// <summary>
+    /// True when AzDO returned 204 No Content: the build has no timeline because it never
+    /// ran (typically the YAML failed pipeline validation).
+    /// </summary>
+    [JsonIgnore]
+    public bool NotAvailable { get; init; }
 
     /// <summary>All issues (errors and warnings) across all records.</summary>
     public List<AzdoTimelineIssue> GetIssues() =>

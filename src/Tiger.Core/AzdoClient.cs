@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -101,6 +102,9 @@ public sealed class AzdoClient
         RepositoryType = b.Repository?.Type,
         PrNumber = ExtractPrNumber(b.SourceBranch),
         FinishTime = b.FinishTime,
+        ValidationResults = b.ValidationResults is { Count: > 0 } results
+            ? results.Select(r => new AzdoBuildValidationResult { Result = r.Result, Message = r.Message }).ToList()
+            : null,
     };
 
     private static int? ExtractPrNumber(string sourceBranch)
@@ -435,12 +439,40 @@ public sealed class AzdoClient
     public async Task<AzdoTimeline> GetTimelineAsync(int buildId, CancellationToken ct = default)
     {
         var url = $"_apis/build/builds/{buildId}/timeline?api-version=7.1";
-        var response = await HttpClient.GetAsync(url, ct);
+        using var response = await HttpClient.GetAsync(url, ct);
         response.EnsureSuccessStatusCode();
 
+        // AzDO returns 204 No Content when a build never ran (e.g. YAML failed pipeline
+        // validation), so there is no timeline to parse.
+        if (response.StatusCode == HttpStatusCode.NoContent)
+        {
+            return new AzdoTimeline { Records = [], NotAvailable = true };
+        }
+
         var json = await response.Content.ReadAsStringAsync(ct);
-        var raw = JsonSerializer.Deserialize<AzdoTimelineRaw>(json, s_jsonOptions)
-            ?? throw new InvalidOperationException("Failed to deserialize timeline response");
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            throw new InvalidOperationException(
+                $"Timeline request for build {buildId} returned HTTP {(int)response.StatusCode} with an empty body " +
+                $"(content type: {response.Content.Headers.ContentType?.MediaType ?? "none"}).");
+        }
+
+        AzdoTimelineRaw? raw;
+        try
+        {
+            raw = JsonSerializer.Deserialize<AzdoTimelineRaw>(json, s_jsonOptions);
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidOperationException(
+                $"Timeline request for build {buildId} returned HTTP {(int)response.StatusCode} with a non-JSON body " +
+                $"(content type: {response.Content.Headers.ContentType?.MediaType ?? "none"}). " +
+                "If this is an HTML sign-in page, run 'az login' and restart the dashboard.", ex);
+        }
+        if (raw is null)
+        {
+            throw new InvalidOperationException("Failed to deserialize timeline response");
+        }
 
         return new AzdoTimeline
         {
@@ -663,6 +695,18 @@ public sealed class AzdoClient
 
         [JsonPropertyName("templateParameters")]
         public Dictionary<string, JsonElement>? TemplateParameters { get; init; }
+
+        [JsonPropertyName("validationResults")]
+        public List<AzdoBuildValidationResultRaw>? ValidationResults { get; init; }
+    }
+
+    private class AzdoBuildValidationResultRaw
+    {
+        [JsonPropertyName("result")]
+        public string? Result { get; init; }
+
+        [JsonPropertyName("message")]
+        public string? Message { get; init; }
     }
 
     private class AzdoBuildDefinition
