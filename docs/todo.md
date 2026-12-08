@@ -12,6 +12,14 @@ Items are ordered by dependency — work top-to-bottom.
 
 ## Current item
 
+- [x] **configuration-redesign** — Rebuild Configuration with General settings,
+  Repositories and Pipelines list views; consistent Add/Edit Save/Cancel dialogs,
+  delete confirmations, editable polling/retention settings and read-only custom
+  startup session display. Preserve source/filter semantics, persistence and
+  request protections. Implemented; awaiting human review before committing.
+
+## Previous ingestion item
+
 - [x] **ingestion-no-timeline** — Builds rejected during pipeline validation return
   HTTP 204 for their timeline; ingestion parsed the empty body as JSON and abandoned
   them after five attempts. Treat 204 as "no timeline", store the build's validation

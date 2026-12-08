@@ -22,5 +22,6 @@
     <EmbeddedResource Include="Web\tiger.css" LogicalName="Tiger.Dashboard.Web.tiger.css" />
     <EmbeddedResource Include="Web\status.js" LogicalName="Tiger.Dashboard.Web.status.js" />
     <EmbeddedResource Include="Web\agents.js" LogicalName="Tiger.Dashboard.Web.agents.js" />
+    <EmbeddedResource Include="Web\configuration.js" LogicalName="Tiger.Dashboard.Web.configuration.js" />
   </ItemGroup>
 </Project>

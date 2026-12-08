@@ -1,118 +1,110 @@
-<ShellLayout Title="@Title" CurrentArea="WebAreas.Configuration" Breadcrumbs="@Crumbs">
-    @if (Notice is not null)
-    {
-        <section class="notice" role="status"><h2>Configuration change</h2><p>@Notice</p></section>
-    }
-    @if (Error is not null)
-    {
-        <StateNotice Kind="StateKind.Error" Heading="Configuration notice"><p>@Error</p></StateNotice>
-    }
-    @if (Removal is not null)
-    {
-        var name = $"{Removal.Source.Organization}/{Removal.Source.Project}";
-        @if (Removal.Repository is null)
-        {
-            <h2>Delete source @name?</h2>
-            <p>Tiger stops polling and backfilling builds from @name, including its @RepositorySummary(Removal.Source). Builds, tests and analyses already cached for it are kept until retention removes them.</p>
-        }
-        else
-        {
-            <h2>Remove @Removal.Repository from @name?</h2>
-            @if (Removal.Source.Repositories.Count == 1)
+<ShellLayout Title="Configuration" CurrentArea="WebAreas.Configuration" Breadcrumbs="@Crumbs" Script="@ConfigurationWeb.ScriptPath">
+    <div class="configuration">
+        <div class="config-intro">
+            <p>Manage what Tiger monitors and how long it keeps build data.</p>
+            @if (SessionName is not null)
             {
-                <p><strong>This is the last repository, so @name will monitor all repositories afterward.</strong> Polling and backfill will then include builds from every repository in the project.</p>
+                <span class="config-session">Session: @SessionName</span>
             }
-            else
-            {
-                <p>Tiger stops polling and backfilling builds for @Removal.Repository in @name. Builds already cached for it are kept until retention removes them.</p>
-            }
-        }
-        <p>Confirming saves config.json immediately, applies to the running services on their next pass and requests a full-window backfill. Canceling changes nothing.</p>
-        <form method="post" action="@(Removal.Repository is null ? "/config/sources/delete" : "/config/repositories/remove")">
-            <input type="hidden" name="@TokenField" value="@Token">
-            <input type="hidden" name="revision" value="@Removal.Revision">
-            <input type="hidden" name="organization" value="@Removal.Source.Organization">
-            <input type="hidden" name="project" value="@Removal.Source.Project">
-            @if (Removal.Repository is not null)
-            {
-                <input type="hidden" name="repository" value="@Removal.Repository">
-            }
-            <button type="submit">@(Removal.Repository is null ? "Delete source" : "Remove repository")</button>
-            <a href="/config">Cancel</a>
-        </form>
-    }
-    else if (Config is not null && Sources is not null)
-    {
-        <table class="data-table">
-            <tbody>
-                <tr><th scope="row">Config file</th><td class="mono wrap">@ConfigPath</td></tr>
-                <tr><th scope="row">Poll interval</th><td>@(Config.PollIntervalSeconds)s</td></tr>
-                <tr><th scope="row">Ingestion window</th><td>@Config.BackfillDays days</td></tr>
-            </tbody>
-        </table>
-        <p class="secondary">Poll interval and ingestion window are read-only here: edit config.json and restart <code>dashboard</code> to change them. Source changes are saved to config.json immediately, used by the running poller and backfill on their next pass, and request a full-window backfill.</p>
-        <h2>Sources</h2>
-        @if (Sources.Count == 0)
+        </div>
+        @if (Notice is not null)
         {
-            <StateNotice Kind="StateKind.Empty" Heading="No sources configured"><p>Tiger polls no builds until you add a source.</p></StateNotice>
+            <section class="notice" role="status"><h2>Configuration change</h2><p>@Notice</p></section>
         }
-        @foreach (var source in Sources)
+        @if (Error is not null && Draft is null)
         {
-            var draft = DraftFor(source);
-            <section class="config-source">
-                <h3>@source.Organization / @source.Project <span class="secondary">(@source.RepositoryType)</span></h3>
-                @if (source.Repositories.Count == 0)
+            <StateNotice Kind="StateKind.Error" Heading="Configuration notice"><p>@Error</p></StateNotice>
+        }
+        @if (Config is not null && Sources is not null)
+        {
+            <p class="config-path">Config file <span class="mono wrap">@ConfigPath</span></p>
+            <section class="config-card" aria-labelledby="general-heading">
+                <div class="config-card-header">
+                    <div><h2 id="general-heading">General settings</h2><p>Polling frequency and the build data window.</p></div>
+                    <a class="config-button" id="edit-settings" href="@ConfigurationWeb.EditorPath(ConfigurationWeb.SettingsForm)" data-config-open>Edit</a>
+                </div>
+                <dl class="config-settings">
+                    <div><dt>Poll interval</dt><dd>@Config.PollIntervalSeconds <span>seconds</span></dd><p>Time between polling passes.</p></div>
+                    <div><dt>Ingestion &amp; retention window</dt><dd>@Config.BackfillDays <span>days</span></dd><p>Fetch recent builds and retain cached data for this window.</p></div>
+                </dl>
+            </section>
+            <section class="config-card" aria-labelledby="repositories-heading">
+                <div class="config-card-header">
+                    <div><h2 id="repositories-heading">Repositories <span class="config-count">@Sources.Sum(source => source.Repositories.Count)</span></h2><p>Repository filters for your configured pipelines.</p></div>
+                    @if (Sources.Count > 0)
+                    {
+                        <a class="config-button config-primary" id="add-repository" href="@ConfigurationWeb.EditorPath(ConfigurationWeb.AddRepositoryForm)" data-config-open>+ Add repository</a>
+                    }
+                    else
+                    {
+                        <button class="config-button config-primary" disabled>+ Add repository</button>
+                    }
+                </div>
+                @if (Sources.Count == 0)
                 {
-                    <p>All repositories. Adding a repository limits this source to the listed repositories.</p>
+                    <p class="config-empty">Add a pipeline before adding repository filters. <a href="@ConfigurationWeb.EditorPath(ConfigurationWeb.AddSourceForm)" data-config-open>Add pipeline</a></p>
+                }
+                else if (Sources.All(source => source.Repositories.Count == 0))
+                {
+                    <p class="config-empty">No repository filters. Your pipelines monitor all repositories.</p>
                 }
                 else
                 {
-                    <ul>
-                        @foreach (var repository in source.Repositories)
+                    <ul class="config-list">
+                        @for (var sourceIndex = 0; sourceIndex < Sources.Count; sourceIndex++)
                         {
-                            <li><span class="mono">@repository</span> <a href="@ConfigurationWeb.RemoveRepositoryPath(source, repository, Revision)">Remove</a></li>
+                            var source = Sources[sourceIndex];
+                            @for (var repositoryIndex = 0; repositoryIndex < source.Repositories.Count; repositoryIndex++)
+                            {
+                                var repository = source.Repositories[repositoryIndex];
+                                <li class="config-row">
+                                    <div><strong>@repository</strong><p>@source.Organization / @source.Project <span aria-hidden="true">&middot;</span> @TypeLabel(source)</p></div>
+                                    <div class="config-actions">
+                                        <a class="config-button" id="@($"edit-repository-{sourceIndex}-{repositoryIndex}")" aria-label="@($"Edit {repository} in {source.Organization}/{source.Project}")" href="@ConfigurationWeb.EditorPath(ConfigurationWeb.EditRepositoryForm, source, repository, Revision)" data-config-open>Edit</a>
+                                        <a class="config-button config-delete" id="@($"delete-repository-{sourceIndex}-{repositoryIndex}")" aria-label="@($"Delete {repository} from {source.Organization}/{source.Project}")" href="@ConfigurationWeb.RemoveRepositoryPath(source, repository, Revision)" data-config-open>Delete</a>
+                                    </div>
+                                </li>
+                            }
                         }
                     </ul>
                 }
-                <div class="filter-fields">
-                    <form method="post" action="/config/repositories">
-                        <input type="hidden" name="@TokenField" value="@Token">
-                        <input type="hidden" name="revision" value="@Revision">
-                        <input type="hidden" name="organization" value="@source.Organization">
-                        <input type="hidden" name="project" value="@source.Project">
-                        <label>@ConfigEditing.RepositoryPrompt(source.RepositoryType) <input name="repository" required maxlength="@ConfigurationOperations.MaxLength" value="@(draft?.Form == ConfigurationWeb.AddRepositoryForm ? draft.Value : null)"></label>
-                        <button type="submit">Add repository</button>
-                    </form>
-                    <form method="post" action="/config/repository-type">
-                        <input type="hidden" name="@TokenField" value="@Token">
-                        <input type="hidden" name="revision" value="@Revision">
-                        <input type="hidden" name="organization" value="@source.Organization">
-                        <input type="hidden" name="project" value="@source.Project">
-                        <label>Repository type <TypeSelect Selected="@(draft?.Form == ConfigurationWeb.RepositoryTypeForm ? draft.Value : source.RepositoryType)" /></label>
-                        <button type="submit">Set type</button>
-                    </form>
-                </div>
-                <p><a href="@ConfigurationWeb.DeleteSourcePath(source, Revision)">Delete source</a></p>
+                <p class="config-footnote">Filters are scoped to a pipeline source. A pipeline with no filters monitors all repositories.</p>
             </section>
+            <section class="config-card" aria-labelledby="pipelines-heading">
+                <div class="config-card-header">
+                    <div><h2 id="pipelines-heading">Pipelines <span class="config-count">@Sources.Count</span></h2><p>Azure DevOps organization/project sources, not individual pipeline definitions.</p></div>
+                    <a class="config-button config-primary" id="add-pipeline" href="@ConfigurationWeb.EditorPath(ConfigurationWeb.AddSourceForm)" data-config-open>+ Add pipeline</a>
+                </div>
+                @if (Sources.Count == 0)
+                {
+                    <p class="config-empty">No pipelines configured. Add an Azure DevOps organization/project to start monitoring builds.</p>
+                }
+                else
+                {
+                    <ul class="config-list">
+                        @for (var index = 0; index < Sources.Count; index++)
+                        {
+                            var source = Sources[index];
+                            <li class="config-row">
+                                <div><strong>@source.Organization / @source.Project</strong><p>@TypeLabel(source) <span aria-hidden="true">&middot;</span> @RepositorySummary(source)</p></div>
+                                <div class="config-actions">
+                                    <a class="config-button" id="@($"edit-pipeline-{index}")" aria-label="@($"Edit {source.Organization}/{source.Project}")" href="@ConfigurationWeb.EditorPath(ConfigurationWeb.EditSourceForm, source, revision: Revision)" data-config-open>Edit</a>
+                                    <a class="config-button config-delete" id="@($"delete-pipeline-{index}")" aria-label="@($"Delete {source.Organization}/{source.Project}")" href="@ConfigurationWeb.DeleteSourcePath(source, Revision)" data-config-open>Delete</a>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+                <p class="config-footnote">Saved changes apply on subsequent service passes. Source and window changes request backfill.</p>
+            </section>
+            <ConfigurationEditor Config="Config" Sources="Sources" Draft="Draft" Removal="Removal" Error="@(Draft is null ? null : Error)" Revision="@Revision" TokenField="@TokenField" Token="@Token" />
         }
-        <h2>Add source</h2>
-        var added = Draft?.Form == ConfigurationWeb.AddSourceForm ? Draft : null;
-        <div class="filter-fields">
-            <form method="post" action="/config/sources">
-                <input type="hidden" name="@TokenField" value="@Token">
-                <input type="hidden" name="revision" value="@Revision">
-                <label>Organization <input name="organization" required maxlength="@ConfigurationOperations.MaxLength" placeholder="dnceng-public" value="@added?.Organization"></label>
-                <label>Project <input name="project" required maxlength="@ConfigurationOperations.MaxLength" placeholder="public" value="@added?.Project"></label>
-                <label>Repository type <TypeSelect Selected="@(added?.Value ?? AzdoRepositoryTypes.GitHub)" /></label>
-                <button type="submit">Add source</button>
-            </form>
-        </div>
-        <p class="secondary">A new source monitors all repositories until you add one.</p>
-    }
+    </div>
 </ShellLayout>
 
 @code {
     [Parameter] public string? ConfigPath { get; set; }
+    [Parameter] public string? SessionName { get; set; }
     [Parameter] public TigerConfig? Config { get; set; }
     [Parameter] public IReadOnlyList<AzdoSource>? Sources { get; set; }
     [Parameter] public string Revision { get; set; } = "";
@@ -123,21 +115,12 @@
     [Parameter] public string TokenField { get; set; } = "";
     [Parameter] public string? Token { get; set; }
 
-    private string Title => Removal is null ? "Configuration"
-        : Removal.Repository is null ? "Delete source" : "Remove repository";
-
-    private IReadOnlyList<Breadcrumb> Crumbs => Removal is null
-        ? [new("Tiger", "/"), new("Configuration")]
-        : [new("Tiger", "/"), new("Configuration", "/config"), new(Title)];
-
-    private ConfigDraft? DraftFor(AzdoSource source) =>
-        Draft is not null && source.Organization.Equals(Draft.Organization, StringComparison.OrdinalIgnoreCase)
-            && source.Project.Equals(Draft.Project, StringComparison.OrdinalIgnoreCase) ? Draft : null;
-
+    private static readonly IReadOnlyList<Breadcrumb> Crumbs = [new("Tiger", "/"), new("Configuration")];
+    private static string TypeLabel(AzdoSource source) => source.RepositoryType == AzdoRepositoryTypes.TfsGit ? "Azure Repos (TfsGit)" : source.RepositoryType;
     private static string RepositorySummary(AzdoSource source) => source.Repositories.Count switch
     {
-        0 => "builds from all repositories",
-        1 => "1 configured repository",
-        var count => $"{count} configured repositories",
+        0 => "All repositories",
+        1 => "1 repository filter",
+        var count => $"{count} repository filters",
     };
 }

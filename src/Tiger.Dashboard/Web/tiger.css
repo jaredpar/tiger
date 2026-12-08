@@ -7,6 +7,303 @@
     line-height: 1.5;
 }
 
+.configuration {
+    --config-surface: light-dark(#fff, #1b212b);
+    --config-subtle: light-dark(#f6f7f9, #181e27);
+    --config-text: light-dark(#20242b, #e1e6ed);
+    --config-muted: light-dark(#646e7b, #a3adba);
+    --config-border: light-dark(#dce1e7, #343c48);
+    color: var(--config-text);
+}
+
+.config-intro,
+.config-card-header,
+.config-row,
+.config-actions,
+.config-dialog-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.config-intro p,
+.config-card p,
+.config-dialog-content > p {
+    color: var(--config-muted);
+}
+
+.config-session {
+    background: light-dark(#fff0df, #352819);
+    border: 1px solid light-dark(#f0d2b7, #655031);
+    color: light-dark(#874000, #efc899);
+    border-radius: 2rem;
+    padding: 0.25rem 0.75rem;
+    font-size: 0.8rem;
+    white-space: nowrap;
+}
+
+.config-path {
+    color: var(--config-muted);
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
+}
+
+.config-path span {
+    margin-left: 0.5rem;
+}
+
+.config-card {
+    margin-top: 1.5rem;
+    border: 1px solid var(--config-border);
+    border-radius: 0.75rem;
+    background: var(--config-surface);
+    overflow: hidden;
+}
+
+.config-card-header,
+.config-row {
+    padding: 1.25rem 1.5rem;
+}
+
+.config-card h2,
+.config-dialog h2 {
+    margin: 0;
+    font-size: 1.15rem;
+}
+
+.config-card p {
+    margin: 0.25rem 0 0;
+    font-size: 0.85rem;
+}
+
+.config-count {
+    color: var(--config-muted);
+    font-size: 0.85rem;
+    font-weight: normal;
+    margin-left: 0.35rem;
+}
+
+.config-settings {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem;
+    border-top: 1px solid var(--config-border);
+    padding: 1.25rem 1.5rem;
+    margin: 0;
+}
+
+.config-settings dt {
+    color: var(--config-muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.config-settings dd {
+    margin: 0.25rem 0;
+    font-size: 1.5rem;
+    font-weight: 600;
+}
+
+.config-settings dd span {
+    font-size: 0.9rem;
+    color: var(--config-muted);
+    font-weight: normal;
+}
+
+.config-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.config-row {
+    border-top: 1px solid var(--config-border);
+    overflow-wrap: anywhere;
+}
+
+.config-row > div:first-child {
+    min-width: 0;
+}
+
+.config-actions {
+    flex-shrink: 0;
+    gap: 0.5rem;
+}
+
+.config-button {
+    display: inline-block;
+    padding: 0.5rem 0.85rem;
+    border: 1px solid var(--config-border);
+    border-radius: 0.45rem;
+    background: var(--config-surface);
+    color: var(--config-text);
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.config-button:hover {
+    background: var(--config-subtle);
+}
+
+.config-button:focus-visible,
+.config-field input:focus-visible,
+.config-field select:focus-visible {
+    outline: 3px solid light-dark(#3178c6, #79b8ff);
+    outline-offset: 3px;
+}
+
+.config-primary {
+    background: var(--config-text);
+    color: var(--config-surface);
+    border-color: var(--config-text);
+}
+
+.config-primary:hover {
+    background: light-dark(#3a4655, #c9d1db);
+}
+
+.config-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.config-delete {
+    color: light-dark(#b42328, #ff9797);
+}
+
+.config-danger {
+    background: #b42328;
+    border-color: #b42328;
+    color: #fff;
+}
+
+.config-danger:hover {
+    background: #922026;
+}
+
+.config-card .config-footnote,
+.config-card .config-empty {
+    margin: 0;
+    padding: 0.85rem 1.5rem;
+    border-top: 1px solid var(--config-border);
+}
+
+.config-card .config-footnote {
+    background: var(--config-subtle);
+    font-size: 0.8rem;
+}
+
+.config-dialog {
+    color: var(--config-text);
+    background: var(--config-surface);
+    border: 1px solid var(--config-border);
+    border-radius: 0.85rem;
+    padding: 0;
+    width: min(32rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 2rem);
+    box-shadow: 0 1.5rem 5rem #13233840;
+}
+
+.config-dialog::backdrop {
+    background: #17233180;
+}
+
+.config-dialog-content {
+    padding: 1.5rem;
+}
+
+.config-dialog-content > p {
+    font-size: 0.85rem;
+}
+
+.config-field {
+    display: block;
+    margin-top: 1.25rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.config-field input,
+.config-field select {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 0.5rem;
+    padding: 0.65rem;
+    font: inherit;
+    font-weight: normal;
+    background: var(--config-surface);
+    color: var(--config-text);
+    border: 1px solid var(--config-border);
+    border-radius: 0.4rem;
+}
+
+.config-dialog-content .config-help {
+    font-size: 0.8rem;
+    margin-top: 0.4rem;
+}
+
+.config-dialog-content .config-warning {
+    padding: 0.8rem;
+    margin-top: 1.25rem;
+    border: 1px solid light-dark(#e8c68a, #655437);
+    background: light-dark(#fff8e9, #332c1e);
+    color: light-dark(#795511, #edcf91);
+    border-radius: 0.5rem;
+}
+
+.config-validation {
+    color: light-dark(#b42328, #ff9797);
+    border-left: 3px solid currentColor;
+    padding: 0.5rem 0.75rem;
+    margin-top: 1rem;
+    font-size: 0.85rem;
+}
+
+.config-validation h3,
+.config-validation p {
+    margin: 0;
+    font-size: inherit;
+}
+
+.config-dialog-actions {
+    justify-content: flex-end;
+    padding: 1rem 1.5rem;
+    background: var(--config-subtle);
+    border-top: 1px solid var(--config-border);
+}
+
+@media (max-width: 640px) {
+    .config-intro,
+    .config-row {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .config-actions {
+        align-self: flex-end;
+    }
+
+    .config-card-header {
+        flex-wrap: wrap;
+    }
+
+    .config-card-header,
+    .config-row,
+    .config-settings {
+        padding: 1rem;
+    }
+
+    .config-settings {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 body {
     margin: 0;
 }
