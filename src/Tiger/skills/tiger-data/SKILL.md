@@ -80,14 +80,16 @@ Individual test failure results. Only failed tests are stored.
 Primary key: `(organization, run_id, result_id)`
 
 ### build_timeline_issues
-Errors and warnings from the AzDO build timeline (jobs and tasks).
+Errors and warnings from the AzDO build timeline (jobs and tasks). Builds that never ran
+(the YAML failed pipeline validation, so AzDO has no timeline) store their validation
+errors here with `record_name = 'Pipeline validation'` and `record_type = 'Build'`.
 
 | Column | Type | Description |
 |--------|------|-------------|
 | organization | TEXT | AzDO organization |
 | build_id | INTEGER | FK to builds |
-| record_name | TEXT | Job or task name that produced the issue |
-| record_type | TEXT | "Job" or "Task" |
+| record_name | TEXT | Job or task name that produced the issue, or "Pipeline validation" |
+| record_type | TEXT | "Job", "Task", or "Build" (pipeline validation errors) |
 | parent_name | TEXT | Parent job name (for Task records) |
 | record_result | TEXT | "failed", "succeeded", etc. |
 | issue_type | TEXT | "error" or "warning" |

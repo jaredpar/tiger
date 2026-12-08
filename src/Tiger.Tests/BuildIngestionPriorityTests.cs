@@ -95,6 +95,85 @@ public partial class BuildIngestionPriorityTests : IDisposable
         Assert.Equal([30, 10, 20], order);
     }
 
+    [Fact]
+    public async Task Ingest_TimelineNoContent_StoresPipelineValidationErrors()
+    {
+        var handler = new DelegateHandler((request, ct) =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/_apis/build/builds/10/timeline", StringComparison.Ordinal))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent));
+            }
+            if (path.EndsWith("/_apis/build/builds/10", StringComparison.Ordinal))
+            {
+                return Task.FromResult(CreateJsonResponse("""
+                    {
+                      "id": 10,
+                      "buildNumber": "20250101.10",
+                      "status": "completed",
+                      "result": "failed",
+                      "uri": "vstfs:///Build/Build/10",
+                      "sourceBranch": "refs/heads/main",
+                      "definition": { "id": 1, "name": "test-def" },
+                      "validationResults": [
+                        { "result": "error", "message": "/eng/build.yml: File /eng/steps.yml not found" },
+                        { "result": "ok", "message": "" }
+                      ]
+                    }
+                    """));
+            }
+            return Task.FromResult(CreateJsonResponse("""{"count":0,"value":[]}"""));
+        });
+
+        var log = new ServiceLog();
+        var factory = new AzdoClientFactory((org, proj) => AzdoClient.Create(handler, org, proj));
+        var service = new BuildIngestionService(_db, factory, log, maxParallelism: 1);
+        var ingested = new TaskCompletionSource();
+        service.OnBuildIngested += _ => ingested.TrySetResult();
+
+        InsertPendingBuild("org", "proj", buildId: 10);
+        service.Start();
+        await ingested.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        await service.StopAsync();
+
+        var row = _db.WithCommand(cmd =>
+        {
+            cmd.CommandText = """
+                SELECT b.ingestion_status, i.record_name, i.record_type, i.record_result, i.issue_type, i.issue_message
+                FROM builds b JOIN build_timeline_issues i ON i.organization = b.organization AND i.build_id = b.build_id
+                WHERE b.build_id = 10
+                """;
+            using var reader = cmd.ExecuteReader();
+            var rows = new List<string>();
+            while (reader.Read())
+            {
+                rows.Add(string.Join("|", Enumerable.Range(0, reader.FieldCount).Select(reader.GetString)));
+            }
+            return string.Join("\n", rows);
+        });
+        Assert.Equal("complete|Pipeline validation|Build|failed|error|/eng/build.yml: File /eng/steps.yml not found", row);
+
+        var problems = string.Join("\n", log.GetRecent(100).Where(e => e.IsProblem).Select(e => e.Message));
+        Assert.Equal(
+            "  Build #10 — pipeline validation failed, no jobs ran: /eng/build.yml: File /eng/steps.yml not found",
+            problems);
+    }
+
+    [Fact]
+    public void DescribeIngestionError_AddsActionableAuthHints()
+    {
+        Assert.Equal(
+            "denied — Azure DevOps rejected the credentials. Run 'az login' (or refresh the signed-in account), then restart the dashboard.",
+            BuildIngestionService.DescribeIngestionError(new HttpRequestException("denied", null, HttpStatusCode.Unauthorized)));
+        Assert.Equal(
+            "denied — the signed-in account lacks access to this Azure DevOps project. Verify the account with 'az account show'.",
+            BuildIngestionService.DescribeIngestionError(new HttpRequestException("denied", null, HttpStatusCode.Forbidden)));
+        Assert.Equal(
+            "boom",
+            BuildIngestionService.DescribeIngestionError(new HttpRequestException("boom", null, HttpStatusCode.InternalServerError)));
+    }
+
     // ── Helpers ─────────────────────────────────────────────────────
 
     private void InsertPendingBuild(string organization, string project, int buildId)
