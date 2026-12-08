@@ -268,7 +268,8 @@ including `azdo download-dumps --run-id`, which now resolves runs through live A
 |---|---|
 | Port already in use | Stop the intended listener or choose `--port`; Tiger never silently chooses another port. |
 | Another Tiger process owns the data directory | Stop the owning dashboard (or older Tiger process) normally, or choose another `--session` name / `TIGER_HOME`. The lock, not a leftover owner JSON file, is authoritative. |
-| Tool, authentication or permission error | Install/sign in to `gh` for GitHub workflows; verify Azure credentials and required access for ingestion. Read the page error and Status. An error is not an empty successful result. |
+| Tool, authentication or permission error | Install/sign in to `gh` for GitHub workflows; verify Azure credentials and required access for ingestion. Read the page error and Status. An error is not an empty successful result. Ingestion errors caused by HTTP 401 or failed Azure sign-in say to run `az login` and restart; HTTP 403 means the signed-in account lacks project access. |
+| Status warns "pipeline validation failed, no jobs ran" | Not a Tiger error. The build's YAML was rejected before any job ran (for example a missing template or required parameter), so AzDO has no timeline. Tiger completes ingestion and records the validation errors as build errors under "Pipeline validation". |
 | Missing build/report/transcript/files | Refresh the originating page. Retention or external cleanup can remove cached data and files behind an open tab; Tiger cannot reconstruct a missing file from its link. |
 | Queued/running work seems unchanged | Reload its result page; only Status polls. A previous report stays visible during health evaluation. |
 | Status says disconnected | Check that `dashboard` is still running at the same port. Status retries every five seconds and identifies a restarted process; other pages need reload. |

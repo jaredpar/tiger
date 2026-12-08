@@ -18,6 +18,15 @@ Items are ordered by dependency — work top-to-bottom.
   startup session display. Preserve source/filter semantics, persistence and
   request protections. Implemented; awaiting human review before committing.
 
+## Previous ingestion item
+
+- [x] **ingestion-no-timeline** — Builds rejected during pipeline validation return
+  HTTP 204 for their timeline; ingestion parsed the empty body as JSON and abandoned
+  them after five attempts. Treat 204 as "no timeline", store the build's validation
+  errors as "Pipeline validation" timeline issues, and add actionable sign-in/access
+  hints to 401/403/credential ingestion errors. Retry policy unchanged.
+  Implemented; awaiting human review before committing.
+
 ## Previous navigation item
 
 - [x] **build-details-navigation** — Replace build-detail text navigation with compact

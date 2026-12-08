@@ -1,3 +1,5 @@
+using System.Net;
+using Azure.Identity;
 using Microsoft.Data.Sqlite;
 
 namespace Tiger.Dashboard;
@@ -691,6 +693,10 @@ public sealed class BuildIngestionService : IDisposable
         var failures = await client.GetTestFailuresAsync(buildId, subResultCount: 50, ct: ct);
         var helixWorkItems = await FetchHelixWorkItemsAsync(_db, _helixClientFactory, _log, failures, ct);
         var timeline = await client.GetTimelineAsync(buildId, ct);
+        if (timeline.NotAvailable)
+        {
+            timeline = await CreatePipelineValidationTimelineAsync(client, buildId, ct);
+        }
 
         _db.WithTransaction((conn, tx) =>
         {
@@ -706,6 +712,47 @@ public sealed class BuildIngestionService : IDisposable
         await TryFetchPrInfoAsync(organization, buildId, ct);
 
         RaiseBuildIngested(organization, buildId);
+    }
+
+    internal const string PipelineValidationRecordName = "Pipeline validation";
+
+    /// <summary>
+    /// A build with no timeline never ran any jobs, almost always because its YAML failed
+    /// pipeline validation. AzDO reports those errors on the build itself, so surface them as
+    /// timeline issues under a synthetic "Pipeline validation" record.
+    /// </summary>
+    private async Task<AzdoTimeline> CreatePipelineValidationTimelineAsync(AzdoClient client, int buildId, CancellationToken ct)
+    {
+        var build = await client.GetBuildAsync(buildId, ct);
+        var issues = (build.ValidationResults ?? [])
+            .Where(v => v.Result is "error" or "warning" && !string.IsNullOrWhiteSpace(v.Message))
+            .Select(v => new AzdoTimelineIssue { Type = v.Result!, Message = v.Message! })
+            .ToList();
+
+        var errors = issues.Where(i => i.Type == "error").Select(i => i.Message).ToList();
+        _log?.Warning("Worker", errors.Count > 0
+            ? $"  Build #{buildId} — pipeline validation failed, no jobs ran: {string.Join(" | ", errors)}"
+            : $"  Build #{buildId} — no timeline available (build never ran)");
+
+        if (issues.Count == 0)
+        {
+            return new AzdoTimeline { Records = [] };
+        }
+
+        return new AzdoTimeline
+        {
+            Records =
+            [
+                new AzdoTimelineRecord
+                {
+                    Id = PipelineValidationRecordName,
+                    Name = PipelineValidationRecordName,
+                    RecordType = "Build",
+                    Result = build.Result,
+                    Issues = issues,
+                },
+            ],
+        };
     }
 
     private static async Task<List<HelixWorkItem>> FetchHelixWorkItemsAsync(
@@ -875,6 +922,7 @@ public sealed class BuildIngestionService : IDisposable
         });
 
         var newAttempts = attempts + 1;
+        var error = DescribeIngestionError(ex);
         if (newAttempts >= MaxAttempts)
         {
             _db.WithCommand(cmd =>
@@ -888,10 +936,10 @@ public sealed class BuildIngestionService : IDisposable
                 cmd.Parameters.AddWithValue("@org", organization);
                 cmd.Parameters.AddWithValue("@buildId", buildId);
                 cmd.Parameters.AddWithValue("@attempts", newAttempts);
-                cmd.Parameters.AddWithValue("@error", ex.Message);
+                cmd.Parameters.AddWithValue("@error", error);
                 cmd.ExecuteNonQuery();
             });
-            _log?.Error("Worker", $"Build #{buildId} ingestion abandoned after {newAttempts} attempts: {ex.Message}");
+            _log?.Error("Worker", $"Build #{buildId} ingestion abandoned after {newAttempts} attempts: {error}");
         }
         else
         {
@@ -909,13 +957,28 @@ public sealed class BuildIngestionService : IDisposable
                 cmd.Parameters.AddWithValue("@org", organization);
                 cmd.Parameters.AddWithValue("@buildId", buildId);
                 cmd.Parameters.AddWithValue("@attempts", newAttempts);
-                cmd.Parameters.AddWithValue("@error", ex.Message);
+                cmd.Parameters.AddWithValue("@error", error);
                 cmd.ExecuteNonQuery();
             });
             _log?.Warning("Worker",
-                $"Build #{buildId} ingestion failed (attempt {newAttempts}), retry in {delaySecs}s: {ex.Message}");
+                $"Build #{buildId} ingestion failed (attempt {newAttempts}), retry in {delaySecs}s: {error}");
         }
     }
+
+    /// <summary>
+    /// Formats an ingestion failure for the status log and <c>ingestion_last_error</c>, adding
+    /// recovery instructions when the failure is an authentication or authorization problem.
+    /// </summary>
+    internal static string DescribeIngestionError(Exception ex) => ex switch
+    {
+        AuthenticationFailedException or CredentialUnavailableException =>
+            $"{ex.Message} — Azure sign-in failed. Run 'az login', then restart the dashboard.",
+        HttpRequestException { StatusCode: HttpStatusCode.Unauthorized } =>
+            $"{ex.Message} — Azure DevOps rejected the credentials. Run 'az login' (or refresh the signed-in account), then restart the dashboard.",
+        HttpRequestException { StatusCode: HttpStatusCode.Forbidden } =>
+            $"{ex.Message} — the signed-in account lacks access to this Azure DevOps project. Verify the account with 'az account show'.",
+        _ => ex.Message,
+    };
 
     // ── PR Info ──────────────────────────────────────────────────────
 
