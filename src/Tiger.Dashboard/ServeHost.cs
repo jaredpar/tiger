@@ -37,7 +37,8 @@ internal static class ServeHost
         Func<IServiceProvider, TigerRuntime> runtimeFactory,
         Action<IWebHostBuilder>? configureWebHost = null,
         Action<WebApplication>? configureEndpoints = null,
-        string? cookieName = null)
+        string? cookieName = null,
+        string? sessionName = null)
     {
         var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions
         {
@@ -70,6 +71,7 @@ internal static class ServeHost
         builder.Services.AddSingleton<AgentTasks>();
         builder.Services.AddSingleton<AgentSubmissions>();
         builder.Services.AddSingleton<ConfigurationOperations>();
+        builder.Services.AddSingleton(new DashboardWebContext(sessionName));
         builder.Services.AddHostedService(sp => sp.GetRequiredService<TigerRuntimeHostedService>());
         builder.Services.AddHostedService(sp => sp.GetRequiredService<HealthOperations>());
         builder.Services.AddHostedService(sp => sp.GetRequiredService<AgentSubmissions>());
@@ -143,7 +145,7 @@ internal static class ServeHost
                 return schemaExit;
             }
 
-            await using var app = Build(port, runtimeFactory, configureWebHost, cookieName: session?.CookieName);
+            await using var app = Build(port, runtimeFactory, configureWebHost, cookieName: session?.CookieName, sessionName: session?.Name);
             string address;
             try
             {

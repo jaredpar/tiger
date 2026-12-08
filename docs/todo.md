@@ -12,6 +12,14 @@ Items are ordered by dependency — work top-to-bottom.
 
 ## Current item
 
+- [x] **configuration-redesign** — Rebuild Configuration with General settings,
+  Repositories and Pipelines list views; consistent Add/Edit Save/Cancel dialogs,
+  delete confirmations, editable polling/retention settings and read-only custom
+  startup session display. Preserve source/filter semantics, persistence and
+  request protections. Implemented; awaiting human review before committing.
+
+## Previous navigation item
+
 - [x] **build-details-navigation** — Replace build-detail text navigation with compact
   accessible arrow controls and a position counter. Link the build ID, organization
   and project using standard link styling, and link the PR author while preserving

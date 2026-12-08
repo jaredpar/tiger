@@ -7,15 +7,18 @@ public enum ConfigChangeKind
     AddRepository,
     RemoveRepository,
     SetRepositoryType,
+    UpdateSource,
+    UpdateRepository,
 }
 
 /// <summary>
 /// One edit of the configured sources. Sources are identified by organization/project
 /// (case-insensitive). <see cref="Value"/> is the repository for repository edits and the
-/// repository type for <see cref="ConfigChangeKind.AddSource"/> (optional) and
-/// <see cref="ConfigChangeKind.SetRepositoryType"/>.
+/// repository type for source edits. Updates identify the original entry with
+/// Organization/Project/OriginalRepository and replace it with NewOrganization/NewProject/Value.
 /// </summary>
-public sealed record ConfigChange(ConfigChangeKind Kind, string Organization, string Project, string? Value = null)
+public sealed record ConfigChange(ConfigChangeKind Kind, string Organization, string Project, string? Value = null,
+    string? NewOrganization = null, string? NewProject = null, string? OriginalRepository = null)
 {
     public static ConfigChange AddSource(string organization, string project, string? repositoryType = null) =>
         new(ConfigChangeKind.AddSource, organization, project, repositoryType);
@@ -31,6 +34,13 @@ public sealed record ConfigChange(ConfigChangeKind Kind, string Organization, st
 
     public static ConfigChange SetRepositoryType(string organization, string project, string repositoryType) =>
         new(ConfigChangeKind.SetRepositoryType, organization, project, repositoryType);
+
+    public static ConfigChange UpdateSource(string organization, string project, string newOrganization, string newProject, string repositoryType) =>
+        new(ConfigChangeKind.UpdateSource, organization, project, repositoryType, newOrganization, newProject);
+
+    public static ConfigChange UpdateRepository(string organization, string project, string repository,
+        string newOrganization, string newProject, string newRepository) =>
+        new(ConfigChangeKind.UpdateRepository, organization, project, newRepository, newOrganization, newProject, repository);
 }
 
 public enum ConfigChangeOutcome
@@ -38,7 +48,7 @@ public enum ConfigChangeOutcome
     Applied,
 
     /// <summary>
-    /// A repository type change to the type the source already uses.
+    /// The submitted values already match the configured entry.
     /// </summary>
     Unchanged,
     DuplicateSource,
@@ -48,8 +58,8 @@ public enum ConfigChangeOutcome
 }
 
 /// <summary>
-/// Source/repository editing rules shared by the console configuration editor and the web
-/// Configuration page. Edits are copy-on-write: the current list and its sources are never
+/// Source/repository editing rules for the configuration page.
+/// Edits are copy-on-write: the current list and its sources are never
 /// mutated, so background services enumerating the live list are unaffected until the caller
 /// publishes the returned list.
 /// </summary>
@@ -89,6 +99,75 @@ public static class ConfigEditing
         var source = FindSource(updated, change.Organization, change.Project);
         switch (change.Kind)
         {
+            case ConfigChangeKind.UpdateSource:
+                if (source is null)
+                {
+                    return ConfigChangeOutcome.SourceNotFound;
+                }
+
+                var existing = FindSource(updated, change.NewOrganization!, change.NewProject!);
+                if (existing is not null && existing != source)
+                {
+                    return ConfigChangeOutcome.DuplicateSource;
+                }
+
+                var newType = AzdoRepositoryTypes.Normalize(change.Value);
+                if (source.Organization == change.NewOrganization && source.Project == change.NewProject && source.RepositoryType == newType)
+                {
+                    return ConfigChangeOutcome.Unchanged;
+                }
+
+                source.Organization = change.NewOrganization!;
+                source.Project = change.NewProject!;
+                source.RepositoryType = newType;
+                return ConfigChangeOutcome.Applied;
+
+            case ConfigChangeKind.UpdateRepository:
+                if (source is null)
+                {
+                    return ConfigChangeOutcome.SourceNotFound;
+                }
+
+                var destination = FindSource(updated, change.NewOrganization!, change.NewProject!);
+                if (destination is null)
+                {
+                    return ConfigChangeOutcome.SourceNotFound;
+                }
+
+                var originalIndex = source.Repositories.IndexOf(change.OriginalRepository!);
+                if (originalIndex < 0)
+                {
+                    originalIndex = source.Repositories.FindIndex(r => r.Equals(change.OriginalRepository, StringComparison.OrdinalIgnoreCase));
+                }
+
+                if (originalIndex < 0)
+                {
+                    return ConfigChangeOutcome.RepositoryNotFound;
+                }
+
+                if (destination.Repositories.Where((_, index) => destination != source || index != originalIndex)
+                    .Contains(change.Value!, StringComparer.OrdinalIgnoreCase))
+                {
+                    return ConfigChangeOutcome.DuplicateRepository;
+                }
+
+                if (destination == source)
+                {
+                    if (source.Repositories[originalIndex] == change.Value)
+                    {
+                        return ConfigChangeOutcome.Unchanged;
+                    }
+
+                    source.Repositories[originalIndex] = change.Value!;
+                }
+                else
+                {
+                    source.Repositories.RemoveAt(originalIndex);
+                    destination.Repositories.Add(change.Value!);
+                }
+
+                return ConfigChangeOutcome.Applied;
+
             case ConfigChangeKind.AddSource:
                 if (source is not null)
                 {

@@ -13,15 +13,16 @@ namespace Tiger.Dashboard.Web;
 internal sealed record ConfigurationResult(int Status, string? Error = null, string? NoticeId = null);
 
 /// <summary>
-/// Coordinates web configuration edits (CFG-2) against the running process. Edits are
+/// Coordinates web configuration edits against the running process. Edits are
 /// serialized, rejected when the submitting form is stale (whole-config revision) or when
 /// config.json was changed outside this server, saved before being published to the shared
-/// <see cref="TigerConfig"/> by swapping its source list, and followed by a full-window
-/// backfill request.
+/// <see cref="TigerConfig"/>. Source and data-window changes request a full-window backfill.
 /// </summary>
 internal sealed class ConfigurationOperations
 {
     public const int MaxLength = 256;
+    public const int MaxPollIntervalSeconds = 4294967;
+    public const int MaxBackfillDays = 365000;
     private const int NoticeLimit = 32;
     private readonly Lock _gate = new();
     private readonly ConcurrentDictionary<string, string> _notices = new();
@@ -41,10 +42,10 @@ internal sealed class ConfigurationOperations
     /// </summary>
     public static string? Validate(ConfigChange change, string? repositoryType = null)
     {
-        if (change.Kind == ConfigChangeKind.AddSource)
+        if (change.Kind is ConfigChangeKind.AddSource or ConfigChangeKind.UpdateSource)
         {
-            return ValidateName("Organization", change.Organization)
-                ?? ValidateName("Project", change.Project)
+            return ValidateName("Organization", change.NewOrganization ?? change.Organization)
+                ?? ValidateName("Project", change.NewProject ?? change.Project)
                 ?? ValidateType(change.Value);
         }
 
@@ -53,7 +54,7 @@ internal sealed class ConfigurationOperations
             return ValidateType(change.Value);
         }
 
-        if (change.Kind == ConfigChangeKind.AddRepository)
+        if (change.Kind is ConfigChangeKind.AddRepository or ConfigChangeKind.UpdateRepository)
         {
             var repository = change.Value ?? "";
             if (repository.Length == 0)
@@ -76,6 +77,12 @@ internal sealed class ConfigurationOperations
     }
 
     public ConfigurationResult Apply(TigerRuntime runtime, string? revision, ConfigChange change)
+        => ApplyCore(runtime, revision, change, null, null);
+
+    public ConfigurationResult ApplySettings(TigerRuntime runtime, string? revision, string interval, string days)
+        => ApplyCore(runtime, revision, null, interval, days);
+
+    private ConfigurationResult ApplyCore(TigerRuntime runtime, string? revision, ConfigChange? change, string? interval, string? days)
     {
         var config = runtime.Config;
         lock (_gate)
@@ -86,10 +93,34 @@ internal sealed class ConfigurationOperations
                     "The configuration changed (for example in another tab) after this form was loaded. Nothing was saved. Review the current configuration below and submit again.");
             }
 
-            var source = ConfigEditing.FindSource(config.Sources, change.Organization, change.Project);
-            if (Validate(change, source?.RepositoryType) is { } invalid)
+            var source = change is null ? null : ConfigEditing.FindSource(config.Sources, change.Organization, change.Project);
+            var destination = change?.Kind == ConfigChangeKind.UpdateRepository
+                ? ConfigEditing.FindSource(config.Sources, change.NewOrganization!, change.NewProject!) : source;
+            if (change is not null && Validate(change, destination?.RepositoryType) is { } invalid)
             {
                 return new(StatusCodes.Status400BadRequest, invalid);
+            }
+
+            var pollInterval = config.PollIntervalSeconds;
+            var backfillDays = config.BackfillDays;
+            if (change is null)
+            {
+                if (!int.TryParse(interval, out pollInterval) || pollInterval is < 1 or > MaxPollIntervalSeconds)
+                {
+                    return new(StatusCodes.Status400BadRequest, $"Poll interval must be a whole number between 1 and {MaxPollIntervalSeconds} seconds.");
+                }
+
+                if (!int.TryParse(days, out backfillDays) || backfillDays is < 1 or > MaxBackfillDays)
+                {
+                    return new(StatusCodes.Status400BadRequest, $"Ingestion and retention window must be a whole number between 1 and {MaxBackfillDays} days.");
+                }
+            }
+
+            if (change?.Kind is ConfigChangeKind.UpdateSource or ConfigChangeKind.SetRepositoryType
+                && AzdoRepositoryTypes.IsGitHub(change.Value) && source is not null
+                && source.Repositories.Any(repository => !AgentComposerWeb.ValidRepository(repository)))
+            {
+                return new(StatusCodes.Status400BadRequest, "Existing repository filters must use owner/name before switching to GitHub. Edit or delete those filters first.");
             }
 
             var directory = runtime.Context.ConfigDirectory;
@@ -98,26 +129,28 @@ internal sealed class ConfigurationOperations
                 return new(StatusCodes.Status409Conflict, external);
             }
 
-            var outcome = ConfigEditing.Apply(config.Sources, change, out var updated);
-            var name = $"{change.Organization}/{change.Project}";
+            var updated = config.Sources;
+            var outcome = change is null
+                ? pollInterval == config.PollIntervalSeconds && backfillDays == config.BackfillDays ? ConfigChangeOutcome.Unchanged : ConfigChangeOutcome.Applied
+                : ConfigEditing.Apply(config.Sources, change, out updated);
             switch (outcome)
             {
                 case ConfigChangeOutcome.DuplicateSource:
-                    return new(StatusCodes.Status409Conflict, $"Source {source!.Organization}/{source.Project} already exists. Nothing was saved.");
+                    return new(StatusCodes.Status409Conflict, $"Pipeline {change!.NewOrganization ?? source!.Organization}/{change.NewProject ?? source!.Project} already exists. Nothing was saved.");
                 case ConfigChangeOutcome.DuplicateRepository:
-                    return new(StatusCodes.Status409Conflict, $"{change.Value} already exists in {source!.Organization}/{source.Project}. Nothing was saved.");
+                    return new(StatusCodes.Status409Conflict, $"{change!.Value} already exists in {destination!.Organization}/{destination.Project}. Nothing was saved.");
                 case ConfigChangeOutcome.SourceNotFound:
-                    return new(StatusCodes.Status409Conflict, $"Source {name} is no longer configured. Nothing was saved.");
+                    return new(StatusCodes.Status409Conflict, "The selected pipeline is no longer configured. Nothing was saved.");
                 case ConfigChangeOutcome.RepositoryNotFound:
-                    return new(StatusCodes.Status409Conflict, $"{change.Value} is no longer configured for {source!.Organization}/{source.Project}. Nothing was saved.");
+                    return new(StatusCodes.Status409Conflict, $"{change!.OriginalRepository ?? change.Value} is no longer configured for {source!.Organization}/{source.Project}. Nothing was saved.");
                 case ConfigChangeOutcome.Unchanged:
-                    return new(StatusCodes.Status303SeeOther, NoticeId: AddNotice($"{source!.Organization}/{source.Project} already uses {source.RepositoryType}. Nothing was changed."));
+                    return new(StatusCodes.Status303SeeOther, NoticeId: AddNotice("Nothing was changed."));
             }
 
             var candidate = new TigerConfig
             {
-                PollIntervalSeconds = config.PollIntervalSeconds,
-                BackfillDays = config.BackfillDays,
+                PollIntervalSeconds = pollInterval,
+                BackfillDays = backfillDays,
                 Sources = updated,
             };
             try
@@ -133,11 +166,19 @@ internal sealed class ConfigurationOperations
             // Background services enumerate config.Sources; publishing a new list (rather than
             // mutating the live one) lets an in-flight pass finish with the old sources.
             config.Sources = updated;
-            runtime.Backfill.RequestBackfill();
-            var summary = Describe(change, source, updated);
-            runtime.ServiceLog.Info("Config", $"{summary} (web). Full-window backfill requested.");
+            var requestBackfill = change is not null || config.BackfillDays != backfillDays;
+            config.PollIntervalSeconds = pollInterval;
+            config.BackfillDays = backfillDays;
+            if (requestBackfill)
+            {
+                runtime.Backfill.RequestBackfill();
+            }
+
+            var summary = change is null ? "Updated general settings" : Describe(change, source, updated);
+            var effect = requestBackfill ? " Full-window backfill requested." : "";
+            runtime.ServiceLog.Info("Config", $"{summary} (web).{effect}");
             return new(StatusCodes.Status303SeeOther, NoticeId: AddNotice(
-                $"{summary}. Saved to config.json and requested a full-window backfill; the running poller and backfill use the change on their next pass."));
+                $"{summary}. Saved to config.json; changes apply on subsequent service passes.{effect}"));
         }
     }
 
@@ -146,8 +187,13 @@ internal sealed class ConfigurationOperations
         var name = before is null ? $"{change.Organization}/{change.Project}" : $"{before.Organization}/{before.Project}";
         return change.Kind switch
         {
-            ConfigChangeKind.AddSource => $"Added source {name} ({AzdoRepositoryTypes.Normalize(change.Value)}), monitoring all repositories",
-            ConfigChangeKind.DeleteSource => $"Deleted source {name}; its cached builds are kept until retention removes them",
+            ConfigChangeKind.UpdateSource => $"Updated pipeline {name} to {change.NewOrganization}/{change.NewProject}",
+            ConfigChangeKind.UpdateRepository when change.Organization.Equals(change.NewOrganization, StringComparison.OrdinalIgnoreCase)
+                && change.Project.Equals(change.NewProject, StringComparison.OrdinalIgnoreCase) => $"Updated {change.OriginalRepository} to {change.Value} in {name}",
+            ConfigChangeKind.UpdateRepository => $"Moved {change.OriginalRepository} from {name} to {change.NewOrganization}/{change.NewProject} as {change.Value}"
+                + (ConfigEditing.FindSource(updated, change.Organization, change.Project)!.Repositories.Count == 0 ? $"; {name} now monitors all repositories" : ""),
+            ConfigChangeKind.AddSource => $"Added pipeline {name} ({AzdoRepositoryTypes.Normalize(change.Value)}), monitoring all repositories",
+            ConfigChangeKind.DeleteSource => $"Deleted pipeline {name}; its cached builds are kept until retention removes them",
             ConfigChangeKind.AddRepository => $"Added {change.Value} to {name}",
             ConfigChangeKind.RemoveRepository when ConfigEditing.FindSource(updated, change.Organization, change.Project)!.Repositories.Count == 0 =>
                 $"Removed {change.Value} from {name}; it now monitors all repositories",
