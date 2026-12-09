@@ -670,8 +670,8 @@ worksheet.
   runtime returns 503; unknown Tests subpaths return 404. Unsafe `from`/`origin`
   context is ignored using the existing local-path validation.
 - **Shared owners:** `FailureDetail` owns diagnostics, mode labels, source/run/
-  result identity, full error/stack, wrapping control, Helix metadata/console
-  link/deadletter banner and related builds. `FailurePage` supplies resolved
+  result identity, full error/stack, Helix metadata/console link/deadletter
+  banner and related builds. `FailurePage` supplies resolved
   data/context, not alternate markup. Build failures are grouped by run ID/name
   and link to exact results. Related builds use CP06 `BuildTable` with an
   optional source column; every build link still enters `BuildDetailPage`/
@@ -696,8 +696,9 @@ worksheet.
   rather than choosing an arbitrary source. Console build drill-down retains
   its source-scoped latest-failure behavior.
 - **Navigation:** `from` preserves list/build/filter context; `origin` preserves
-  the selected occurrence when viewing latest. Wrap state travels in `wrap`
-  and survives related-build round-trips. The existing 2048-character local
+  the selected occurrence when viewing latest. Error and stack text wrap by
+  default, with no page toggle. Existing `wrap=off` links still work and
+  survive related-build round-trips. The existing 2048-character local
   return-path limit still applies; repeated deeply nested navigation can fall
   back to default context. Identity and diagnostics never depend on that
   optional navigation context.

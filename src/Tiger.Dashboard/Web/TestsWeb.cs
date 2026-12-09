@@ -95,7 +95,4 @@ public sealed record FailureDetailModel(
         {
             ["origin"] = IsOccurrence ? Url : Origin,
         });
-
-    public string WrapUrl => QueryHelpers.AddQueryString(
-        QueryHelpers.AddQueryString(BaseUrl, new Dictionary<string, string?> { ["origin"] = Origin }), "wrap", Wrap ? "off" : "on");
 }

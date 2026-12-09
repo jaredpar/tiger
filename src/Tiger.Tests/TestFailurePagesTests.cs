@@ -234,9 +234,6 @@ public class TestFailurePagesTests : IDisposable
             : """<a href="https://dev.azure.com/beta" rel="noopener noreferrer" target="_blank">beta</a> / <a href="https://dev.azure.com/beta/private" rel="noopener noreferrer" target="_blank">private</a>""";
         var buildPath = selected ? "/builds/alpha/public/10" : "/builds/beta/private/10";
         var run = selected ? "Windows" : "Linux";
-        var wrapUrl = selected
-            ? "/tests/failure/alpha/public/100/1?name=Foo%2F%3CT%3E%20%26%20test&amp;from=%2Fbuilds%2Falpha%2Fpublic%2F10&amp;wrap=off"
-            : "/tests/failure?name=Foo%2F%3CT%3E%20%26%20test&amp;from=%2Ftests%3Ffilter%3Dtest%253AFoo&amp;wrap=off";
         var error = selected ? "old &lt;error&gt;&#xA;full second line" : "new error";
         var stack = selected ? "old stack" : "new stack";
         Assert.Equal($$"""
@@ -250,7 +247,6 @@ public class TestFailurePagesTests : IDisposable
                     <dt>Result ID</dt><dd>1</dd>
                     <dt>Failing builds (all sources)</dt><dd>3</dd>
                     <dt>Branches (all sources)</dt><dd>main, release</dd></dl>
-                <p><a href="{{wrapUrl}}">Disable wrapping</a> (full error and stack are always shown)</p>
                 <h3>Error</h3>
                 <pre class="diagnostic wrapped error-text">{{error}}</pre>
                 <h3>Stack trace</h3>
@@ -295,7 +291,6 @@ public class TestFailurePagesTests : IDisposable
                     <dt>Result ID</dt><dd>5</dd>
                     <dt>Failing builds (all sources)</dt><dd>1</dd>
                     <dt>Branches (all sources)</dt><dd>main</dd></dl>
-                <p><a href="/tests/failure?name=Helix.WorkItem&amp;wrap=on">Enable wrapping</a> (full error and stack are always shown)</p>
                 <h3>Error</h3>
                 <pre class="diagnostic error-text">deadletter</pre>
                 <h3>Stack trace</h3>
@@ -398,11 +393,10 @@ public class TestFailurePagesTests : IDisposable
         static string Link(XElement document, string text) => document.Descendants("a").Single(a => a.Value == text).Attribute("href")!.Value;
 
         var selected = Document(await MainAsync(client, start));
-        var latest = Document(await MainAsync(client, Link(selected, "View latest failure across all sources")));
-        var origin = Link(latest, "Originating occurrence");
-        Assert.Equal(start, origin);
-        var unwrappedUrl = Link(latest, "Disable wrapping");
+        var unwrappedUrl = Link(selected, "View latest failure across all sources") + "&wrap=off";
         var unwrapped = Document(await MainAsync(client, unwrappedUrl));
+        var origin = Link(unwrapped, "Originating occurrence");
+        Assert.Equal(start, origin);
         var build = Document(await MainAsync(client, unwrapped.Descendants("a").First(a => a.Value == "#10").Attribute("href")!.Value));
         var returnUrl = Link(build, "Tests");
         Assert.Equal(unwrappedUrl, returnUrl);
