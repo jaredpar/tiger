@@ -4,7 +4,7 @@
 <table class="data-table builds">
     <thead>
         <tr>
-            <th scope="col">Build</th>
+            <th scope="col">Build ID</th>
             @if (ShowSource)
             {
                 <th scope="col">Organization / project</th>
@@ -20,7 +20,7 @@
         @foreach (var build in Builds)
         {
             <tr>
-                <td><a href="@BuildsWeb.WithContext(BuildsWeb.DetailPath(build), Context)">#@build.BuildId</a> <span class="secondary">@build.BuildNumber</span></td>
+                <td><a href="@BuildsWeb.WithContext(BuildsWeb.DetailPath(build), Context)" title="Build Number: @build.BuildNumber">#@build.BuildId</a></td>
                 @if (ShowSource)
                 {
                     <td>@build.Organization / @build.Project</td>
