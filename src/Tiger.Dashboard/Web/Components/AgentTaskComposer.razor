@@ -11,6 +11,10 @@
             <input type="hidden" name="@TokenField" value="@Token" />
             <input type="hidden" name="from" value="@Draft.ReturnPath" />
             <input type="hidden" name="name" value="@Name" />
+            @if (Draft.AllBuilds)
+            {
+                <input type="hidden" name="@AgentComposerWeb.BuildsParameter" value="@AgentComposerWeb.AllBuilds" />
+            }
             <label for="instructions">@(Draft.RequireInstructions ? "Instructions (required)" : "Additional instructions (optional)")</label>
             <textarea id="instructions" name="instructions" rows="8" required="@Draft.RequireInstructions">@Instructions</textarea>
             <button type="submit">Review exact final prompt</button>

@@ -14,7 +14,15 @@ internal static class AgentComposerWeb
 
     public static string TestPath(FailureDetailModel model) =>
         QueryHelpers.AddQueryString($"/agents/compose/test/{Uri.EscapeDataString(model.Info.Org)}/{Uri.EscapeDataString(model.Info.Project)}/{model.Occurrence.Identity.RunId}/{model.Occurrence.Identity.ResultId}",
-            new Dictionary<string, string?> { ["name"] = model.Info.TestName, ["from"] = model.Url });
+            new Dictionary<string, string?>
+            {
+                ["name"] = model.Info.TestName,
+                [BuildsParameter] = model.IsOccurrence ? null : AllBuilds,
+                ["from"] = model.Url,
+            });
+
+    internal const string BuildsParameter = "builds";
+    internal const string AllBuilds = "all";
 
     public static string AnalysisPath(BuildSummary build, string returnPath) =>
         BuildsWeb.WithContext($"/agents/compose/analysis/{Uri.EscapeDataString(build.Organization)}/{Uri.EscapeDataString(build.Project)}/{build.BuildId}",
@@ -61,8 +69,10 @@ internal static class AgentComposerWeb
                 var form = post ? await context.Request.ReadFormAsync() : null;
                 var from = NavigationContext.Parse(post ? form!["from"] : context.Request.Query["from"]);
                 var name = post ? form!["name"].ToString() : context.Request.Query["name"].ToString();
+                var builds = (post ? form![BuildsParameter] : context.Request.Query[BuildsParameter]).ToString();
+                var allBuilds = test && builds == AllBuilds;
                 var second = test ? Convert.ToInt32(context.Request.RouteValues["second"]) : 0;
-                var draft = Load(runtime, test, organization, project, first, second, name, from.ReturnPath);
+                var draft = Load(runtime, test, organization, project, first, second, name, from.ReturnPath, allBuilds);
                 if (draft is null)
                 {
                     return Show(context, antiforgery, runtime, error: "The selected failure or analysis is missing or has no context. It may have been removed by retention.", status: 404);
@@ -95,7 +105,7 @@ internal static class AgentComposerWeb
     }
 
     private static AgentTaskDraft? Load(TigerRuntime runtime, bool test, string org, string project,
-        int first, int second, string name, string? returnPath)
+        int first, int second, string name, string? returnPath, bool allBuilds)
     {
         if (test)
         {
@@ -107,8 +117,9 @@ internal static class AgentComposerWeb
             var info = Investigation.LoadFailureDetail(runtime.Database, occurrence);
             var repository = Investigation.GetBuildRepository(runtime.Database, org, info.BuildId) ?? "";
             return new($"test:{org}:{project}:{first}:{second}", repository, name, $"Test Failure: {name}",
-                Investigation.BuildTestAgentContext(info, repository), true,
-                returnPath ?? TestsWeb.DetailUrl(name, occurrence.Identity));
+                Investigation.BuildTestAgentContext(info, repository,
+                    allBuilds ? TestQueries.RelatedBuilds(runtime.Database, name) : null), true,
+                returnPath ?? TestsWeb.DetailUrl(name, occurrence.Identity), allBuilds);
         }
         var build = BuildQueries.GetBuild(runtime.Database, org, project, first);
         var analysis = build is null ? null : runtime.Database.GetBuildAnalysis(org, first);
