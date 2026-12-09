@@ -42,7 +42,24 @@ public sealed class TigerDatabase : IDisposable
             cmd.ExecuteNonQuery();
         });
         db.EnsureSchema();
+        db.Optimize(initial: true);
         return db;
+    }
+
+    /// <summary>
+    /// Refreshes query planner statistics (sqlite_stat1). Without them SQLite can choose a
+    /// poor index, e.g. scanning all failed results instead of using the test title index.
+    /// The initial pass analyzes every table; later passes only refresh stale statistics.
+    /// </summary>
+    public void Optimize(bool initial = false)
+    {
+        WithCommand(cmd =>
+        {
+            cmd.CommandText = initial
+                ? "PRAGMA analysis_limit=400; PRAGMA optimize=0x10002;"
+                : "PRAGMA analysis_limit=400; PRAGMA optimize;";
+            cmd.ExecuteNonQuery();
+        });
     }
 
     /// <summary>

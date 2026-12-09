@@ -79,7 +79,9 @@ public sealed class BuildRetentionService : IDisposable
     internal int CleanupExpiredBuilds()
     {
         var cutoff = DateTime.UtcNow.AddDays(-_config.BackfillDays);
-        return _db.DeleteBuildsOlderThan(cutoff);
+        var deleted = _db.DeleteBuildsOlderThan(cutoff);
+        _db.Optimize();
+        return deleted;
     }
 
     public void Dispose()
