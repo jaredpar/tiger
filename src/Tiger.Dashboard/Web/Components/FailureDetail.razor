@@ -22,7 +22,6 @@
         <dt>Failing builds (all sources)</dt><dd>@Info.BuildCount</dd>
         <dt>Branches (all sources)</dt><dd>@string.Join(", ", Info.Branches ?? [])</dd>
     </dl>
-    <p><a href="@Model.WrapUrl">@(Model.Wrap ? "Disable wrapping" : "Enable wrapping")</a> (full error and stack are always shown)</p>
     <h3>Error</h3>
     <pre class="@(Model.Wrap ? "diagnostic wrapped error-text" : "diagnostic error-text")">@(string.IsNullOrWhiteSpace(Info.ErrorMessage) ? "No error message available." : Info.ErrorMessage)</pre>
     <h3>Stack trace</h3>
