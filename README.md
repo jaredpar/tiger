@@ -157,15 +157,27 @@ again. Accepted work belongs to the server, not the browser request. Reviews,
 duplicate protection and operation notices are process-local; after a restart or
 an ambiguous external failure, check GitHub before starting a new submission.
 
-Configuration shows the actual config path, read-only poll interval/window and
-editable sources, repositories and GitHub/TfsGit repository types. Every saved
-change requests a full-window backfill; active worker passes can finish with the
-old snapshot, and subsequent passes use the new sources (known issues refresh
-every 15 minutes). An empty repository list means **all repositories**, including
-after removal of the last entry. Removals require confirmation. Stale tabs and
-external config edits are rejected rather than overwritten; restart after
-editing `config.json` outside the web interface. Removed sources' cached data
-remains until retention.
+Configuration shows the actual config path and custom startup session name, when
+using `--session`. General settings, **Repositories** and **Pipelines** use
+consistent Add/Edit dialogs with Save/Cancel and explicit delete confirmations.
+Pipelines are Azure DevOps organization/project sources, not individual pipeline
+definitions. Repository filters belong to a pipeline source and support GitHub
+or Azure Repos (TfsGit); editing a pipeline preserves its filters.
+
+Poll interval (seconds) and ingestion/retention window (days) are editable.
+Changes apply on subsequent service passes; an active polling sleep is not
+interrupted. Source/filter changes and window changes request full-window
+backfill; interval-only edits do not. Active worker passes finish with their
+existing source snapshot (known issues refresh every 15 minutes).
+Reducing the window allows normal retention to remove older cached builds,
+tests and analyses; saving does not run cleanup immediately.
+
+An empty repository list means **all repositories**, including after deleting
+or moving the last filter. Dialogs warn before broadening that scope. Stale tabs
+and external config edits are rejected rather than overwritten; restart after
+editing `config.json` outside the web interface. Deleted pipelines' cached data
+remains until retention. The displayed startup session name is read-only;
+select a different session when starting the dashboard, not by editing config.
 
 ```
 dashboard

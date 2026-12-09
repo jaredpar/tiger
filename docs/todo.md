@@ -18,6 +18,14 @@ Items are ordered by dependency — work top-to-bottom.
   `PRAGMA optimize` on open and after retention, and make the history query
   non-correlated. No schema change. Implemented; awaiting human review before committing.
 
+  ## Previous configuration item
+
+- [x] **configuration-redesign** — Rebuild Configuration with General settings,
+  Repositories and Pipelines list views; consistent Add/Edit Save/Cancel dialogs,
+  delete confirmations, editable polling/retention settings and read-only custom
+  startup session display. Preserve source/filter semantics, persistence and
+  request protections. Implemented; awaiting human review before committing.
+
 ## Previous ingestion item
 
 - [x] **ingestion-no-timeline** — Builds rejected during pipeline validation return

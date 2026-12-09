@@ -166,6 +166,29 @@ requesting backfill. Active passes retain their snapshot; later passes and known
 issue refreshes see the new one. External edits are not hot-reloaded/merged:
 restart after editing `config.json`; stale web writes are rejected.
 
+The Configuration page presents General settings plus **Repositories** and
+**Pipelines** list views. Pipelines are the existing organization/project
+sources, not individual pipeline definitions. Repositories are source-scoped
+filters. Add/Edit dialogs use Save/Cancel; deletes use impact confirmations.
+Source edits preserve repository filters; repository moves/renames are validated
+and saved as one change. Removing or moving a final filter warns that the
+original source will monitor all repositories afterward.
+
+Poll interval and ingestion/retention window can be saved together. The web
+editor accepts whole-number poll intervals of 1-4,294,967 seconds (within
+`Task.Delay` limits) and windows of 1-365,000 days (within date calculation
+limits). Saved values apply on subsequent service passes; an active sleep is
+not interrupted. Window changes request backfill, while interval-only edits do
+not. Reducing the window is explicitly warned about because normal retention
+can delete older cached builds and related data; saving never runs immediate
+cleanup. The custom startup session name is explicit host metadata, displayed
+read-only, and never inferred from paths or added to `config.json`.
+
+The page remains static SSR with server-validated, antiforgery-protected POSTs.
+A small embedded same-origin script upgrades server-rendered editors to native
+modal dialogs, handling Escape cancellation and focus restoration. Without
+JavaScript, requested editors remain visible with working forms and Cancel links.
+
 ## Ingestion queue status
 
 Status reports unfinished detailed ingestion across all organizations/projects:

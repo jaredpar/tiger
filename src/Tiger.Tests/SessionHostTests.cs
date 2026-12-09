@@ -1,12 +1,13 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Text.RegularExpressions;
 using Microsoft.Data.Sqlite;
 using Spectre.Console.Testing;
 using Xunit;
 
 namespace Tiger.Tests;
 
-public sealed class SessionHostTests : IDisposable
+public sealed partial class SessionHostTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"tiger-session-host-{Guid.NewGuid():N}");
 
@@ -73,6 +74,19 @@ public sealed class SessionHostTests : IDisposable
         return (string)command.ExecuteScalar()!;
     }
 
+    private static async Task<string> ReadConfigurationContextAsync(string url)
+    {
+        using var client = new HttpClient();
+        var body = await client.GetStringAsync(url + "/config");
+        return BetweenTagsRegex().Replace(ConfigurationContextRegex().Match(body).Value, "");
+    }
+
+    [GeneratedRegex("<div class=\"config-intro\">.*?</div>", RegexOptions.Singleline)]
+    private static partial Regex ConfigurationContextRegex();
+
+    [GeneratedRegex(@"(?<=>)\s+(?=<)")]
+    private static partial Regex BetweenTagsRegex();
+
     [Fact]
     public async Task MainAndTwoSessions_Coexist_AndSessionRestartReusesDataAndUrl()
     {
@@ -99,6 +113,15 @@ public sealed class SessionHostTests : IDisposable
             var firstUrl = await WaitForReadyAsync(firstRun, first.DirectoryPath, console);
             var secondUrl = await WaitForReadyAsync(secondRun, second.DirectoryPath, secondConsole);
             Assert.Equal(3, new[] { mainUrl, firstUrl, secondUrl }.Distinct().Count());
+            Assert.Equal("""
+                <div class="config-intro"><p>Manage what Tiger monitors and how long it keeps build data.</p></div>
+                """, await ReadConfigurationContextAsync(mainUrl));
+            Assert.Equal("""
+                <div class="config-intro"><p>Manage what Tiger monitors and how long it keeps build data.</p><span class="config-session">Session: first</span></div>
+                """, await ReadConfigurationContextAsync(firstUrl));
+            Assert.Equal("""
+                <div class="config-intro"><p>Manage what Tiger monitors and how long it keeps build data.</p><span class="config-session">Session: second</span></div>
+                """, await ReadConfigurationContextAsync(secondUrl));
             Execute(_root, "CREATE TABLE fixture_marker (value TEXT); INSERT INTO fixture_marker VALUES ('main')");
             Execute(first.DirectoryPath, "CREATE TABLE fixture_marker (value TEXT); INSERT INTO fixture_marker VALUES ('first')");
             Execute(second.DirectoryPath, "CREATE TABLE fixture_marker (value TEXT); INSERT INTO fixture_marker VALUES ('second')");

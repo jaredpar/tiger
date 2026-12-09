@@ -1,0 +1,140 @@
+@{
+    var draft = CurrentDraft;
+    var repository = draft.Form is ConfigurationWeb.AddRepositoryForm or ConfigurationWeb.EditRepositoryForm;
+    var pipeline = draft.Form is ConfigurationWeb.AddSourceForm or ConfigurationWeb.EditSourceForm or ConfigurationWeb.RepositoryTypeForm;
+    var deleting = draft.Form is ConfigurationWeb.DeleteSourceForm or ConfigurationWeb.DeleteRepositoryForm;
+    var editing = draft.Form is ConfigurationWeb.EditSourceForm or ConfigurationWeb.EditRepositoryForm;
+    var source = ConfigEditing.FindSource(Sources, editing ? draft.OriginalOrganization! : draft.Organization, editing ? draft.OriginalProject! : draft.Project);
+}
+<dialog class="config-dialog" id="config-editor" aria-labelledby="config-editor-heading" aria-describedby="config-editor-description" open="@(IsOpen ? true : null)" data-config-dialog>
+    <form method="post" action="@Action(draft.Form)">
+        <div class="config-dialog-content">
+            <h2 id="config-editor-heading">@Heading(draft.Form)</h2>
+            <p id="config-editor-description">@(deleting ? "Confirm this change before saving." : "Save your changes together, or cancel to leave configuration unchanged.")</p>
+            @if (Error is not null)
+            {
+                <div class="config-validation" role="alert" tabindex="-1"><h3>Could not save changes</h3><p>@Error</p></div>
+            }
+            <input type="hidden" name="@TokenField" value="@Token">
+            <input type="hidden" name="revision" value="@(Removal?.Revision ?? Revision)">
+            @if (draft.Form is ConfigurationWeb.EditSourceForm or ConfigurationWeb.EditRepositoryForm)
+            {
+                <input type="hidden" name="originalOrganization" value="@draft.OriginalOrganization">
+                <input type="hidden" name="originalProject" value="@draft.OriginalProject">
+                <input type="hidden" name="originalRepository" value="@draft.OriginalRepository">
+            }
+            @if (draft.Form == ConfigurationWeb.SettingsForm)
+            {
+                <label class="config-field">Poll interval (seconds)
+                    <input name="pollIntervalSeconds" type="number" min="1" max="@ConfigurationOperations.MaxPollIntervalSeconds" step="1" required value="@draft.Value" aria-describedby="interval-help">
+                </label>
+                <p class="config-help" id="interval-help">An active polling sleep finishes before the new interval is used.</p>
+                <label class="config-field">Ingestion &amp; retention window (days)
+                    <input name="backfillDays" type="number" min="1" max="@ConfigurationOperations.MaxBackfillDays" step="1" required value="@draft.Days" aria-describedby="window-help">
+                </label>
+                <p class="config-help" id="window-help">Controls both historical ingestion and cached-data retention.</p>
+                <p class="config-warning">Reducing this window allows normal retention to delete older cached builds, tests and analyses. Saving does not run cleanup immediately.</p>
+            }
+            else if (pipeline)
+            {
+                <label class="config-field">Organization <input name="organization" required maxlength="@ConfigurationOperations.MaxLength" value="@draft.Organization" placeholder="dnceng-public"></label>
+                <label class="config-field">Project <input name="project" required maxlength="@ConfigurationOperations.MaxLength" value="@draft.Project" placeholder="public"></label>
+                <label class="config-field">Repository type <TypeSelect Selected="@draft.Value" /></label>
+                @if (draft.Form == ConfigurationWeb.AddSourceForm)
+                {
+                    <p class="config-warning">A new pipeline monitors all repositories until you add repository filters.</p>
+                }
+                else
+                {
+                    <p class="config-help">Existing repository filters are preserved. GitHub filters must use owner/name.</p>
+                }
+            }
+            else if (repository)
+            {
+                <label class="config-field">Pipeline source
+                    <select name="pipeline" required aria-describedby="pipeline-help">
+                        @if (!Sources.Any(item => item.Organization == draft.Organization && item.Project == draft.Project))
+                        {
+                            <option value="@($"{draft.Organization}/{draft.Project}")" selected disabled>Select a configured pipeline</option>
+                        }
+                        @foreach (var item in Sources)
+                        {
+                            <option value="@($"{item.Organization}/{item.Project}")" selected="@(item.Organization == draft.Organization && item.Project == draft.Project)">@item.Organization / @item.Project (@item.RepositoryType)</option>
+                        }
+                    </select>
+                </label>
+                <p class="config-help" id="pipeline-help">Repository filters apply only to the selected organization/project.</p>
+                <label class="config-field">Repository <input name="repository" required maxlength="@ConfigurationOperations.MaxLength" value="@draft.Value" aria-describedby="repository-help"></label>
+                <p class="config-help" id="repository-help">For GitHub use owner/name, for example dotnet/roslyn. For Azure Repos use a repository name or ID.</p>
+                @if (draft.Form == ConfigurationWeb.EditRepositoryForm && source?.Repositories.Count == 1)
+                {
+                    <p class="config-warning">Moving the last repository filter to a different pipeline makes the original pipeline monitor all repositories.</p>
+                }
+            }
+            else if (deleting)
+            {
+                <input type="hidden" name="organization" value="@draft.Organization">
+                <input type="hidden" name="project" value="@draft.Project">
+                @if (draft.Form == ConfigurationWeb.DeleteRepositoryForm)
+                {
+                    <input type="hidden" name="repository" value="@draft.Value">
+                    <p>Remove <strong>@draft.Value</strong> from @draft.Organization / @draft.Project?</p>
+                    @if (source?.Repositories.Count == 1)
+                    {
+                        <p class="config-warning">This is the last repository filter. @draft.Organization / @draft.Project will monitor all repositories afterward.</p>
+                    }
+                }
+                else
+                {
+                    <p>Stop monitoring <strong>@draft.Organization / @draft.Project</strong> and remove its repository filters?</p>
+                }
+                <p>Already cached builds, tests and analyses remain until normal retention removes them. Confirming saves immediately and requests backfill; canceling changes nothing.</p>
+            }
+        </div>
+        <div class="config-dialog-actions">
+            <a class="config-button" href="/config" data-config-cancel>Cancel</a>
+            <button type="submit" class="@(deleting ? "config-button config-danger" : "config-button config-primary")" disabled="@(repository && Sources.Count == 0)">@(deleting ? "Delete" : "Save")</button>
+        </div>
+    </form>
+</dialog>
+
+@code {
+    [Parameter, EditorRequired] public required TigerConfig Config { get; set; }
+    [Parameter, EditorRequired] public required IReadOnlyList<AzdoSource> Sources { get; set; }
+    [Parameter] public ConfigDraft? Draft { get; set; }
+    [Parameter] public ConfigRemoval? Removal { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public string Revision { get; set; } = "";
+    [Parameter] public string TokenField { get; set; } = "";
+    [Parameter] public string? Token { get; set; }
+
+    private bool IsOpen => Draft is not null || Removal is not null;
+    private ConfigDraft CurrentDraft => Removal is { } removal
+        ? new(removal.Repository is null ? ConfigurationWeb.DeleteSourceForm : ConfigurationWeb.DeleteRepositoryForm,
+            removal.Source.Organization, removal.Source.Project, removal.Repository ?? "")
+        : Draft ?? new(ConfigurationWeb.SettingsForm, "", "", Config.PollIntervalSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            Days: Config.BackfillDays.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    private static string Heading(string form) => form switch
+    {
+        ConfigurationWeb.AddSourceForm => "Add pipeline",
+        ConfigurationWeb.EditSourceForm or ConfigurationWeb.RepositoryTypeForm => "Edit pipeline",
+        ConfigurationWeb.AddRepositoryForm => "Add repository",
+        ConfigurationWeb.EditRepositoryForm => "Edit repository",
+        ConfigurationWeb.DeleteSourceForm => "Delete pipeline?",
+        ConfigurationWeb.DeleteRepositoryForm => "Delete repository filter?",
+        _ => "Edit general settings",
+    };
+
+    private static string Action(string form) => "/config" + (form switch
+    {
+        ConfigurationWeb.AddSourceForm => "/sources",
+        ConfigurationWeb.EditSourceForm => "/sources/edit",
+        ConfigurationWeb.RepositoryTypeForm => "/repository-type",
+        ConfigurationWeb.AddRepositoryForm => "/repositories",
+        ConfigurationWeb.EditRepositoryForm => "/repositories/edit",
+        ConfigurationWeb.DeleteSourceForm => "/sources/delete",
+        ConfigurationWeb.DeleteRepositoryForm => "/repositories/remove",
+        _ => "/settings",
+    });
+}
