@@ -160,32 +160,32 @@ public class BuildPagesTests : IDisposable
                             <label>Branch <input name="branch" spellcheck="false" /></label>
                             <label>PR <input name="pr" inputmode="numeric" /></label>
                             <button type="submit">Apply</button></form></details><p class="list-summary">Showing all 6 cached builds. Refresh the page to see newly ingested builds.</p>
-                            <table class="data-table builds"><thead><tr><th scope="col">Build</th><th scope="col">Result</th>
+                            <table class="data-table builds"><thead><tr><th scope="col">Build ID</th><th scope="col">Result</th>
                         <th scope="col">Pipeline</th>
                         <th scope="col">Branch / PR</th>
                         <th scope="col">Finished</th>
                         <th scope="col">Ingestion</th></tr></thead>
-                <tbody><tr><td><a href="/builds/dnceng/public/101?from=%2Fbuilds">#101</a> <span class="secondary">20260105.1</span></td><td><span class="result result-failed">Failed</span></td>
+                <tbody><tr><td><a href="/builds/dnceng/public/101?from=%2Fbuilds" title="Build Number: 20260105.1">#101</a></td><td><span class="result result-failed">Failed</span></td>
                             <td>roslyn-CI</td>
                             <td>main</td>
                             <td><time datetime="2026-01-05T10:00:00Z">2026-01-05 02:00</time></td>
-                            <td><span class="ingestion ingestion-complete">Ingested</span></td></tr><tr><td><a href="/builds/dnceng/public/102?from=%2Fbuilds">#102</a> <span class="secondary">20260105.2</span></td><td><span class="result result-succeeded">Succeeded</span></td>
+                            <td><span class="ingestion ingestion-complete">Ingested</span></td></tr><tr><td><a href="/builds/dnceng/public/102?from=%2Fbuilds" title="Build Number: 20260105.2">#102</a></td><td><span class="result result-succeeded">Succeeded</span></td>
                             <td>roslyn-PR</td>
                             <td>PR #77</td>
                             <td><time datetime="2026-01-05T09:00:00Z">2026-01-05 01:00</time></td>
-                            <td><span class="ingestion ingestion-pending">Queued</span></td></tr><tr><td><a href="/builds/dnceng/public/103?from=%2Fbuilds">#103</a> <span class="secondary">20260105.3</span></td><td><span class="result result-failed">Failed</span></td>
+                            <td><span class="ingestion ingestion-pending">Queued</span></td></tr><tr><td><a href="/builds/dnceng/public/103?from=%2Fbuilds" title="Build Number: 20260105.3">#103</a></td><td><span class="result result-failed">Failed</span></td>
                             <td>runtime-CI</td>
                             <td>main</td>
                             <td><time datetime="2026-01-05T08:00:00Z">2026-01-05 00:00</time></td>
-                            <td><span class="ingestion ingestion-running">Ingesting</span></td></tr><tr><td><a href="/builds/dnceng/public/104?from=%2Fbuilds">#104</a> <span class="secondary">20260105.4</span></td><td><span class="result result-partial">Partially succeeded</span></td>
+                            <td><span class="ingestion ingestion-running">Ingesting</span></td></tr><tr><td><a href="/builds/dnceng/public/104?from=%2Fbuilds" title="Build Number: 20260105.4">#104</a></td><td><span class="result result-partial">Partially succeeded</span></td>
                             <td>runtime-CI</td>
                             <td>release/10.0</td>
                             <td><time datetime="2026-01-05T07:00:00Z">2026-01-04 23:00</time></td>
-                            <td><span class="ingestion ingestion-failed">Retrying</span></td></tr><tr><td><a href="/builds/dnceng/public/105?from=%2Fbuilds">#105</a> <span class="secondary">20260105.5</span></td><td><span class="result">Canceled</span></td>
+                            <td><span class="ingestion ingestion-failed">Retrying</span></td></tr><tr><td><a href="/builds/dnceng/public/105?from=%2Fbuilds" title="Build Number: 20260105.5">#105</a></td><td><span class="result">Canceled</span></td>
                             <td>roslyn-CI</td>
                             <td>main</td>
                             <td><time datetime="2026-01-05T06:00:00Z">2026-01-04 22:00</time></td>
-                            <td><span class="ingestion ingestion-complete">Ingested</span></td></tr><tr><td><a href="/builds/dnceng/public/106?from=%2Fbuilds">#106</a> <span class="secondary">20260105.6</span></td><td><span class="result result-failed">Failed</span></td>
+                            <td><span class="ingestion ingestion-complete">Ingested</span></td></tr><tr><td><a href="/builds/dnceng/public/106?from=%2Fbuilds" title="Build Number: 20260105.6">#106</a></td><td><span class="result result-failed">Failed</span></td>
                             <td>runtime-CI</td>
                             <td>main</td>
                             <td><time datetime="2026-01-05T05:00:00Z">2026-01-04 21:00</time></td>
@@ -219,12 +219,12 @@ public class BuildPagesTests : IDisposable
                             <label>Branch <input name="branch" spellcheck="false" /></label>
                             <label>PR <input name="pr" inputmode="numeric" /></label>
                             <button type="submit">Apply</button></form></details><p class="filter-ignored">Ignored filter terms: <code>bogus</code>, <code>pr:x</code>. <a href="/builds/help?from=%2Fbuilds%3Ffilter%3Drepo%253Aroslyn%2520result%253Afailed">See filter help.</a></p><p class="list-summary">Showing the only matching cached build. Refresh the page to see newly ingested builds.</p>
-                            <table class="data-table builds"><thead><tr><th scope="col">Build</th><th scope="col">Result</th>
+                            <table class="data-table builds"><thead><tr><th scope="col">Build ID</th><th scope="col">Result</th>
                         <th scope="col">Pipeline</th>
                         <th scope="col">Branch / PR</th>
                         <th scope="col">Finished</th>
                         <th scope="col">Ingestion</th></tr></thead>
-                <tbody><tr><td><a href="/builds/dnceng/public/101?from=%2Fbuilds%3Ffilter%3Drepo%253Aroslyn%2520result%253Afailed">#101</a> <span class="secondary">20260105.1</span></td><td><span class="result result-failed">Failed</span></td>
+                <tbody><tr><td><a href="/builds/dnceng/public/101?from=%2Fbuilds%3Ffilter%3Drepo%253Aroslyn%2520result%253Afailed" title="Build Number: 20260105.1">#101</a></td><td><span class="result result-failed">Failed</span></td>
                             <td>roslyn-CI</td>
                             <td>main</td>
                             <td><time datetime="2026-01-05T10:00:00Z">2026-01-05 02:00</time></td>

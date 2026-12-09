@@ -257,20 +257,20 @@ public class TestFailurePagesTests : IDisposable
                 <pre class="diagnostic wrapped">{{stack}}</pre>
                 <h3>Helix</h3><p class="secondary">No Helix metadata available.</p><h3>Builds with this failure</h3>
                 <p>Showing the latest 3 of 3 failing builds across all sources (at most 30), ordered by finish time. Open a build for its runs and exact occurrences.</p>
-                <table class="data-table builds"><thead><tr><th scope="col">Build</th><th scope="col">Organization / project</th><th scope="col">Result</th>
+                <table class="data-table builds"><thead><tr><th scope="col">Build ID</th><th scope="col">Organization / project</th><th scope="col">Result</th>
                         <th scope="col">Pipeline</th>
                         <th scope="col">Branch / PR</th>
                         <th scope="col">Finished</th>
                         <th scope="col">Ingestion</th></tr></thead>
-                <tbody><tr><td><a href="/builds/beta/private/10?from={{returnContext}}">#10</a> <span class="secondary">new</span></td><td>beta / private</td><td><span class="result result-failed">Failed</span></td>
+                <tbody><tr><td><a href="/builds/beta/private/10?from={{returnContext}}" title="Build Number: new">#10</a></td><td>beta / private</td><td><span class="result result-failed">Failed</span></td>
                             <td>runtime-PR</td>
                             <td>PR #42</td>
                             <td><time datetime="2026-12-01T10:00:00Z">2026-12-01 10:00</time></td>
-                            <td><span class="ingestion ingestion-complete">Ingested</span></td></tr><tr><td><a href="/builds/alpha/other/11?from={{returnContext}}">#11</a> <span class="secondary">middle</span></td><td>alpha / other</td><td><span class="result result-failed">Failed</span></td>
+                            <td><span class="ingestion ingestion-complete">Ingested</span></td></tr><tr><td><a href="/builds/alpha/other/11?from={{returnContext}}" title="Build Number: middle">#11</a></td><td>alpha / other</td><td><span class="result result-failed">Failed</span></td>
                             <td>parser-CI</td>
                             <td>release</td>
                             <td><time datetime="2026-11-30T11:00:00Z">2026-11-30 11:00</time></td>
-                            <td><span class="ingestion ingestion-complete">Ingested</span></td></tr><tr><td><a href="/builds/alpha/public/10?from={{returnContext}}">#10</a> <span class="secondary">old</span></td><td>alpha / public</td><td><span class="result result-failed">Failed</span></td>
+                            <td><span class="ingestion ingestion-complete">Ingested</span></td></tr><tr><td><a href="/builds/alpha/public/10?from={{returnContext}}" title="Build Number: old">#10</a></td><td>alpha / public</td><td><span class="result result-failed">Failed</span></td>
                             <td>parser-CI</td>
                             <td>main</td>
                             <td><time datetime="2026-11-30T10:00:00Z">2026-11-30 10:00</time></td>
@@ -307,12 +307,12 @@ public class TestFailurePagesTests : IDisposable
                     <dt>Exit code</dt><dd class="error-text">123</dd></dl>
                 <p><a href="https://helix.dot.net/api/2019-06-17/jobs/job/workitems/wi/console" target="_blank" rel="noopener noreferrer">Helix console log</a></p><p><a href="/helix/work-item?job=job&amp;item=wi&amp;from=%2Ftests%2Ffailure%3Fname%3DHelix.WorkItem%26wrap%3Doff">Work-item detail and files</a></p><h4>Cached files</h4><ul class="helix-files"><li class="wrap"><a href="https://example.com/log" target="_blank" rel="noopener noreferrer">console.log</a></li></ul></section><h3>Builds with this failure</h3>
                 <p>Showing the latest 1 of 1 failing builds across all sources (at most 30), ordered by finish time. Open a build for its runs and exact occurrences.</p>
-                <table class="data-table builds"><thead><tr><th scope="col">Build</th><th scope="col">Organization / project</th><th scope="col">Result</th>
+                <table class="data-table builds"><thead><tr><th scope="col">Build ID</th><th scope="col">Organization / project</th><th scope="col">Result</th>
                         <th scope="col">Pipeline</th>
                         <th scope="col">Branch / PR</th>
                         <th scope="col">Finished</th>
                         <th scope="col">Ingestion</th></tr></thead>
-                <tbody><tr><td><a href="/builds/alpha/public/10?from=%2Ftests%2Ffailure%3Fname%3DHelix.WorkItem%26wrap%3Doff">#10</a> <span class="secondary">old</span></td><td>alpha / public</td><td><span class="result result-failed">Failed</span></td>
+                <tbody><tr><td><a href="/builds/alpha/public/10?from=%2Ftests%2Ffailure%3Fname%3DHelix.WorkItem%26wrap%3Doff" title="Build Number: old">#10</a></td><td>alpha / public</td><td><span class="result result-failed">Failed</span></td>
                             <td>parser-CI</td>
                             <td>main</td>
                             <td><time datetime="2026-11-30T10:00:00Z">2026-11-30 10:00</time></td>
