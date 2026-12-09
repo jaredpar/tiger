@@ -38,7 +38,7 @@
     <h3>Builds with this failure</h3>
     <p>Showing the latest @Model.History.Count of @Info.BuildCount failing builds across all sources (at most @TestQueries.HistoryLimit), ordered by finish time. Open a build for its runs and exact occurrences.</p>
     <BuildTable Builds="Model.History" Context="@(new(Model.Url))" TimeZone="Model.TimeZone" ShowSource="true" />
-    <p><a href="@AgentComposerWeb.TestPath(Model)">Create agent task</a></p>
+    <p><a class="button" href="@AgentComposerWeb.TestPath(Model)">Create agent task</a></p>
 </section>
 
 @code {

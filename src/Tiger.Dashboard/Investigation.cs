@@ -149,7 +149,8 @@ public static class Investigation
             return cmd.ExecuteScalar() as string;
         });
 
-    internal static string BuildTestAgentContext(TestDetailInfo info, string repoName)
+    internal static string BuildTestAgentContext(TestDetailInfo info, string repoName,
+        IReadOnlyList<BuildSummary>? builds = null)
     {
         var buildUrl = $"https://dev.azure.com/{Uri.EscapeDataString(info.Org)}/{Uri.EscapeDataString(info.Project)}/_build/results?buildId={info.BuildId}";
 
@@ -196,6 +197,21 @@ public static class Investigation
 
         var preview = new System.Text.StringBuilder();
         AppendContext(preview, info, repoName, buildUrl);
+        if (builds is not null)
+        {
+            preview.AppendLine("## Builds With This Failure");
+            preview.AppendLine();
+            preview.AppendLine($"Latest {builds.Count} of {info.BuildCount} failing build(s) across all sources:");
+            preview.AppendLine();
+            foreach (var build in builds)
+            {
+                var url = BuildQueries.AzdoBuildUrl(build.Organization, build.Project, build.BuildId);
+                var branch = build.PrNumber is { } pr ? $"PR #{pr}" : SimplifyBranch(build.SourceBranch);
+                var finished = build.FinishTime is null ? "" : $" — finished {build.FinishTime}";
+                preview.AppendLine($"- [{build.Organization}/{build.Project} #{build.BuildId}]({url}) — {build.DefinitionName} — {branch}{finished}");
+            }
+            preview.AppendLine();
+        }
         return preview.ToString();
     }
 }

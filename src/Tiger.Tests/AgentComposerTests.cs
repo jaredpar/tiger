@@ -170,6 +170,54 @@ public partial class AgentComposerTests : IDisposable
         Assert.Equal("Review", Submissions(app).Find(Id(path))!.State);
     }
 
+    [Fact]
+    public async Task Review_FromTestOverview_IncludesFailingBuilds()
+    {
+        await using var app = await StartAsync();
+        var client = WebShellTests.CreateClient(app);
+        var response = await PostAsync(client, TestPath, TestPath, new("name", "Foo/<T> & test"),
+            new("builds", "all"), new("instructions", "Fix this."));
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        var entry = Submissions(app).Find(Id(response.Headers.Location!.OriginalString))!;
+        Assert.Equal("""
+            # Test Failure: Foo/<T> & test
+
+            ## Failure Details
+
+            - **Test:** `Foo/<T> & test`
+            - **Repository:** dotnet/parser
+            - **Build:** [#10](https://dev.azure.com/alpha/public/_build/results?buildId=10)
+            - **Run:** Windows
+            - **Failed in:** 3 build(s)
+
+            ## Error Message
+
+            ```
+            old <error>
+            full second line
+            ```
+
+            ## Stack Trace
+
+            ```
+            old stack
+            ```
+
+            ## Builds With This Failure
+
+            Latest 3 of 3 failing build(s) across all sources:
+
+            - [beta/private #10](https://dev.azure.com/beta/private/_build/results?buildId=10) — runtime-PR — PR #42 — finished 2026-12-01T10:00:00Z
+            - [alpha/other #11](https://dev.azure.com/alpha/other/_build/results?buildId=11) — parser-CI — release — finished 2026-11-30T11:00:00Z
+            - [alpha/public #10](https://dev.azure.com/alpha/public/_build/results?buildId=10) — parser-CI — main — finished 2026-11-30T10:00:00Z
+
+            ## Instructions
+
+            Fix this.
+
+            """, entry.Prompt, ignoreLineEndingDifferences: true);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("  Investigate.\n\nPreserve evidence.  ")]

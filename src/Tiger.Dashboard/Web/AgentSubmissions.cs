@@ -3,7 +3,7 @@ using Microsoft.Extensions.Hosting;
 namespace Tiger.Dashboard.Web;
 
 public sealed record AgentTaskDraft(string Target, string Repository, string AgentName, string Title,
-    string Context, bool RequireInstructions, string ReturnPath);
+    string Context, bool RequireInstructions, string ReturnPath, bool AllBuilds = false);
 
 public sealed record AgentSubmission(string Id, AgentTaskDraft Draft, string Prompt, string FilePath,
     string State, string Message, DateTimeOffset ReviewedAt, DateTimeOffset? AcceptedAt = null,
