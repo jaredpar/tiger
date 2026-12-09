@@ -91,12 +91,13 @@ internal static class TestQueries
         BuildQueries.ListBuilds(db, new BuildFilter(), HistoryLimit,
             (cmd, where) =>
             {
+                // Non-correlated so matching failures are found once, not re-searched per cached build.
                 var testWhere = Conditions(cmd, name, organization, project);
                 where.Add($"""
-                    EXISTS (SELECT 1 FROM test_results tr
+                    (b.organization, b.project, b.build_id) IN (SELECT r.organization, r.project, r.build_id
+                        FROM test_results tr
                         JOIN test_runs r ON tr.organization = r.organization AND tr.project = r.project AND tr.run_id = r.run_id
-                        WHERE r.organization = b.organization AND r.project = b.project AND r.build_id = b.build_id
-                          AND {string.Join(" AND ", testWhere)})
+                        WHERE {string.Join(" AND ", testWhere)})
                     """);
             });
 

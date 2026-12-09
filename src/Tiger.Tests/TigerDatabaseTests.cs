@@ -61,6 +61,36 @@ public class TigerDatabaseTests : IDisposable
     }
 
     [Fact]
+    public void Open_AnalyzesPopulatedTables()
+    {
+        using (var db = TigerDatabase.Open(_dbPath))
+        {
+            db.WithCommand(cmd =>
+            {
+                cmd.CommandText = """
+                    INSERT INTO builds (organization, project, build_id, build_number, definition_name, definition_id, status, source_branch)
+                    VALUES ('dnceng-public', 'public', 1, '20250101.1', 'runtime', 42, 'completed', 'refs/heads/main');
+                    """;
+                cmd.ExecuteNonQuery();
+            });
+        }
+
+        using var reopened = TigerDatabase.Open(_dbPath);
+        var actual = reopened.WithCommand(cmd =>
+        {
+            cmd.CommandText = "SELECT DISTINCT tbl FROM sqlite_stat1 ORDER BY tbl;";
+            using var reader = cmd.ExecuteReader();
+            var rows = new List<string>();
+            while (reader.Read())
+            {
+                rows.Add(reader.GetString(0));
+            }
+            return string.Join("\n", rows);
+        });
+        Assert.Equal("builds", actual);
+    }
+
+    [Fact]
     public void Open_SetsSchemaVersion()
     {
         using var db = TigerDatabase.Open(_dbPath);

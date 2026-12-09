@@ -184,7 +184,11 @@ The full schema and query examples remain in
 the application split.
 
 Live operations use `AzdoClient`/`HelixClient` directly; cached dashboard queries
-use SQLite. `azdo download-dumps --run-id` resolves the run name through live,
+use SQLite. The database runs `PRAGMA optimize` on open and after each retention
+pass so the query planner has current statistics (`sqlite_stat1`); without them
+it can choose a poor index (e.g. failure history took seconds). Queries should
+still avoid per-row correlated subqueries over large tables so a fresh database
+without statistics stays fast. `azdo download-dumps --run-id` resolves the run name through live,
 build-scoped AzDO results in the selected organization/project, not SQLite.
 
 Authentication is unchanged:

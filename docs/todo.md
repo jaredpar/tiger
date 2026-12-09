@@ -12,6 +12,14 @@ Items are ordered by dependency — work top-to-bottom.
 
 ## Current item
 
+- [x] **failure-page-performance** — Test failure pages took ~9 s because the
+  "Builds with this failure" query used a per-build correlated subquery and SQLite,
+  lacking planner statistics, chose the outcome index over the title index. Run
+  `PRAGMA optimize` on open and after retention, and make the history query
+  non-correlated. No schema change. Implemented; awaiting human review before committing.
+
+## Previous ingestion item
+
 - [x] **ingestion-no-timeline** — Builds rejected during pipeline validation return
   HTTP 204 for their timeline; ingestion parsed the empty body as JSON and abandoned
   them after five attempts. Treat 204 as "no timeline", store the build's validation
