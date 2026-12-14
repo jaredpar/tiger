@@ -1045,8 +1045,8 @@ worksheet.
   | `/agents/compose/test/{org}/{project}/{runId}/{resultId}?name={exactName}&from={context}` | Resolve the exact cached failure and show contextual instructions |
   | `/agents/compose/analysis/{org}/{project}/{buildId}?from={context}` | Resolve the build's saved analysis and show optional instructions |
   | `POST` to either compose route | Revalidate source/repository/instructions, save the complete final prompt, then redirect to its review |
-  | `/agents/submissions/{reviewId}` | Show the exact saved prompt and review/submission state; refresh performs no mutation |
-  | `POST .../{reviewId}/submit` | Atomically consume the review, accept/join host-owned work, then redirect to its state |
+  | `/agents/submissions/{reviewId}` | Show the exact saved prompt and review state; refresh performs no mutation. A succeeded submission redirects to `/agents/{sessionId}` |
+  | `POST .../{reviewId}/submit` | Atomically consume the review and wait for `gh agent-task create` plus tracking; success redirects to `/agents/{sessionId}`, failure re-renders the review inline (502) without a confirm button, and non-reviewable states return 409 |
   | `POST .../{reviewId}/cancel` | Invalidate an unsubmitted review; no GitHub command |
 
   Initial form Cancel is navigation only. Review Cancel consumes that review,
@@ -1055,15 +1055,18 @@ worksheet.
   return explicit 409 states. Analysis actions require saved context; the build
   summary continues linking to the full shared analysis view.
 - **RUN-6:** `AgentSubmissions` owns immutable review snapshots, lifecycle
-  timestamps and asynchronous work. Admission is atomic under a lock. A replay
+  timestamps and submission work. Admission is atomic under a lock; the submit
+  request then blocks until GitHub returns (bounded by the 30-second `gh`
+  timeout). A replay
   returns its existing result, including after failure/cancellation; a separate
   review for an already-running target is consumed as Reused with a link to the
   original submission, never silently submitting its different prompt.
   Submission uses CP11's bounded asynchronous `gh` process runner with argument
   lists: `gh agent-task create -F {savedFile} -R {reviewedRepository}`. The saved
   file is checked against the reviewed snapshot before invoking `gh`. Source
-  changes after review do not replace the reviewed prompt. Request cancellation,
-  navigation and disconnect do not cancel accepted work; host shutdown cancels
+  changes after review do not replace the reviewed prompt. The work runs on the
+  host shutdown token, so request cancellation and disconnect do not cancel an
+  in-flight create; host shutdown cancels
   and awaits submissions before runtime/database disposal.
 - **Results/errors:** the returned GUID session is linked to CP11 task detail
   and stored through existing `InsertAgentTask`, retaining the repository,

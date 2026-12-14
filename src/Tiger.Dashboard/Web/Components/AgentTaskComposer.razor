@@ -39,7 +39,7 @@
         <pre class="source">@Entry.Prompt</pre>
         @if (Entry.State == "Review")
         {
-            <p>Review the complete prompt above. Confirming sends this saved snapshot to GitHub using the server's gh account, even if the source changes. Submission continues if you navigate away or disconnect.</p>
+            <p>Review the complete prompt above. Confirming sends this saved snapshot to GitHub using the server's gh account, even if the source changes. The page waits while GitHub creates the task, then opens it.</p>
             <form method="post" action="@(AgentComposerWeb.SubmissionPath(Entry.Id) + "/submit")">
                 <input type="hidden" name="@TokenField" value="@Token" />
                 <button type="submit">Confirm and submit task</button>
@@ -49,8 +49,7 @@
                 <button type="submit">Cancel review</button>
             </form>
         }
-        <p class="secondary">Reviews and submission results are kept in this server process only. Refresh never submits or retries a task. After a failure or restart, check GitHub before making a new review.</p>
-        <p><a href="@AgentComposerWeb.SubmissionPath(Entry.Id)">Refresh submission</a></p>
+        <p class="secondary">Reviews and submission results are kept in this server process only. A review can be confirmed once and is never retried. After a failure or restart, check GitHub before making a new review.</p>
     }
 </section>
 

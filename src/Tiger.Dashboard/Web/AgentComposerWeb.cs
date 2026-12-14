@@ -36,22 +36,40 @@ internal static class AgentComposerWeb
         MapSource(endpoints, "/agents/compose/analysis/{organization}/{project}/{first:int}", test: false);
         endpoints.MapMethods("/agents/submissions/{id}", ReadMethods,
             (string id, HttpContext context, TigerRuntimeHostedService host, AgentSubmissions submissions, IAntiforgery antiforgery) =>
-                Show(context, antiforgery, host.Runtime, entry: submissions.Find(id), missingReview: true));
-        endpoints.MapPost("/agents/submissions/{id}/{action}",
-            (string id, string action, HttpContext context, TigerRuntimeHostedService host, AgentSubmissions submissions, IAntiforgery antiforgery) =>
+                ShowSubmission(context, antiforgery, host.Runtime, submissions.Find(id)));
+        endpoints.MapPost("/agents/submissions/{id}/submit",
+            async (string id, HttpContext context, TigerRuntimeHostedService host, AgentSubmissions submissions, IAntiforgery antiforgery) =>
             {
-                if (action is not ("submit" or "cancel"))
-                {
-                    return WebShell.NotFound(context.Request.Path);
-                }
                 if (host.Runtime is not { } runtime)
                 {
                     return Show(context, antiforgery, null);
                 }
-                var entry = submissions.Accept(runtime, id, action == "cancel");
+                return ShowSubmission(context, antiforgery, runtime, await submissions.SubmitAsync(runtime, id));
+            });
+        endpoints.MapPost("/agents/submissions/{id}/cancel",
+            (string id, HttpContext context, TigerRuntimeHostedService host, AgentSubmissions submissions, IAntiforgery antiforgery) =>
+            {
+                if (host.Runtime is not { } runtime)
+                {
+                    return Show(context, antiforgery, null);
+                }
+                var entry = submissions.Cancel(id);
                 return entry is null ? Show(context, antiforgery, runtime, missingReview: true)
                     : Results.Redirect(SubmissionPath(id));
             });
+        endpoints.MapPost("/agents/submissions/{id}/{action}", (HttpContext context) => WebShell.NotFound(context.Request.Path));
+    }
+
+    /// <summary>Succeeded submissions live on the agent page; every other state renders on the review page.</summary>
+    private static IResult ShowSubmission(HttpContext context, IAntiforgery antiforgery, TigerRuntime? runtime, AgentSubmission? entry)
+    {
+        if (runtime is not null && entry is { State: "Succeeded", SessionId: { } session })
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            return Results.Redirect(AgentsWeb.PathFor(session));
+        }
+        var status = !HttpMethods.IsPost(context.Request.Method) ? 200 : entry?.State == "Failed" ? 502 : 409;
+        return Show(context, antiforgery, runtime, entry: entry, missingReview: true, status: status);
     }
 
     private static void MapSource(IEndpointRouteBuilder endpoints, string route, bool test)
