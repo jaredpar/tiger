@@ -92,6 +92,7 @@ internal static class AgentsWeb
             [nameof(AgentsPage.Logs)] = logs,
             [nameof(AgentsPage.Content)] = content,
             [nameof(AgentsPage.Source)] = context.Request.Query["view"] == "source",
+            [nameof(AgentsPage.ShowAll)] = context.Request.Query["show"] == "all",
         }) { StatusCode = status };
     }
 }

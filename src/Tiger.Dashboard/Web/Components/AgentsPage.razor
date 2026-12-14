@@ -11,7 +11,7 @@
         {
             <a href="@DetailPath">Task detail</a>
         }
-        <a href="@(CurrentPath + (Source ? "?view=source" : ""))">Refresh</a>
+        <a href="@(CurrentPath + (Source ? "?view=source" : Id is null && ShowAll ? "?show=all" : ""))">Refresh</a>
     </nav>
     <p>Live GitHub snapshots via gh; refresh manually for updates. Tiger origin is local tracking, not GitHub task state.</p>
     @if (Error is not null)
@@ -26,31 +26,51 @@
     }
     else if (Tasks is not null)
     {
-        <p>Latest @Tasks.Count task(s), limited to 30. Only tasks returned by GitHub are listed.</p>
-        <table class="data-table wrap">
-            <thead><tr><th>Task</th><th>GitHub state</th><th>Repository</th><th>Pull request</th><th>Tiger origin</th></tr></thead>
-            <tbody>
-                @foreach (var item in Tasks)
-                {
-                    <tr>
-                        <td><a href="@AgentsWeb.PathFor(item)">@(item.Name ?? "Unnamed task")</a></td>
-                        <td>@(item.State ?? "unknown")</td>
-                        <td>@(item.Repository ?? "unknown")</td>
-                        <td>
-                            @if (DiagnosticsWeb.SafeExternalUrl(item.PullRequestUrl) is { } url)
-                            {
-                                <a href="@url" target="_blank" rel="noopener noreferrer">@(item.PullRequestNumber is { } number ? $"PR #{number}" : "Open PR")</a>
-                            }
-                            else
-                            {
-                                @(item.PullRequestNumber is { } number ? $"PR #{number} (link unavailable)" : "None")
-                            }
-                        </td>
-                        <td>@Origin(item)</td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+        <form class="agent-filter" method="get" action="/agents" id="agent-filter">
+            <label><input type="checkbox" name="show" value="all" checked="@ShowAll" /> Show all agent tasks</label>
+            <button type="submit" id="agent-filter-apply">Apply</button>
+        </form>
+        @if (Visible.Count == 0)
+        {
+            <StateNotice Kind="StateKind.Empty" Heading="No Tiger agent tasks">
+                <p>None of the latest @Tasks.Count task(s) returned by GitHub were submitted from Tiger. Select Show all agent tasks to see them.</p>
+            </StateNotice>
+        }
+        else
+        {
+            @if (ShowAll)
+            {
+                <p>Latest @Tasks.Count task(s), limited to 30. Only tasks returned by GitHub are listed.</p>
+            }
+            else
+            {
+                <p>Showing @Visible.Count task(s) submitted from Tiger among the latest @Tasks.Count returned by GitHub, limited to 30.</p>
+            }
+            <table class="data-table wrap">
+                <thead><tr><th>Task</th><th>GitHub state</th><th>Repository</th><th>Pull request</th><th>Tiger origin</th></tr></thead>
+                <tbody>
+                    @foreach (var item in Visible)
+                    {
+                        <tr>
+                            <td><a href="@AgentsWeb.PathFor(item)">@(item.Name ?? "Unnamed task")</a></td>
+                            <td>@(item.State ?? "unknown")</td>
+                            <td>@(item.Repository ?? "unknown")</td>
+                            <td>
+                                @if (DiagnosticsWeb.SafeExternalUrl(item.PullRequestUrl) is { } url)
+                                {
+                                    <a href="@url" target="_blank" rel="noopener noreferrer">@(item.PullRequestNumber is { } number ? $"PR #{number}" : "Open PR")</a>
+                                }
+                                else
+                                {
+                                    @(item.PullRequestNumber is { } number ? $"PR #{number} (link unavailable)" : "None")
+                                }
+                            </td>
+                            <td>@Origin(item)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
     }
     else if (Task is not null)
     {
@@ -109,10 +129,13 @@
     [Parameter] public bool Logs { get; set; }
     [Parameter] public string? Content { get; set; }
     [Parameter] public bool Source { get; set; }
+    [Parameter] public bool ShowAll { get; set; }
+    private IReadOnlyList<AgentTaskInfo> Visible => Tasks is null ? [] : ShowAll ? Tasks : Tasks.Where(IsTracked).ToList();
+    private bool IsTracked(AgentTaskInfo task) => task.Id is not null && Tracked.Contains(task.Id);
     private string DetailPath => Id is null ? "/agents" : "/agents/" + Uri.EscapeDataString(Id);
     private string CurrentPath => DetailPath + (Logs ? "/logs" : "");
     private string Title => Id is null ? "Agent tasks" : (Task?.Name ?? Id) + (Logs ? " - Logs" : "");
-    private string Origin(AgentTaskInfo task) => task.Id is not null && Tracked.Contains(task.Id) ? "Submitted from Tiger" : "Not tracked by Tiger";
+    private string Origin(AgentTaskInfo task) => IsTracked(task) ? "Submitted from Tiger" : "Not tracked by Tiger";
     private IReadOnlyList<Breadcrumb> Crumbs => Id is null
         ? [new("Tiger", "/"), new("Agents")]
         : Logs

@@ -22,4 +22,13 @@
         loading.hidden = true;
         main.removeAttribute("aria-busy");
     });
+    const filter = document.getElementById("agent-filter");
+    if (filter) {
+        document.getElementById("agent-filter-apply").hidden = true;
+        filter.addEventListener("change", function () {
+            loading.hidden = false;
+            main.setAttribute("aria-busy", "true");
+            filter.submit();
+        });
+    }
 })();
