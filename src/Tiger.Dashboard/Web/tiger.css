@@ -388,7 +388,8 @@ main {
     display: none !important;
 }
 
-.log-filter {
+.log-filter,
+.agent-filter {
     display: flex;
     flex-wrap: wrap;
     align-items: center;

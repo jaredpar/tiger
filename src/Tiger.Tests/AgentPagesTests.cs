@@ -62,7 +62,7 @@ public partial class AgentPagesTests : IDisposable
         return $"{(int)response.StatusCode}\n{Normalize(main)}";
     }
 
-    private static string Page(string body, bool detail = false, bool logs = false, bool source = false, string? title = null)
+    private static string Page(string body, bool detail = false, bool logs = false, bool source = false, string? title = null, bool showAll = false)
     {
         title ??= detail ? "Fix &lt;build&gt;" : "Agent tasks";
         var path = detail ? Detail + (logs ? "/logs" : "") : "/agents";
@@ -78,7 +78,7 @@ public partial class AgentPagesTests : IDisposable
             <nav class="list-nav" aria-label="Agent task navigation">
                 {(detail ? """<a href="/agents">All agent tasks</a>""" : "")}
                 {(logs ? """<a href="/agents/session-1">Task detail</a>""" : "")}
-                <a href="{path}{(source ? "?view=source" : "")}">Refresh</a>
+                <a href="{path}{(source ? "?view=source" : showAll ? "?show=all" : "")}">Refresh</a>
             </nav>
             {SnapshotNotice}
             {body}
@@ -86,12 +86,25 @@ public partial class AgentPagesTests : IDisposable
             """);
     }
 
-    private static string ListBody(string state, string origin = "Not tracked by Tiger") => $"""
-        <p>Latest 1 task(s), limited to 30. Only tasks returned by GitHub are listed.</p>
+    private static string FilterForm(bool showAll) => $"""
+        <form class="agent-filter" method="get" action="/agents" id="agent-filter">
+            <label><input type="checkbox" name="show" value="all"{(showAll ? " checked" : "")} /> Show all agent tasks</label>
+            <button type="submit" id="agent-filter-apply">Apply</button></form>
+        """;
+
+    private static string ListBody(string state, string origin = "Not tracked by Tiger", bool showAll = true) => FilterForm(showAll) + $"""
+        {(showAll
+            ? "<p>Latest 1 task(s), limited to 30. Only tasks returned by GitHub are listed.</p>"
+            : "<p>Showing 1 task(s) submitted from Tiger among the latest 1 returned by GitHub, limited to 30.</p>")}
         <table class="data-table wrap"><thead><tr><th>Task</th><th>GitHub state</th><th>Repository</th><th>Pull request</th><th>Tiger origin</th></tr></thead>
             <tbody><tr><td><a href="/agents/session-1">Fix &lt;build&gt;</a></td><td>{state}</td><td>dotnet/roslyn</td>
                 <td><a href="https://github.com/dotnet/roslyn/pull/42" target="_blank" rel="noopener noreferrer">PR #42</a></td><td>{origin}</td>
             </tr></tbody></table>
+        """;
+
+    private static readonly string NoTigerTasksBody = FilterForm(showAll: false) + """
+        <section class="state state-empty"><h2>No Tiger agent tasks</h2>
+            <p>None of the latest 1 task(s) returned by GitHub were submitted from Tiger. Select Show all agent tasks to see them.</p></section>
         """;
 
     private static string DetailBody(string state, string origin = "Not tracked by Tiger", bool safe = true) => $"""
@@ -111,16 +124,18 @@ public partial class AgentPagesTests : IDisposable
         foreach (var state in new[] { "queued", "waiting", "in_progress", "completed", "cancelled", "failed", "future_state" })
         {
             _state = state;
-            var response = await client.GetAsync("/agents");
+            var response = await client.GetAsync("/agents?show=all");
             Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
-            Assert.Equal("200\n" + Page(ListBody(state)), await MainAsync(response));
+            Assert.Equal("200\n" + Page(ListBody(state), showAll: true), await MainAsync(response));
         }
+        Assert.Equal("200\n" + Page(NoTigerTasksBody), await MainAsync(await client.GetAsync("/agents")));
         var runtime = app.Services.GetRequiredService<TigerRuntimeHostedService>().Runtime!;
         runtime.Database.InsertAgentTask("SESSION-1", "dotnet/roslyn", null, null);
         runtime.Database.InsertAgentTask("not-returned-by-gh", "dotnet/runtime", null, null);
-        Assert.Equal("200\n" + Page(ListBody("future_state", "Submitted from Tiger")), await MainAsync(await client.GetAsync("/agents")));
+        Assert.Equal("200\n" + Page(ListBody("future_state", "Submitted from Tiger", showAll: false)), await MainAsync(await client.GetAsync("/agents")));
+        Assert.Equal("200\n" + Page(ListBody("future_state", "Submitted from Tiger"), showAll: true), await MainAsync(await client.GetAsync("/agents?show=all")));
         Assert.Equal(string.Join("\n", Enumerable.Repeat(
-            $"agent-task list --json {AgentTasks.Fields} --limit 30", 8)), string.Join("\n", _calls));
+            $"agent-task list --json {AgentTasks.Fields} --limit 30", 10)), string.Join("\n", _calls));
     }
 
     [Fact]
