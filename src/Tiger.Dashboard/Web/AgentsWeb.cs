@@ -12,7 +12,9 @@ internal static class AgentsWeb
     private static readonly string[] ReadMethods = [HttpMethods.Get, HttpMethods.Head];
     private static readonly Lazy<byte[]> Script = new(() => WebShell.LoadResource("Tiger.Dashboard.Web.agents.js"));
 
-    public static string PathFor(AgentTaskInfo task) => "/agents/" + Uri.EscapeDataString(task.Id!);
+    public static string PathFor(AgentTaskInfo task) => PathFor(task.Id!);
+
+    public static string PathFor(string id) => "/agents/" + Uri.EscapeDataString(id);
 
     public static void MapAgents(this IEndpointRouteBuilder endpoints)
     {

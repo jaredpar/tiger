@@ -12,6 +12,13 @@ Items are ordered by dependency — work top-to-bottom.
 
 ## Current item
 
+- [x] **blocking-agent-submit** — Confirming an agent task review now blocks the
+  POST until `gh agent-task create` and Tiger tracking finish. Success redirects to
+  `/agents/{sessionId}`; failure re-renders the review inline without a retry button.
+  Removes the interim "Running, reload to check" page. Implemented; awaiting human
+  review before committing.
+
+## Previous performance item
 - [x] **failure-page-performance** — Test failure pages took ~9 s because the
   "Builds with this failure" query used a per-build correlated subquery and SQLite,
   lacking planner statistics, chose the outcome index over the title index. Run

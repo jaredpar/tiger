@@ -224,7 +224,9 @@ Authentication is unchanged:
 
 Analysis/health use the Copilot SDK; agent task submission and live task snapshots
 use `gh`. Test/analysis task prompts retain full diagnosis/failure context and
-exact review-before-submit behavior. Submission duplicate protection and reviews
+exact review-before-submit behavior. Confirming a review blocks the request until
+`gh agent-task create` returns, then redirects to the agent page. Submission
+duplicate protection and reviews
 are process-local. Agent names continue to use the legacy `agent_tasks.test_name`
 column; no schema rename is part of the split.
 

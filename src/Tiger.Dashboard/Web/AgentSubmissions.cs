@@ -26,14 +26,6 @@ internal sealed class AgentSubmissions(AgentTasks agents, TimeProvider timeProvi
         }
     }
 
-    internal Task WaitAsync(string id)
-    {
-        lock (_lock)
-        {
-            return _tasks.GetValueOrDefault(id) ?? Task.CompletedTask;
-        }
-    }
-
     public AgentSubmission Review(TigerRuntime runtime, AgentTaskDraft draft, string instructions)
     {
         var prompt = AgentPrompts.BuildPrompt(draft.Title, draft.Context, instructions);
@@ -65,7 +57,7 @@ internal sealed class AgentSubmissions(AgentTasks agents, TimeProvider timeProvi
         }
     }
 
-    public AgentSubmission? Accept(TigerRuntime runtime, string id, bool cancel)
+    public AgentSubmission? Cancel(string id)
     {
         lock (_lock)
         {
@@ -73,9 +65,22 @@ internal sealed class AgentSubmissions(AgentTasks agents, TimeProvider timeProvi
             {
                 return entry;
             }
-            if (cancel)
+            return Update(entry with { State = "Canceled", Message = "Review canceled. Nothing was submitted." });
+        }
+    }
+
+    /// <summary>
+    /// Consumes the review and waits for GitHub to create the task. The work uses the host shutdown
+    /// token rather than the request's, so a browser disconnect never interrupts an in-flight create.
+    /// </summary>
+    public async Task<AgentSubmission?> SubmitAsync(TigerRuntime runtime, string id)
+    {
+        Task work;
+        lock (_lock)
+        {
+            if (!_entries.TryGetValue(id, out var entry) || entry.State != "Review")
             {
-                return Update(entry with { State = "Canceled", Message = "Review canceled. Nothing was submitted." });
+                return entry;
             }
             if (_stopping || !runtime.IsRunning)
             {
@@ -88,13 +93,14 @@ internal sealed class AgentSubmissions(AgentTasks agents, TimeProvider timeProvi
                     Message = "A submission for this context is already running. This reviewed prompt was not submitted; view the existing submission." });
             }
             entry = Update(entry with { State = "Running", AcceptedAt = timeProvider.GetUtcNow(),
-                Message = "Submitting reviewed task. Reload to check progress; leaving this page does not cancel it." });
-            _tasks[id] = Task.Run(() => SubmitAsync(runtime, entry));
-            return entry;
+                Message = "Submitting reviewed task to GitHub." });
+            work = _tasks[id] = Task.Run(() => CreateAsync(runtime, entry));
         }
+        await work;
+        return Find(id);
     }
 
-    private async Task SubmitAsync(TigerRuntime runtime, AgentSubmission entry)
+    private async Task CreateAsync(TigerRuntime runtime, AgentSubmission entry)
     {
         string? session = null;
         try

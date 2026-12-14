@@ -253,11 +253,12 @@ public partial class AgentComposerTests : IDisposable
         Assert.Equal("", string.Join("\n", _calls));
     }
 
-    private static string SubmissionPage(AgentSubmission entry, bool review)
+    private static string SubmissionPage(AgentSubmission entry, int status = 200, string state = "Review",
+        string message = "Nothing has been submitted.", string? session = null)
     {
-        var prompt = HtmlEncoder.Default.Encode(entry.Prompt);
-        var controls = review ? """
-            <p>Review the complete prompt above. Confirming sends this saved snapshot to GitHub using the server's gh account, even if the source changes. Submission continues if you navigate away or disconnect.</p>
+        var encoder = HtmlEncoder.Default;
+        var controls = state == "Review" ? """
+            <p>Review the complete prompt above. Confirming sends this saved snapshot to GitHub using the server's gh account, even if the source changes. The page waits while GitHub creates the task, then opens it.</p>
             <form method="post" action="/agents/submissions/REVIEW/submit">
                 <input type="hidden" name="__RequestVerificationToken" value="TOKEN" />
                 <button type="submit">Confirm and submit task</button></form>
@@ -265,35 +266,49 @@ public partial class AgentComposerTests : IDisposable
                 <input type="hidden" name="__RequestVerificationToken" value="TOKEN" />
                 <button type="submit">Cancel review</button></form>
             """ : "";
-        var session = review ? "" : $"""
-            <p>Session: <a href="/agents/{Session}">{Session}</a></p>
+        var sessionLink = session is null ? "" : $"""
+            <p>Session: <a href="/agents/{session}">{session}</a></p>
             """;
-        return "200\n" + Page($"""
+        return $"{status}\n" + Page($"""
             <section class="agent-composer" aria-label="Agent task composer"><dl class="fields">
                 <dt>Repository</dt><dd>dotnet/parser</dd><dt>Title</dt><dd>Build Analysis: parser-CI #10</dd>
-            </dl><section class="notice" role="status"><h2>Task submission: {(review ? "Review" : "Succeeded")}</h2>
-                <p>{(review ? "Nothing has been submitted." : "Agent task created and tracked by Tiger.")}</p>{session}
-            </section><h2>Exact final prompt</h2><pre class="source">{prompt}</pre>{controls}
-            <p class="secondary">Reviews and submission results are kept in this server process only. Refresh never submits or retries a task. After a failure or restart, check GitHub before making a new review.</p>
-            <p><a href="/agents/submissions/REVIEW">Refresh submission</a></p></section>
+            </dl><section class="notice" role="status"><h2>Task submission: {state}</h2>
+                <p>{encoder.Encode(message)}</p>{sessionLink}
+            </section><h2>Exact final prompt</h2><pre class="source">{encoder.Encode(entry.Prompt)}</pre>{controls}
+            <p class="secondary">Reviews and submission results are kept in this server process only. A review can be confirmed once and is never retried. After a failure or restart, check GitHub before making a new review.</p></section>
             """);
     }
 
+    private static async Task<HttpResponseMessage> PostCancelableAsync(HttpClient client, string path, CancellationToken ct)
+    {
+        var page = await client.GetAsync(AnalysisPath);
+        var request = new HttpRequestMessage(HttpMethod.Post, path)
+        {
+            Content = new FormUrlEncodedContent([new("__RequestVerificationToken", TokenRegex().Match(await page.Content.ReadAsStringAsync()).Groups[1].Value)]),
+        };
+        request.Headers.Add("Cookie", page.Headers.GetValues("Set-Cookie").Single().Split(';')[0]);
+        request.Headers.Add("Origin", ServeHost.GetUrl(ServeHost.DefaultPort));
+        request.Headers.Add("Sec-Fetch-Site", "same-origin");
+        return await client.SendAsync(request, ct);
+    }
+
     [Fact]
-    public async Task ReviewAndSuccessfulResult_HaveCompleteViews()
+    public async Task ReviewAndSuccessfulSubmit_RedirectsToAgentPage()
     {
         await using var app = await StartAsync();
         var client = WebShellTests.CreateClient(app);
         var path = await ReviewAsync(client, AnalysisPath);
         var entry = Submissions(app).Find(Id(path))!;
-        Assert.Equal(SubmissionPage(entry, review: true), await MainAsync(await client.GetAsync(path)));
-        await PostAsync(client, path + "/submit", path);
-        await Submissions(app).WaitAsync(Id(path));
-        Assert.Equal(SubmissionPage(entry, review: false), await MainAsync(await client.GetAsync(path)));
+        Assert.Equal(SubmissionPage(entry), await MainAsync(await client.GetAsync(path)));
+        var submit = await PostAsync(client, path + "/submit", path);
+        Assert.Equal((HttpStatusCode.Redirect, $"/agents/{Session}"), (submit.StatusCode, submit.Headers.Location!.OriginalString));
+        Assert.Equal("Succeeded", Submissions(app).Find(Id(path))!.State);
+        var view = await client.GetAsync(path);
+        Assert.Equal((HttpStatusCode.Redirect, $"/agents/{Session}"), (view.StatusCode, view.Headers.Location!.OriginalString));
     }
 
     [Fact]
-    public async Task Confirm_IsSingleUse_TracksReturnedSession_AndSurvivesNavigationAndDisconnect()
+    public async Task Confirm_BlocksUntilCreated_IsSingleUse_AndSurvivesDisconnect()
     {
         await using var app = await StartAsync();
         var client = WebShellTests.CreateClient(app);
@@ -317,18 +332,20 @@ public partial class AgentComposerTests : IDisposable
             command.CommandText = "UPDATE build_analyses SET diagnosis_summary = 'changed after review'";
             command.ExecuteNonQuery();
         });
-        var first = await PostAsync(client, path + "/submit", path);
-        Assert.Equal(path, first.Headers.Location!.OriginalString);
-        await started.Task;
-        Assert.Equal("Running", Submissions(app).Find(Id(path))!.State);
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/")).StatusCode);
-        Assert.Equal(HttpStatusCode.Redirect, (await PostAsync(client, path + "/submit", path)).StatusCode);
-        Assert.Equal(HttpStatusCode.Redirect, (await PostAsync(client, other + "/submit", other)).StatusCode);
+        using var disconnect = new CancellationTokenSource();
+        var first = PostCancelableAsync(WebShellTests.CreateClient(app), path + "/submit", disconnect.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.False(first.IsCompleted);
+        Assert.Equal(SubmissionPage(reviewed, state: "Running", message: "Submitting reviewed task to GitHub."),
+            await MainAsync(await client.GetAsync(path)));
+        Assert.Equal(SubmissionPage(reviewed, status: 409, state: "Running", message: "Submitting reviewed task to GitHub."),
+            await MainAsync(await PostAsync(client, path + "/submit", path)));
+        Assert.Equal(HttpStatusCode.Conflict, (await PostAsync(client, other + "/submit", other)).StatusCode);
         Assert.Equal(("Reused", Id(path)), (Submissions(app).Find(Id(other))!.State, Submissions(app).Find(Id(other))!.ReusedId));
-        client.Dispose();
+        await disconnect.CancelAsync();
         Assert.False(submissionToken.IsCancellationRequested);
         complete.SetResult(new(0, $"Session: {Session}", ""));
-        await Submissions(app).WaitAsync(Id(path));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first.WaitAsync(TimeSpan.FromSeconds(10)));
         var entry = Submissions(app).Find(Id(path))!;
         Assert.Equal(("Succeeded", Session), (entry.State, entry.SessionId));
         Assert.Equal(reviewed.Prompt, submittedPrompt);
@@ -346,9 +363,8 @@ public partial class AgentComposerTests : IDisposable
             return (string)command.ExecuteScalar()!;
         });
         Assert.Equal($"{Session}\ndotnet/parser\nparser-CI #10\n{entry.FilePath}", tracking);
-        var refresh = WebShellTests.CreateClient(app);
-        await refresh.GetAsync(path);
-        Assert.Equal(HttpStatusCode.Redirect, (await PostAsync(refresh, path + "/submit", path)).StatusCode);
+        var replay = await PostAsync(client, path + "/submit", path);
+        Assert.Equal((HttpStatusCode.Redirect, $"/agents/{Session}"), (replay.StatusCode, replay.Headers.Location!.OriginalString));
         Assert.Equal("""
             agent-task
             create
@@ -366,7 +382,7 @@ public partial class AgentComposerTests : IDisposable
         var client = WebShellTests.CreateClient(app);
         var path = await ReviewAsync(client, AnalysisPath);
         Assert.Equal(HttpStatusCode.Redirect, (await PostAsync(client, path + "/cancel", path)).StatusCode);
-        Assert.Equal(HttpStatusCode.Redirect, (await PostAsync(client, path + "/submit", path)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await PostAsync(client, path + "/submit", path)).StatusCode);
         Assert.Equal(("Canceled", "Review canceled. Nothing was submitted."),
             (Submissions(app).Find(Id(path))!.State, Submissions(app).Find(Id(path))!.Message));
         Assert.Equal("", string.Join("\n", _calls));
@@ -376,7 +392,7 @@ public partial class AgentComposerTests : IDisposable
     [Theory]
     [InlineData(1, "", "authentication <denied>", "gh agent-task failed (exit 1). authentication <denied>")]
     [InlineData(0, "Created, but no session returned", "", "GitHub did not return a session ID. Submission may have succeeded.")]
-    public async Task Failures_AreExplicit_AndCannotReplay(int exit, string output, string error, string expected)
+    public async Task Failures_RenderInline_AndCannotReplay(int exit, string output, string error, string expected)
     {
         await using var app = await StartAsync();
         app.Services.GetRequiredService<AgentTasks>().Run = (_, _) =>
@@ -386,14 +402,12 @@ public partial class AgentComposerTests : IDisposable
         };
         var client = WebShellTests.CreateClient(app);
         var path = await ReviewAsync(client, AnalysisPath);
-        Assert.Equal(HttpStatusCode.Redirect, (await PostAsync(client, path + "/submit", path)).StatusCode);
-        await Submissions(app).WaitAsync(Id(path));
         var entry = Submissions(app).Find(Id(path))!;
         var message = expected + " Check GitHub before starting a new review; the external task may have been created. This confirmation will not retry.";
-        Assert.Equal(("Failed", message, (string?)null), (entry.State, entry.Message, entry.SessionId));
-        var page = await client.GetStringAsync(path);
-        Assert.Equal(message, WebUtility.HtmlDecode(StatusMessageRegex().Match(page).Groups[1].Value));
-        await PostAsync(client, path + "/submit", path);
+        Assert.Equal(SubmissionPage(entry, status: 502, state: "Failed", message: message),
+            await MainAsync(await PostAsync(client, path + "/submit", path)));
+        Assert.Equal(SubmissionPage(entry, state: "Failed", message: message), await MainAsync(await client.GetAsync(path)));
+        Assert.Equal(HttpStatusCode.BadGateway, (await PostAsync(client, path + "/submit", path)).StatusCode);
         Assert.Equal("create", string.Join("\n", _calls));
         Assert.Equal("", string.Join("\n", Runtime(app).Database.GetAgentTaskSessionIds()));
     }
@@ -405,19 +419,22 @@ public partial class AgentComposerTests : IDisposable
         var client = WebShellTests.CreateClient(app);
         var path = await ReviewAsync(client, AnalysisPath);
         await File.WriteAllTextAsync(Submissions(app).Find(Id(path))!.FilePath, "unreviewed");
-        await PostAsync(client, path + "/submit", path);
-        await Submissions(app).WaitAsync(Id(path));
+        Assert.Equal(HttpStatusCode.BadGateway, (await PostAsync(client, path + "/submit", path)).StatusCode);
         Assert.Equal("Failed", Submissions(app).Find(Id(path))!.State);
         Assert.Equal("", string.Join("\n", _calls));
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         app.Services.GetRequiredService<AgentTasks>().Run = async (_, ct) =>
         {
             _calls.Add("create");
+            started.SetResult();
             await Task.Delay(Timeout.Infinite, ct);
             return new(0, "", "");
         };
         var next = await ReviewAsync(client, AnalysisPath);
-        await PostAsync(client, next + "/submit", next);
+        var submit = PostAsync(client, next + "/submit", next);
+        await started.Task;
         await app.StopAsync();
+        Assert.Equal(HttpStatusCode.BadGateway, (await submit).StatusCode);
         Assert.Equal(("Failed", "Submission interrupted by server shutdown. Check GitHub before starting a new review; the external task may have been created. This confirmation will not retry."),
             (Submissions(app).Find(Id(next))!.State, Submissions(app).Find(Id(next))!.Message));
     }
@@ -433,14 +450,12 @@ public partial class AgentComposerTests : IDisposable
             command.CommandText = "DROP TABLE agent_tasks";
             command.ExecuteNonQuery();
         });
-        await PostAsync(client, path + "/submit", path);
-        await Submissions(app).WaitAsync(Id(path));
         var entry = Submissions(app).Find(Id(path))!;
-        Assert.Equal(("Failed", Session), (entry.State, entry.SessionId));
-        Assert.Equal("""
+        Assert.Equal(SubmissionPage(entry, status: 502, state: "Failed", session: Session, message: """
             SQLite Error 1: 'no such table: agent_tasks'. The task was created, but Tiger tracking failed. Do not resubmit. This confirmation will not retry.
-            """, entry.Message);
-        await PostAsync(client, path + "/submit", path);
+            """), await MainAsync(await PostAsync(client, path + "/submit", path)));
+        Assert.Equal(("Failed", Session), (Submissions(app).Find(Id(path))!.State, Submissions(app).Find(Id(path))!.SessionId));
+        Assert.Equal(HttpStatusCode.BadGateway, (await PostAsync(client, path + "/submit", path)).StatusCode);
         Assert.Equal("""
             agent-task
             create
@@ -509,8 +524,6 @@ public partial class AgentComposerTests : IDisposable
     private static partial Regex SourceRegex();
     [GeneratedRegex("<h2>Task submission notice</h2>\\s*<p>(.*?)</p>", RegexOptions.Singleline)]
     private static partial Regex NoticeRegex();
-    [GeneratedRegex("<h2>Task submission: Failed</h2>\\s*<p>(.*?)</p>", RegexOptions.Singleline)]
-    private static partial Regex StatusMessageRegex();
     [GeneratedRegex("name=\"from\" value=\"([^\"]+)\"")]
     private static partial Regex ReturnRegex();
 }
