@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Microsoft.Extensions.Hosting;
 
 namespace Tiger.Dashboard.Web;
@@ -16,7 +15,7 @@ internal sealed class HealthOperations(TimeProvider timeProvider) : IHostedServi
     private readonly Dictionary<string, Task> _tasks = [];
     private readonly CancellationTokenSource _shutdown = new();
 
-    internal Func<string, CancellationToken, Task<string>> Publisher { get; set; } = PublishAsync;
+    internal Func<string, CancellationToken, Task<string>> Publisher { get; set; } = GistPublisher.Create("health.md", isPublic: true);
 
     internal Task WaitAsync(string id)
     {
@@ -106,10 +105,9 @@ internal sealed class HealthOperations(TimeProvider timeProvider) : IHostedServi
                 try
                 {
                     var url = await Publisher(current.Content, _shutdown.Token);
-                    if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != "https" || uri.Host != "gist.github.com"
-                        || uri.UserInfo.Length != 0)
+                    if (!GistPublisher.IsGistUrl(url))
                     {
-                        throw new InvalidOperationException("GitHub did not return a valid HTTPS gist URL. Check your gists before retrying; publication may have succeeded.");
+                        throw new InvalidOperationException(GistPublisher.InvalidUrlMessage);
                     }
                     Finish(current, "Succeeded", "Public gist published.", url);
                 }
@@ -171,41 +169,5 @@ internal sealed class HealthOperations(TimeProvider timeProvider) : IHostedServi
             tasks = _tasks.Where(pair => _operations[pair.Key].Kind == "gist").Select(pair => pair.Value).ToArray();
         }
         await Task.WhenAll(tasks).WaitAsync(cancellationToken);
-    }
-
-    private static async Task<string> PublishAsync(string content, CancellationToken ct)
-    {
-        using var process = new Process
-        {
-            StartInfo = new ProcessStartInfo("gh")
-            {
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                ArgumentList = { "gist", "create", "--public", "--filename", "health.md", "-" },
-            },
-        };
-        process.Start();
-        using var registration = ct.Register(() =>
-        {
-            if (!process.HasExited)
-            {
-                process.Kill(entireProcessTree: true);
-            }
-        });
-        var output = process.StandardOutput.ReadToEndAsync(ct);
-        var error = process.StandardError.ReadToEndAsync(ct);
-        await process.StandardInput.WriteAsync(content.AsMemory(), ct);
-        process.StandardInput.Close();
-        await process.WaitForExitAsync(ct);
-        var stdout = await output;
-        var stderr = await error;
-        if (process.ExitCode != 0)
-        {
-            throw new InvalidOperationException($"gh gist create failed (exit {process.ExitCode}): {stderr.Trim()}. Check your gists before retrying.");
-        }
-        return stdout.Trim();
     }
 }

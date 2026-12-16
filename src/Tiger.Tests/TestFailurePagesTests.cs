@@ -1,3 +1,5 @@
+using System.Net;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -8,7 +10,7 @@ using Xunit;
 
 namespace Tiger.Tests;
 
-public class TestFailurePagesTests : IDisposable
+public partial class TestFailurePagesTests : IDisposable
 {
     private readonly string _directory = Path.Combine(Path.GetTempPath(), $"tiger-failures-{Guid.NewGuid()}");
     private readonly TigerContext _context;
@@ -236,6 +238,9 @@ public class TestFailurePagesTests : IDisposable
         var run = selected ? "Windows" : "Linux";
         var error = selected ? "old &lt;error&gt;&#xA;full second line" : "new error";
         var stack = selected ? "old stack" : "new stack";
+        var gist = selected
+            ? "/tests/failure/alpha/public/100/1/gist?name=Foo%2F%3CT%3E%20%26%20test&amp;from=%2Fbuilds%2Falpha%2Fpublic%2F10"
+            : "/tests/failure/gist?name=Foo%2F%3CT%3E%20%26%20test&amp;from=%2Ftests%3Ffilter%3Dtest%253AFoo";
         Assert.Equal($$"""
             200
             <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li>{{originCrumb}}<li aria-current="page">Foo/&lt;T&gt; &amp; test</li></ol></nav>
@@ -271,7 +276,7 @@ public class TestFailurePagesTests : IDisposable
                             <td>main</td>
                             <td><time datetime="2026-11-30T10:00:00Z">2026-11-30 10:00</time></td>
                             <td><span class="ingestion ingestion-complete">Ingested</span></td></tr></tbody></table>
-                <p><a class="button" href="/agents/compose/test/{{(selected ? "alpha/public" : "beta/private")}}/100/1?name=Foo%2F%3CT%3E%20%26%20test{{(selected ? "" : "&amp;builds=all")}}&amp;from={{returnContext}}">Create agent task</a></p></section></main>
+                <p><a class="button" href="/agents/compose/test/{{(selected ? "alpha/public" : "beta/private")}}/100/1?name=Foo%2F%3CT%3E%20%26%20test{{(selected ? "" : "&amp;builds=all")}}&amp;from={{returnContext}}">Create agent task</a> <a class="button" href="{{gist}}">Publish secret gist</a></p></section></main>
             """.ReplaceLineEndings("\n"), actual);
     }
 
@@ -312,7 +317,7 @@ public class TestFailurePagesTests : IDisposable
                             <td>main</td>
                             <td><time datetime="2026-11-30T10:00:00Z">2026-11-30 10:00</time></td>
                             <td><span class="ingestion ingestion-complete">Ingested</span></td></tr></tbody></table>
-                <p><a class="button" href="/agents/compose/test/alpha/public/100/5?name=Helix.WorkItem&amp;builds=all&amp;from=%2Ftests%2Ffailure%3Fname%3DHelix.WorkItem%26wrap%3Doff">Create agent task</a></p></section></main>
+                <p><a class="button" href="/agents/compose/test/alpha/public/100/5?name=Helix.WorkItem&amp;builds=all&amp;from=%2Ftests%2Ffailure%3Fname%3DHelix.WorkItem%26wrap%3Doff">Create agent task</a> <a class="button" href="/tests/failure/gist?name=Helix.WorkItem">Publish secret gist</a></p></section></main>
             """.ReplaceLineEndings("\n"), actual);
     }
 
@@ -452,4 +457,336 @@ public class TestFailurePagesTests : IDisposable
             await app.DisposeAsync();
         }
     }
+
+    private const string LatestFooGist = "/tests/failure/gist?name=Foo%2F%3CT%3E%20%26%20test&from=%2Ftests";
+
+    private const string LatestFooMarkdown = """
+        # Test failure: Foo/\<T\> \& test
+
+        ## Severity
+
+        - **Failing builds (all sources):** 3
+        - **Branches (all sources):** main, release
+        - **Most recent failure:** 2026-12-01 10:00 UTC
+        - **Oldest failure shown:** 2026-11-30 10:00 UTC
+
+        ## Latest occurrence
+
+        - **Organization / project:** [beta](<https://dev.azure.com/beta>) / [private](<https://dev.azure.com/beta/private>)
+        - **Build:** [#10](<https://dev.azure.com/beta/private/_build/results?buildId=10>) (runtime-PR, [PR #42](<https://github.com/dotnet/runtime/pull/42>))
+        - **Run:** Linux (100)
+        - **Result ID:** 1
+
+        ## Error
+
+        ```text
+        new error
+        ```
+
+        ## Stack trace
+
+        ```text
+        new stack
+        ```
+
+        ## Builds with this failure
+
+        Latest 3 of 3 failing builds across all sources, ordered by finish time.
+
+        | Build | Organization / project | Pipeline | Branch / PR | Finished |
+        |---|---|---|---|---|
+        | [#10](<https://dev.azure.com/beta/private/_build/results?buildId=10>) | beta / private | runtime-PR | PR #42 | 2026-12-01 10:00 UTC |
+        | [#11](<https://dev.azure.com/alpha/other/_build/results?buildId=11>) | alpha / other | parser-CI | release | 2026-11-30 11:00 UTC |
+        | [#10](<https://dev.azure.com/alpha/public/_build/results?buildId=10>) | alpha / public | parser-CI | main | 2026-11-30 10:00 UTC |
+
+        """;
+
+    private static FailureGistOperations GistOperations(WebApplication app) => app.Services.GetRequiredService<FailureGistOperations>();
+
+    private static async Task<string> NormalizedMainAsync(HttpResponseMessage response)
+    {
+        var body = (await response.Content.ReadAsStringAsync()).ReplaceLineEndings("\n");
+        var main = body[body.IndexOf("<main>", StringComparison.Ordinal)..(body.IndexOf("</main>", StringComparison.Ordinal) + 7)];
+        main = TokenRegex().Replace(main, "value=\"TOKEN\"");
+        main = OperationRegex().Replace(main, "${prefix}OPERATION");
+        return $"{(int)response.StatusCode}\n{BetweenTagsRegex().Replace(main.Trim(), "")}";
+    }
+
+    private static string Normalize(string html) => BetweenTagsRegex().Replace(html.ReplaceLineEndings("\n").Trim(), "");
+
+    private static async Task<(string Body, string Cookie)> GetFormAsync(HttpClient client, string path)
+    {
+        var response = await client.GetAsync(path);
+        return (await response.Content.ReadAsStringAsync(), response.Headers.GetValues("Set-Cookie").Single().Split(';')[0]);
+    }
+
+    private static HttpRequestMessage Post(string path, (string Body, string Cookie) form, string operation)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, path)
+        {
+            Content = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = HiddenTokenRegex().Match(form.Body).Groups["value"].Value,
+                ["operation"] = operation,
+            }),
+        };
+        request.Headers.Add("Cookie", form.Cookie);
+        request.Headers.Add("Origin", "http://127.0.0.1:5199");
+        return request;
+    }
+
+    [Fact]
+    public async Task Gist_SnapshotLinksOnlyExternalSitesAndIncludesHelixDiagnostics()
+    {
+        await using var app = await StartAsync();
+        var client = WebShellTests.CreateClient(app);
+        Assert.Equal(LatestFooMarkdown.ReplaceLineEndings("\n"), await client.GetStringAsync(LatestFooGist + "&download=1"));
+        Assert.Equal("""
+            # Test failure: Helix.WorkItem
+
+            ## Severity
+
+            - **Failing builds (all sources):** 1
+            - **Branches (all sources):** main
+            - **Most recent failure:** 2026-11-30 10:00 UTC
+            - **Oldest failure shown:** 2026-11-30 10:00 UTC
+
+            ## Selected occurrence
+
+            - **Organization / project:** [alpha](<https://dev.azure.com/alpha>) / [public](<https://dev.azure.com/alpha/public>)
+            - **Build:** [#10](<https://dev.azure.com/alpha/public/_build/results?buildId=10>) (parser-CI, main)
+            - **Run:** Windows (100)
+            - **Result ID:** 5
+            - **Helix work item:** job / wi ([console log](<https://helix.dot.net/api/2019-06-17/jobs/job/workitems/wi/console>))
+            - **Helix exit code:** 123
+            - **Helix dead letter:** infrastructure failure, not a real test failure.
+
+            ## Error
+
+            ```text
+            deadletter
+            ```
+
+            ## Stack trace
+
+            _No stack trace available._
+
+            ## Builds with this failure
+
+            Latest 1 of 1 failing builds across all sources, ordered by finish time.
+
+            | Build | Organization / project | Pipeline | Branch / PR | Finished |
+            |---|---|---|---|---|
+            | [#10](<https://dev.azure.com/alpha/public/_build/results?buildId=10>) | alpha / public | parser-CI | main | 2026-11-30 10:00 UTC |
+
+            """.ReplaceLineEndings("\n"), await client.GetStringAsync("/tests/failure/alpha/public/100/5/gist?name=Helix.WorkItem&download=1"));
+    }
+
+    [Fact]
+    public async Task Gist_FencesStackTracesContainingBackticks()
+    {
+        await using var app = await StartAsync();
+        Database(app).WithCommand(cmd =>
+        {
+            cmd.CommandText = "UPDATE test_results SET stack_trace = 'at ```Foo```' WHERE test_case_title = 'FooBar'";
+            return cmd.ExecuteNonQuery();
+        });
+        var markdown = await WebShellTests.CreateClient(app).GetStringAsync("/tests/failure/gist?name=FooBar&download=1");
+        var stack = markdown[markdown.IndexOf("## Stack trace", StringComparison.Ordinal)..markdown.IndexOf("## Builds", StringComparison.Ordinal)];
+        Assert.Equal("""
+            ## Stack trace
+
+            ````text
+            at ```Foo```
+            ````
+
+
+            """.ReplaceLineEndings("\n"), stack);
+    }
+
+    [Fact]
+    public async Task Gist_CancelPublishesNothing_ConfirmationPublishesExactSnapshotOnce()
+    {
+        await using var app = await StartAsync();
+        var operations = GistOperations(app);
+        var calls = 0;
+        var published = "";
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        operations.Publisher = async (content, ct) =>
+        {
+            Interlocked.Increment(ref calls);
+            published = content;
+            entered.TrySetResult();
+            await release.Task.WaitAsync(ct);
+            return "https://gist.github.com/test/123";
+        };
+        var client = WebShellTests.CreateClient(app);
+        var form = await GetFormAsync(client, LatestFooGist);
+        var id = HiddenOperationRegex().Match(form.Body).Groups["id"].Value;
+        var preview = await NormalizedMainAsync(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(form.Body) });
+        Assert.Equal(Normalize("""
+            200
+            <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/tests">Tests</a></li><li aria-current="page">Foo/&lt;T&gt; &amp; test</li></ol></nav>
+            <h1>Test failure - Publish secret gist</h1>
+            <section class="notice" role="status"><h2>Secret gist: Preview</h2><p>Nothing has been published.</p></section>
+            <h2>Publish secret gist?</h2>
+            <p>This creates a secret GitHub gist using your gh CLI account. It is unlisted, but anyone with the link can read it. Review the exact snapshot below, including any sensitive failure content.</p>
+            <p>The previewed snapshot is published even if the cached failure changes. Leaving or canceling this page publishes nothing. Publishing waits until GitHub returns the gist link.</p>
+            <form method="post" action="/tests/failure/gist?name=Foo%2F%3CT%3E%20%26%20test&amp;from=%2Ftests">
+                <input type="hidden" name="__RequestVerificationToken" value="TOKEN" />
+                <input type="hidden" name="operation" value="OPERATION" />
+                <button type="submit">Publish secret gist</button>
+                <a href="/tests/failure?name=Foo%2F%3CT%3E%20%26%20test&amp;from=%2Ftests">Cancel</a></form>
+            <p><a href="/tests/failure/gist?name=Foo%2F%3CT%3E%20%26%20test&amp;from=%2Ftests&amp;download=1&amp;operation=OPERATION">Read full snapshot</a></p>
+            <nav class="list-nav" aria-label="Document view"><a href="/tests/failure/gist?view=source&amp;name=Foo%2F%3CT%3E%20%26%20test&amp;from=%2Ftests&amp;operation=OPERATION">Source</a></nav>
+            <div class="markdown"><h1>Test failure: Foo/&lt;T&gt; &amp; test</h1><h2>Severity</h2><ul>
+                <li><strong>Failing builds (all sources):</strong> 3</li><li><strong>Branches (all sources):</strong> main, release</li>
+                <li><strong>Most recent failure:</strong> 2026-12-01 10:00 UTC</li><li><strong>Oldest failure shown:</strong> 2026-11-30 10:00 UTC</li></ul>
+            <h2>Latest occurrence</h2><ul>
+                <li><strong>Organization / project:</strong> <a href="https://dev.azure.com/beta" rel="noopener noreferrer" target="_blank">beta</a> / <a href="https://dev.azure.com/beta/private" rel="noopener noreferrer" target="_blank">private</a></li>
+                <li><strong>Build:</strong> <a href="https://dev.azure.com/beta/private/_build/results?buildId=10" rel="noopener noreferrer" target="_blank">#10</a> (runtime-PR, <a href="https://github.com/dotnet/runtime/pull/42" rel="noopener noreferrer" target="_blank">PR #42</a>)</li>
+                <li><strong>Run:</strong> Linux (100)</li><li><strong>Result ID:</strong> 1</li></ul>
+            <h2>Error</h2><pre><code class="language-text">new error&#xA;</code></pre>
+            <h2>Stack trace</h2><pre><code class="language-text">new stack&#xA;</code></pre>
+            <h2>Builds with this failure</h2><p>Latest 3 of 3 failing builds across all sources, ordered by finish time.</p>
+            <table><thead><tr><th>Build</th><th>Organization / project</th><th>Pipeline</th><th>Branch / PR</th><th>Finished</th></tr></thead><tbody>
+                <tr><td><a href="https://dev.azure.com/beta/private/_build/results?buildId=10" rel="noopener noreferrer" target="_blank">#10</a></td><td>beta / private</td><td>runtime-PR</td><td>PR #42</td><td>2026-12-01 10:00 UTC</td></tr>
+                <tr><td><a href="https://dev.azure.com/alpha/other/_build/results?buildId=11" rel="noopener noreferrer" target="_blank">#11</a></td><td>alpha / other</td><td>parser-CI</td><td>release</td><td>2026-11-30 11:00 UTC</td></tr>
+                <tr><td><a href="https://dev.azure.com/alpha/public/_build/results?buildId=10" rel="noopener noreferrer" target="_blank">#10</a></td><td>alpha / public</td><td>parser-CI</td><td>main</td><td>2026-11-30 10:00 UTC</td></tr>
+            </tbody></table></div></main>
+            """).Replace("&#xA;", "\n"), preview);
+        await client.GetAsync("/tests/failure?name=Foo%2F%3CT%3E%20%26%20test");
+        Assert.Equal(0, calls);
+        Database(app).WithCommand(cmd =>
+        {
+            cmd.CommandText = "UPDATE test_results SET error_message = 'changed' WHERE organization = 'beta'";
+            return cmd.ExecuteNonQuery();
+        });
+        Assert.Equal(LatestFooMarkdown.ReplaceLineEndings("\n"), await client.GetStringAsync(LatestFooGist + "&download=1&operation=" + id));
+        const string post = "/tests/failure/gist?name=Foo%2F%3CT%3E%20%26%20test&from=%2Ftests";
+        var firstPost = client.SendAsync(Post(post, form, id));
+        var secondPost = client.SendAsync(Post(post, form, id));
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await Task.Delay(100);
+        Assert.Equal("False False", $"{firstPost.IsCompleted} {secondPost.IsCompleted}");
+        release.SetResult();
+        var first = await firstPost.WaitAsync(TimeSpan.FromSeconds(10));
+        var second = await secondPost.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(HttpStatusCode.Redirect, first.StatusCode);
+        Assert.Equal($"/tests/failure?name=Foo%2F%3CT%3E%20%26%20test&from=%2Ftests&operation={id}", first.Headers.Location!.ToString());
+        Assert.Equal(first.Headers.Location, second.Headers.Location);
+        Assert.Equal(1, calls);
+        Assert.Equal(LatestFooMarkdown.ReplaceLineEndings("\n"), published);
+        var page = await NormalizedMainAsync(await client.GetAsync(first.Headers.Location));
+        var notice = page[..page.IndexOf("<section class=\"failure-detail\"", StringComparison.Ordinal)];
+        Assert.Equal(Normalize("""
+            200
+            <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/tests">Tests</a></li><li aria-current="page">Foo/&lt;T&gt; &amp; test</li></ol></nav>
+            <h1>Test failure</h1>
+            <section class="notice" role="status"><h2>Secret gist: Succeeded</h2><p>Secret gist published. Anyone with the link can read it.</p>
+                <a href="https://gist.github.com/test/123" target="_blank" rel="noopener noreferrer">https://gist.github.com/test/123</a></section>
+            """), notice);
+        var replay = await client.SendAsync(Post(post, form, id));
+        Assert.Equal(first.Headers.Location, replay.Headers.Location);
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public async Task Gist_InvalidOrForeignPreview_IsRejectedWithoutPublication()
+    {
+        await using var app = await StartAsync();
+        var operations = GistOperations(app);
+        var calls = 0;
+        operations.Publisher = (_, _) =>
+        {
+            Interlocked.Increment(ref calls);
+            return Task.FromResult("https://gist.github.com/test/123");
+        };
+        var client = WebShellTests.CreateClient(app);
+        var form = await GetFormAsync(client, "/tests/failure/gist?name=FooBar");
+        var id = HiddenOperationRegex().Match(form.Body).Groups["id"].Value;
+        const string header = """
+            <main><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Tiger</a></li><li><a href="/tests">Tests</a></li><li aria-current="page">FooBaz</li></ol></nav>
+            """;
+        var rejected = await NormalizedMainAsync(await client.SendAsync(Post("/tests/failure/gist?name=FooBaz", form, id)));
+        Assert.Equal(Normalize("409\n" + header + """
+            <h1>Test failure</h1>
+            <section class="state state-error"><h2>Gist notice</h2><p>This publication preview has expired or is invalid. Open Publish secret gist to review a new snapshot.</p></section>
+            """), rejected[..rejected.IndexOf("<section class=\"failure-detail\"", StringComparison.Ordinal)]);
+        Assert.Equal(Normalize("409\n" + header + """
+            <h1>Test failure - Publish secret gist</h1>
+            <section class="state state-error"><h2>Gist notice</h2><p>This publication preview has expired or is invalid. Review a new snapshot before publishing.</p></section></main>
+            """), await NormalizedMainAsync(await client.GetAsync("/tests/failure/gist?name=FooBaz&operation=" + id)));
+        var untracked = await NormalizedMainAsync(await client.GetAsync("/tests/failure?name=FooBaz&operation=" + new string('0', 32)));
+        Assert.Equal(Normalize("200\n" + header + """
+            <h1>Test failure</h1>
+            <section class="state state-error"><h2>Gist notice</h2><p>The operation is no longer tracked. Tiger may have restarted. Check your GitHub gists before retrying publication.</p></section>
+            """), untracked[..untracked.IndexOf("<section class=\"failure-detail\"", StringComparison.Ordinal)]);
+        Assert.Equal(0, calls);
+    }
+
+    [Theory]
+    [InlineData(true, "Permission denied")]
+    [InlineData(false, "GitHub did not return a valid HTTPS gist URL. Check your gists before retrying; publication may have succeeded.")]
+    public async Task Gist_PublicationFailures_AreExplicit_AndReplaysNeverRetry(bool throws, string message)
+    {
+        await using var app = await StartAsync();
+        var operations = GistOperations(app);
+        var runtime = app.Services.GetRequiredService<TigerRuntimeHostedService>().Runtime!;
+        var calls = 0;
+        operations.Publisher = (_, _) =>
+        {
+            Interlocked.Increment(ref calls);
+            return throws ? Task.FromException<string>(new InvalidOperationException("Permission denied"))
+                : Task.FromResult("javascript:alert(1)");
+        };
+        var preview = operations.Preview("FooBar", null, "SNAPSHOT");
+        operations.Publish(runtime, preview);
+        await operations.WaitAsync(preview.Id);
+        operations.Publish(runtime, preview);
+        var result = operations.Find(preview.Id, "FooBar", null)!;
+        Assert.Equal($"Failed\n{message}\n", $"{result.State}\n{result.Message}\n{result.Url}");
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public async Task Gist_ConcurrentPreviewsForSameTest_ReuseActivePublication()
+    {
+        await using var app = await StartAsync();
+        var operations = GistOperations(app);
+        var runtime = app.Services.GetRequiredService<TigerRuntimeHostedService>().Runtime!;
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        operations.Publisher = async (_, ct) =>
+        {
+            Interlocked.Increment(ref calls);
+            entered.SetResult();
+            await release.Task.WaitAsync(ct);
+            return "https://gist.github.com/test/123";
+        };
+        var first = operations.Publish(runtime, operations.Preview("FooBar", null, "LATEST"))!;
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var second = operations.Publish(runtime, operations.Preview("FooBar", new("alpha", "public", 100, 3), "SELECTED"))!;
+        Assert.Equal($"""
+            Reused
+            Another secret gist publication for this test is already active. This preview was not published; view the existing publication instead.
+            {first.Id}
+            """.ReplaceLineEndings("\n"), $"{second.State}\n{second.Message}\n{second.ReusedOperationId}");
+        release.SetResult();
+        await operations.WaitAsync(first.Id);
+        Assert.Equal(1, calls);
+    }
+
+    [GeneratedRegex(@"(?<=>)\s+(?=<)")]
+    private static partial Regex BetweenTagsRegex();
+    [GeneratedRegex("(?<=name=\"__RequestVerificationToken\" )value=\"[^\"]+\"")]
+    private static partial Regex TokenRegex();
+    [GeneratedRegex("(?<prefix>(?:operation=|name=\"operation\" value=\"))[a-f0-9]{32}")]
+    private static partial Regex OperationRegex();
+    [GeneratedRegex("name=\"__RequestVerificationToken\" value=\"(?<value>[^\"]+)\"")]
+    private static partial Regex HiddenTokenRegex();
+    [GeneratedRegex("name=\"operation\" value=\"(?<id>[a-f0-9]{32})\"")]
+    private static partial Regex HiddenOperationRegex();
 }
