@@ -68,12 +68,14 @@ internal static class ServeHost
         builder.Services.AddSingleton<BuildPrioritizer>();
         builder.Services.AddSingleton<AnalysisOperations>();
         builder.Services.AddSingleton<HealthOperations>();
+        builder.Services.AddSingleton<FailureGistOperations>();
         builder.Services.AddSingleton<AgentTasks>();
         builder.Services.AddSingleton<AgentSubmissions>();
         builder.Services.AddSingleton<ConfigurationOperations>();
         builder.Services.AddSingleton(new DashboardWebContext(sessionName));
         builder.Services.AddHostedService(sp => sp.GetRequiredService<TigerRuntimeHostedService>());
         builder.Services.AddHostedService(sp => sp.GetRequiredService<HealthOperations>());
+        builder.Services.AddHostedService(sp => sp.GetRequiredService<FailureGistOperations>());
         builder.Services.AddHostedService(sp => sp.GetRequiredService<AgentSubmissions>());
 
         configureWebHost?.Invoke(builder.WebHost);

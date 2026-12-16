@@ -140,6 +140,10 @@ Helix work-item pseudo-tests. Its URL filter supports, for example,
 Opening a test from this list shows the latest cached failure across all sources.
 Opening one from a build shows that exact run/result occurrence, with a separate
 latest-failure link. Both use the same failure detail and linked build history.
+Publish secret gist shares a failure outside the local dashboard: it previews a
+self-contained Markdown snapshot (severity, occurrence, error, full stack trace and
+recent failing builds, linking only to AzDO, GitHub and Helix) and creates an
+unlisted gist through `gh` only after confirmation. Anyone with the link can read it.
 
 Health lists filesystem-backed repository/pipeline reports, their current state
 and saved runs. Rendered/source views show the first 10,000 characters with a full

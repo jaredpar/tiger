@@ -1,4 +1,8 @@
-<ShellLayout Title="Test failure" CurrentArea="WebAreas.Tests" Breadcrumbs="@Context.BreadcrumbsFor(WebAreas.Tests, Name)">
+<ShellLayout Title="@(Gist ? "Test failure - Publish secret gist" : "Test failure")" CurrentArea="WebAreas.Tests" Breadcrumbs="@Context.BreadcrumbsFor(WebAreas.Tests, Name)">
+    @if (Error is not null)
+    {
+        <StateNotice Kind="StateKind.Error" Heading="Gist notice"><p>@Error</p></StateNotice>
+    }
     @if (!Ready)
     {
         <StateNotice Kind="StateKind.NotReady" Heading="Tests not available yet">
@@ -13,7 +17,40 @@
     }
     else
     {
-        <FailureDetail Model="Model" />
+        @if (Operation is not null)
+        {
+            <section class="notice" role="status">
+                <h2>Secret gist: @Operation.State</h2>
+                <p>@Operation.Message</p>
+                @if (Operation.ReusedOperationId is not null)
+                {
+                    <a href="@Model.OperationUrl(Operation.ReusedOperationId)">View existing publication</a>
+                }
+                @if (Operation.Url is not null)
+                {
+                    <a href="@Operation.Url" target="_blank" rel="noopener noreferrer">@Operation.Url</a>
+                }
+            </section>
+        }
+        @if (!Gist)
+        {
+            <FailureDetail Model="Model" />
+        }
+        else if (Operation is not null && Content is not null)
+        {
+            <h2>Publish secret gist?</h2>
+            <p>This creates a secret GitHub gist using your gh CLI account. It is unlisted, but anyone with the link can read it. Review the exact snapshot below, including any sensitive failure content.</p>
+            <p>The previewed snapshot is published even if the cached failure changes. Leaving or canceling this page publishes nothing. Publishing waits until GitHub returns the gist link.</p>
+            <form method="post" action="@Model.GistUrl">
+                <input type="hidden" name="@TokenField" value="@Token">
+                <input type="hidden" name="operation" value="@Operation.Id">
+                <button type="submit">Publish secret gist</button>
+                <a href="@Model.Url">Cancel</a>
+            </form>
+            <p><a href="@(Model.GistUrl + "&download=1&operation=" + Operation.Id)">Read full snapshot</a></p>
+            <DocumentView Content="@Content" Path="@Model.GistPath" Source="@Source" FullContentLabel="snapshot"
+                          QuerySuffix="@(Model.GistQuerySuffix + "&operation=" + Operation.Id)" />
+        }
     }
 </ShellLayout>
 
@@ -22,4 +59,11 @@
     [Parameter, EditorRequired] public required NavigationContext Context { get; set; }
     [Parameter] public bool Ready { get; set; }
     [Parameter] public FailureDetailModel? Model { get; set; }
+    [Parameter] public bool Gist { get; set; }
+    [Parameter] public FailureGistOperation? Operation { get; set; }
+    [Parameter] public string? Content { get; set; }
+    [Parameter] public bool Source { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public string TokenField { get; set; } = "";
+    [Parameter] public string? Token { get; set; }
 }
