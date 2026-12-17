@@ -3,6 +3,12 @@
 Work items for building the Tiger infrastructure management CLI.
 Items are ordered by dependency — work top-to-bottom.
 
+## Current model selection item
+
+- [x] **fusion-model-selection** — Use Copilot Fusion with the runtime's default
+  tier for build analysis and health reports instead of pinning a specific model.
+  Leave GitHub agent task submission unchanged.
+
 ## Current distribution item
 
 - [x] **nuget-global-tool** — Publish the live CLI as the `Basic.Tiger` NuGet
