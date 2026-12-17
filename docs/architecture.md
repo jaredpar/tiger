@@ -66,6 +66,14 @@ five seconds through `/status/entries?after={seq}` and retains 500 in-memory ent
 other pages refresh manually. Review/operation registries are process-local, not
 durable across restart.
 
+Test failure details offer **Analyze in Copilot**, which opens the GitHub Copilot
+app's new-session page with an editable investigation prompt for the displayed
+occurrence. It preselects the build's GitHub source repository when known and
+otherwise leaves repository selection to the user. The launcher URL contains
+failure identifiers and links, not errors, stack traces, or logs. The prompt asks
+Copilot to fetch those separately using the Tiger skills available in that session.
+Opening the link does not submit the prompt or create a Tiger agent task.
+
 Build details render the complete analysis diagnosis inline as Markdown, including
 linked known issues and recovery of legacy truncated diagnoses when the transcript
 is available. Only the analysis list uses a short diagnosis preview.

@@ -8,7 +8,8 @@ public sealed record FailureSummary(string TestName, int BuildCount, int SourceC
 
 public sealed record FailureOccurrence(
     FailureIdentity Identity, string TestName, BuildSummary Build, string RunName,
-    string? Error, string? Stack, string? HelixJob, string? HelixWorkItem);
+    string? Error, string? Stack, string? HelixJob, string? HelixWorkItem,
+    string? RepositoryType, string? SourceVersion);
 
 /// <summary>
 /// Failure identity is the exact title across sources. An occurrence is keyed by source,
@@ -66,7 +67,8 @@ internal static class TestQueries
             SELECT tr.organization, tr.project, tr.run_id, tr.result_id, r.run_name,
                    tr.error_message, tr.stack_trace, tr.helix_job_name, tr.helix_work_item_name,
                    b.build_id, b.build_number, b.definition_name, b.result, b.source_branch,
-                   b.pr_number, b.finish_time, b.ingestion_status, b.definition_id, b.repository_name
+                   b.pr_number, b.finish_time, b.ingestion_status, b.definition_id, b.repository_name,
+                   b.repository_type, b.source_version
             {Joins}
             WHERE {string.Join(" AND ", where)}
             ORDER BY b.finish_time DESC, b.organization, b.project, b.build_id DESC, tr.run_id DESC, tr.result_id DESC
@@ -83,7 +85,8 @@ internal static class TestQueries
             reader.GetInt32(17), Text(reader, 18));
         return new FailureOccurrence(
             new(reader.GetString(0), reader.GetString(1), reader.GetInt32(2), reader.GetInt32(3)),
-            name, build, reader.GetString(4), Text(reader, 5), Text(reader, 6), Text(reader, 7), Text(reader, 8));
+            name, build, reader.GetString(4), Text(reader, 5), Text(reader, 6), Text(reader, 7), Text(reader, 8),
+            Text(reader, 19), Text(reader, 20));
     });
 
     public static List<BuildSummary> RelatedBuilds(TigerDatabase db, string name,
