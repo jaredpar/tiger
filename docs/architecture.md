@@ -222,9 +222,11 @@ Authentication is unchanged:
 
 ## Agent integration and distribution
 
-Analysis/health use the Copilot SDK; agent task submission and live task snapshots
-use `gh`. Test/analysis task prompts retain full diagnosis/failure context and
-exact review-before-submit behavior. Confirming a review blocks the request until
+Build analysis and health reports use the Copilot SDK with Fusion and leave the
+routing tier to the runtime. Agent task submission and live task snapshots use
+`gh`; Tiger does not set a model for those tasks. Test/analysis task prompts
+retain full diagnosis/failure context and exact review-before-submit behavior.
+Confirming a review blocks the request until
 `gh agent-task create` returns, then redirects to the agent page. Submission
 duplicate protection and reviews
 are process-local. Agent names continue to use the legacy `agent_tasks.test_name`

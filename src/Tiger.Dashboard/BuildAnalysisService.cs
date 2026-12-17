@@ -674,7 +674,7 @@ public sealed class BuildAnalysisService : IDisposable
             await using var session = await client.CreateSessionAsync(new SessionConfig
             {
                 ClientName = "tiger-tool",
-                Model = "gpt-6-sol",
+                Model = "fusion",
                 Streaming = false,
                 OnPermissionRequest = PermissionHandler.ApproveAll,
                 SystemMessage = new SystemMessageConfig { Content = systemMessage },
